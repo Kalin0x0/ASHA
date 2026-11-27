@@ -38,6 +38,20 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.8',
+    date: '2026-11-27',
+    title: { en: 'New RDP servers default to the Windows sign-in', de: 'Neue RDP-Server zeigen standardmäßig das Windows-Login' },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'When you add an RDP server, the security mode now defaults to TLS, so the real Windows sign-in appears in the viewer instead of Asha asking for credentials first. Pick NLA for a host that still requires it.',
+          de: 'Beim Anlegen eines RDP-Servers steht der Sicherheitsmodus jetzt auf TLS, sodass im Viewer das echte Windows-Login erscheint statt einer Abfrage in Asha. Für einen Host, der weiterhin NLA verlangt, NLA wählen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.7',
     date: '2026-11-27',
     title: { en: 'Sign in to Windows from the viewer', de: 'Bei Windows direkt im Viewer anmelden' },

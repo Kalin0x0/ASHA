@@ -64,7 +64,10 @@ export default function ServersPage() {
   const [maxSessions, setMaxSessions] = useState(1);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [security, setSecurity] = useState('nla');
+  // Default to TLS: the desktops here have the NLA requirement off (domain GPO),
+  // so TLS lets guacd draw the real Windows sign-in in the viewer. NLA stays
+  // selectable for a host that still demands it (guacd then asks for credentials).
+  const [security, setSecurity] = useState('tls');
   const [keyboardLayout, setKeyboardLayout] = useState<string>(LAYOUT_UNSET);
   const [creating, setCreating] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
@@ -319,9 +322,9 @@ export default function ServersPage() {
                 onChange={(e) => setSecurity(e.target.value)}
                 className="native-select w-full"
               >
-                <option value="nla">{t('form.rdpSecurityOptions.nla')}</option>
-                <option value="any">{t('form.rdpSecurityOptions.any')}</option>
                 <option value="tls">{t('form.rdpSecurityOptions.tls')}</option>
+                <option value="any">{t('form.rdpSecurityOptions.any')}</option>
+                <option value="nla">{t('form.rdpSecurityOptions.nla')}</option>
                 <option value="rdp">{t('form.rdpSecurityOptions.rdp')}</option>
               </select>
             </div>
