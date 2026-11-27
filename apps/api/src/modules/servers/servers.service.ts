@@ -150,20 +150,9 @@ export class ServersService {
     const connectionType = CONN_BY_SERVER[server.connectionType] ?? 'GUAC_RDP';
     const port = PORT_BY_SERVER[server.connectionType] ?? 3389;
 
-    // NLA (CredSSP) REQUIRES a username + password up front. Connecting with
-    // empty credentials makes guacd hang on the handshake forever — the browser
-    // sits on "Establishing connection" with no error. Fail fast with an
-    // actionable message instead of creating a session that can never connect.
-    if (connectionType === 'GUAC_RDP') {
-      const sec = (creds.security ?? 'any').toLowerCase();
-      const needsCreds = sec === 'nla' || sec === 'nla-ext';
-      if (needsCreds && (!creds.username || !creds.password)) {
-        throw new BadRequestException(
-          'This RDP server uses NLA security but has no username/password configured. ' +
-            'Add the Windows credentials to the server (Infrastructure → Servers), or switch its security mode, then connect again.',
-        );
-      }
-    }
+    // An RDP server without stored credentials is fine even under NLA: guacd
+    // asks for what is missing with a `required` instruction and the viewer
+    // shows a Windows sign-in form, so each person signs in as themselves.
 
     // Reuse a still-live session for the same (user, server) instead of spawning
     // a fresh one on every "Connect" click. Fixed-server sessions have no

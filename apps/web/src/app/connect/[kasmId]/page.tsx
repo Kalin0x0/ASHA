@@ -35,6 +35,7 @@ import { ControlRequestDialog, SessionControlNotice } from '@/components/composi
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { CredentialPrompt } from '@/components/viewer/credential-prompt';
 import { MenuHandle } from '@/components/viewer/menu-handle';
 import { TouchKeyBar } from '@/components/viewer/touch-key-bar';
 import { ApiError } from '@/lib/api/client';
@@ -63,6 +64,7 @@ import {
   type StreamCloseReason,
 } from '@/lib/observation';
 import { createWindowId } from '@/lib/observation-windows';
+import { credentialValues } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote } from '@/lib/remote-keys';
@@ -141,7 +143,10 @@ const MAX_WATCH_REMINTS = 3;
 // own guacd timeout can't see once the proxy↔guacd handshake itself completed.
 const CONNECT_WATCHDOG_MS = 18_000;
 
-type ViewState = 'connecting' | 'connected' | 'disconnected' | 'error';
+type ViewState = 'connecting' | 'credentials' | 'connected' | 'disconnected' | 'error';
+
+/** guacd's status for a logon the remote host refused (CLIENT_UNAUTHORIZED). */
+const GUAC_STATUS_UNAUTHORIZED = 0x0301;
 
 /** Full-viewport Guacamole (RDP/VNC/SSH) remote-desktop viewer. The proxy drives
  *  the guacd handshake server-side; here we just stream + relay input. */
@@ -202,6 +207,11 @@ export default function ConnectPage() {
   const [state, setState] = useState<ViewState>('connecting');
   const [errMsg, setErrMsg] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // What guacd asked for when the server has no credentials stored and wants
+  // NLA. While set, keystrokes belong to the sign-in form, not the desktop.
+  const [requiredArgs, setRequiredArgs] = useState<string[] | null>(null);
+  const credentialPromptRef = useRef(false);
+  const connectedDuringPromptRef = useRef(false);
   // Performance mode = the "Windows optimization": wallpaper/effects OFF to save
   // bandwidth. Persisted; toggling it reconnects with the new RDP experience.
   const [perfMode, setPerfMode] = useState(
@@ -630,8 +640,18 @@ export default function ConnectPage() {
     boxObserver?.observe(screen);
     rescale();
 
+    credentialPromptRef.current = false;
+    connectedDuringPromptRef.current = false;
+    setRequiredArgs(null);
+
     client.onstatechange = (s) => {
       if (s === 3) {
+        // The sign-in form stays up until it is answered; submitting it picks
+        // the state up from here.
+        if (credentialPromptRef.current) {
+          connectedDuringPromptRef.current = true;
+          return;
+        }
         setState('connected'); // CONNECTED
         // A size sent while the tunnel was still opening never arrived — the
         // proxy drops frames until guacd has answered. Fullscreen or a folded
@@ -644,8 +664,22 @@ export default function ConnectPage() {
           onWindowResize();
       } else if (s === 5) setState((prev) => (prev === 'error' ? 'error' : 'disconnected')); // DISCONNECTED
     };
+    // The server has no credentials stored and wants NLA: guacd holds the logon
+    // and asks the person in front of the screen. Answered by submitCredentials.
+    client.onrequired = (parameters) => {
+      if (monitor) return;
+      credentialPromptRef.current = true;
+      setRequiredArgs(parameters);
+      setState('credentials');
+    };
     client.onerror = (status) => {
-      setErrMsg(status?.message || 'The remote connection failed.');
+      credentialPromptRef.current = false;
+      setRequiredArgs(null);
+      setErrMsg(
+        status?.code === GUAC_STATUS_UNAUTHORIZED
+          ? t('connect.credentials.rejected')
+          : status?.message || 'The remote connection failed.',
+      );
       setState('error');
       try {
         client.disconnect();
@@ -722,6 +756,9 @@ export default function ConnectPage() {
       mouse.onmouseup = sendMouse;
       mouse.onmousemove = sendMouse;
       keyboard.onkeydown = (keysym) => {
+        // The sign-in form is being typed into: the keys — a password among
+        // them — are the form's, and must not reach guacd as key events.
+        if (credentialPromptRef.current) return true;
         // AltGr is local: forwarding it makes guacd apply the modifier twice and
         // the character never arrives. See lib/remote-keys.
         if (!forwardsToRemote(keysym)) return true;
@@ -749,6 +786,7 @@ export default function ConnectPage() {
         return true;
       };
       keyboard.onkeyup = (keysym) => {
+        if (credentialPromptRef.current) return true;
         if (!forwardsToRemote(keysym)) return true;
         if (PASTE_MODS.has(keysym)) modActive = false;
         safeKey(0, keysym);
@@ -823,6 +861,9 @@ export default function ConnectPage() {
     // permission prompt — the most reliable local→remote capture when the user
     // presses Ctrl+V inside the desktop.
     const onPaste = (e: ClipboardEvent) => {
+      // A password pasted into the sign-in form stays in the form: it must not
+      // be swallowed here and pushed onto the desktop's clipboard.
+      if (credentialPromptRef.current) return;
       const text = e.clipboardData?.getData('text/plain');
       // Always swallow the browser default so the pasted text is never inserted
       // into the focused sink textarea — we forward it to the remote ourselves.
@@ -1007,9 +1048,37 @@ export default function ConnectPage() {
     return () => clearTimeout(timer);
   }, [state, autoAttempts, sessionStatus, reconnect]);
 
+  /**
+   * Answer guacd's `required`: one `argv` stream per parameter it asked for.
+   * The values go straight down the tunnel to guacd — Asha keeps no copy.
+   */
+  const submitCredentials = useCallback(
+    (account: string, password: string) => {
+      const client = clientRef.current;
+      if (!client || !requiredArgs) return;
+      try {
+        for (const [name, value] of credentialValues(requiredArgs, account, password)) {
+          const writer = new Guacamole.StringWriter(client.createArgumentValueStream('text/plain', name));
+          writer.sendText(value);
+          writer.sendEnd();
+        }
+      } catch {
+        credentialPromptRef.current = false;
+        setRequiredArgs(null);
+        setErrMsg(t('connect.state.errorDescription'));
+        setState('error');
+        return;
+      }
+      credentialPromptRef.current = false;
+      setRequiredArgs(null);
+      setState(connectedDuringPromptRef.current ? 'connected' : 'connecting');
+    },
+    [requiredArgs, t],
+  );
+
   // Connect watchdog: a 'connecting' state that never reaches 'connected' (the
   // remote RDP/NLA handshake is stuck) becomes a clear error rather than an
-  // endless spinner.
+  // endless spinner. It does not run while the sign-in form waits for a person.
   useEffect(() => {
     if (state !== 'connecting') return;
     const timer = setTimeout(() => {
@@ -1549,7 +1618,16 @@ export default function ConnectPage() {
           spellCheck={false}
           className="pointer-events-none fixed bottom-0 end-0 size-px resize-none border-0 p-0 opacity-0"
         />
-        {state !== 'connected' && <Overlay state={state} errMsg={errMsg} onRetry={reconnect} />}
+        {state !== 'connected' && (
+          <Overlay
+            state={state}
+            errMsg={errMsg}
+            onRetry={reconnect}
+            requiredArgs={requiredArgs}
+            onSubmitCredentials={submitCredentials}
+            onCancelCredentials={disconnect}
+          />
+        )}
       </main>
 
       {kbOpen && connected && !monitor && (
@@ -1879,6 +1957,7 @@ function PanelRow({
 function StatusPill({ state }: { state: ViewState }) {
   const map: Record<ViewState, { label: string; dot: string; text: string }> = {
     connecting: { label: 'Connecting', dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
+    credentials: { label: 'Sign-in', dot: 'bg-gold-400', text: 'text-gold-300' },
     connected: { label: 'Connected', dot: 'bg-emerald-400', text: 'text-emerald-300' },
     disconnected: { label: 'Disconnected', dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
     error: { label: 'Error', dot: 'bg-destructive', text: 'text-destructive' },
@@ -1898,12 +1977,29 @@ function Overlay({
   state,
   errMsg,
   onRetry,
+  requiredArgs,
+  onSubmitCredentials,
+  onCancelCredentials,
 }: {
   state: ViewState;
   errMsg: string;
   onRetry: () => void;
+  requiredArgs: string[] | null;
+  onSubmitCredentials: (account: string, password: string) => void;
+  onCancelCredentials: () => void;
 }) {
   const t = useTranslations('viewer');
+  if (state === 'credentials' && requiredArgs) {
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
+        <CredentialPrompt
+          requiredArgs={requiredArgs}
+          onSubmit={onSubmitCredentials}
+          onCancel={onCancelCredentials}
+        />
+      </div>
+    );
+  }
   return (
     <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
       <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">

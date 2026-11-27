@@ -203,6 +203,17 @@
       "resetZoom": "Fit to screen",
       "hintTitle": "Touch controls",
       "hint": "Tap to click, hold for a right click, two fingers to zoom and scroll."
+    },
+    "credentials": {
+      "title": "Sign in to Windows",
+      "description": "No sign-in is saved for this desktop. Use your own Windows account.",
+      "account": "User name",
+      "accountHint": "For example DOMAIN\name or name@company.local",
+      "password": "Password",
+      "submit": "Sign in",
+      "cancel": "Cancel",
+      "notStored": "Sent to this desktop for this connection only. Asha does not save it.",
+      "rejected": "Windows refused the sign-in. Check the user name and password, then try again."
     }
   },
   "observe": {

@@ -203,6 +203,17 @@
       "resetZoom": "An Bildschirm anpassen",
       "hintTitle": "Touch-Steuerung",
       "hint": "Tippen = Klick, Halten = Rechtsklick, zwei Finger zum Zoomen und Scrollen."
+    },
+    "credentials": {
+      "title": "Bei Windows anmelden",
+      "description": "Für diesen Desktop ist keine Anmeldung gespeichert. Melde dich mit deinem eigenen Windows-Konto an.",
+      "account": "Benutzername",
+      "accountHint": "Zum Beispiel DOMAIN\name oder name@firma.local",
+      "password": "Kennwort",
+      "submit": "Anmelden",
+      "cancel": "Abbrechen",
+      "notStored": "Wird nur für diese Verbindung an den Desktop geschickt. Asha speichert es nicht.",
+      "rejected": "Windows hat die Anmeldung abgelehnt. Prüfe Benutzername und Kennwort und versuche es noch einmal."
     }
   },
   "observe": {
