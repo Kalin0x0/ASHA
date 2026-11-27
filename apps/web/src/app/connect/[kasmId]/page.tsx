@@ -669,7 +669,9 @@ export default function ConnectPage() {
     client.onrequired = (parameters) => {
       if (monitor) return;
       credentialPromptRef.current = true;
-      setRequiredArgs(parameters);
+      // A copy: Guacamole's parser empties and reuses this array for the next
+      // instruction, so the reference alone renders a form with no fields.
+      setRequiredArgs([...parameters]);
       setState('credentials');
     };
     client.onerror = (status) => {
