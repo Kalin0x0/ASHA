@@ -38,6 +38,27 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.7',
+    date: '2026-11-27',
+    title: { en: 'Sign in to Windows from the viewer', de: 'Bei Windows direkt im Viewer anmelden' },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'A Windows desktop no longer needs credentials stored in Asha. When none are saved, the viewer asks for a user name and password and passes them to the desktop for that one connection, so each person signs in with their own Windows account. Network Level Authentication stays on.',
+          de: 'Ein Windows-Desktop braucht keine in Asha gespeicherten Zugangsdaten mehr. Ist nichts gespeichert, fragt der Viewer nach Benutzername und Kennwort und gibt sie nur für diese Verbindung an den Desktop weiter. So meldet sich jeder mit seinem eigenen Windows-Konto an. NLA bleibt eingeschaltet.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Connecting to an NLA desktop without stored credentials was refused outright, or hung on "Establishing connection" until it timed out.',
+          de: 'Eine Verbindung zu einem NLA-Desktop ohne gespeicherte Zugangsdaten wurde abgelehnt oder hing bei „Verbindung wird aufgebaut“, bis sie abbrach.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.6',
     date: '2026-11-27',
     title: { en: 'Delete users from the users page', de: 'Benutzer auf der Benutzerseite löschen' },
