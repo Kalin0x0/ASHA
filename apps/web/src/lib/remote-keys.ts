@@ -30,3 +30,35 @@ export const KEYSYM_ALTGR = 0xfe03;
 export function forwardsToRemote(keysym: number): boolean {
   return keysym !== KEYSYM_ALTGR;
 }
+
+/** X11 keysyms for the left/right Meta key — the ⌘ keys on a Mac keyboard. */
+export const KEYSYM_META_L = 0xffe7;
+export const KEYSYM_META_R = 0xffe8;
+/** X11 keysyms for the left/right Control key. */
+export const KEYSYM_CTRL_L = 0xffe3;
+export const KEYSYM_CTRL_R = 0xffe4;
+
+/** True when the keysym is a left or right Meta (⌘) key. */
+export function isMetaKeysym(keysym: number): boolean {
+  return keysym === KEYSYM_META_L || keysym === KEYSYM_META_R;
+}
+
+/**
+ * The keysym that actually belongs on the wire, given whether the local machine
+ * is a Mac.
+ *
+ * guacamole-common-js reports the Mac Command key as Meta. Forwarded unchanged
+ * it reaches the desktop as the Super/Windows key, so ⌘+L becomes Win+L and
+ * locks the screen, while ⌘+C / ⌘+V do nothing because Super+C / Super+V are
+ * not copy/paste on Windows. Remapping Meta→Ctrl puts every Mac shortcut on the
+ * key the Windows side expects: ⌘+C copies, ⌘+V pastes, ⌘+L no longer locks.
+ *
+ * Off a Mac the keysym is returned untouched, so a genuine Windows/Super key
+ * press from a PC still reaches the desktop as Super.
+ */
+export function remoteKeysym(keysym: number, mac: boolean): number {
+  if (!mac) return keysym;
+  if (keysym === KEYSYM_META_L) return KEYSYM_CTRL_L;
+  if (keysym === KEYSYM_META_R) return KEYSYM_CTRL_R;
+  return keysym;
+}

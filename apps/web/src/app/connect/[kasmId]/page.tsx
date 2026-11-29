@@ -67,7 +67,7 @@ import { createWindowId } from '@/lib/observation-windows';
 import { credentialValues } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
-import { forwardsToRemote } from '@/lib/remote-keys';
+import { forwardsToRemote, isMetaKeysym, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
 import { useRealtimeEvents } from '@/lib/realtime';
 import { planSessionExit } from '@/lib/session-exit';
@@ -749,6 +749,17 @@ export default function ConnectPage() {
     const PASTE_MODS = new Set([0xffe3, 0xffe4, 0xffe7, 0xffe8]); // L/R Ctrl, L/R Meta(Cmd)
     let modActive = false;
     let pendingPasteV: ReturnType<typeof setTimeout> | null = null;
+    // The Mac Command key arrives as Meta; remap it to Ctrl before anything goes
+    // out (see lib/remote-keys) so ⌘+L stops locking the desktop and ⌘+C / ⌘+V
+    // act as copy/paste. Gate on the local platform — a real Windows key from a
+    // PC must still reach the desktop as Super.
+    const isMac =
+      typeof navigator !== 'undefined' &&
+      /Mac|iPad|iPhone|iPod/.test(navigator.platform || navigator.userAgent || '');
+    // Keys pressed on the remote and not yet released. macOS stops delivering
+    // keyup for other keys while ⌘ is held, so we release whatever is still here
+    // when ⌘ comes up — otherwise those keys stick down on the desktop.
+    const heldKeys = new Set<number>();
     // Assigned below, once the key handlers that reference it exist.
     let textEntry: ReturnType<typeof attachTextEntry> | null = null;
     // In view-only monitor mode we deliberately attach NO input handlers, so the
@@ -764,17 +775,18 @@ export default function ConnectPage() {
         // AltGr is local: forwarding it makes guacd apply the modifier twice and
         // the character never arrives. See lib/remote-keys.
         if (!forwardsToRemote(keysym)) return true;
-        if (PASTE_MODS.has(keysym)) modActive = true;
+        const out = remoteKeysym(keysym, isMac);
+        if (PASTE_MODS.has(out)) modActive = true;
         // Ctrl/Cmd+V: don't send V yet — let the browser `paste` event fire and
         // push the local clipboard to the desktop first; the paste handler then
         // injects V. Fallback timer re-sends V if the paste event never arrives,
         // so the keystroke is never lost (worst case = old remote clipboard).
-        if (modActive && (keysym === 0x76 || keysym === 0x56)) {
+        if (modActive && (out === 0x76 || out === 0x56)) {
           if (pendingPasteV) clearTimeout(pendingPasteV);
           pendingPasteV = setTimeout(() => {
             pendingPasteV = null;
-            safeKey(1, keysym);
-            safeKey(0, keysym);
+            safeKey(1, out);
+            safeKey(0, out);
           }, 60);
           // IMPORTANT: in guacamole-common-js, returning false from onkeydown
           // makes the library call e.preventDefault() (press() returns false →
@@ -784,14 +796,25 @@ export default function ConnectPage() {
           // permission-free `paste` event actually fires into the focused sink.
           return true;
         }
-        safeKey(1, keysym);
+        heldKeys.add(out);
+        safeKey(1, out);
         return true;
       };
       keyboard.onkeyup = (keysym) => {
         if (credentialPromptRef.current) return true;
         if (!forwardsToRemote(keysym)) return true;
-        if (PASTE_MODS.has(keysym)) modActive = false;
-        safeKey(0, keysym);
+        const out = remoteKeysym(keysym, isMac);
+        if (PASTE_MODS.has(out)) modActive = false;
+        heldKeys.delete(out);
+        safeKey(0, out);
+        // macOS withholds keyup for other keys while ⌘ is held, so they linger
+        // pressed on the remote. When ⌘ (now Ctrl) is released, let go of every
+        // key still marked held — this is what stops "L stops working" after a
+        // ⌘ shortcut on a Mac.
+        if (isMac && isMetaKeysym(keysym)) {
+          for (const k of heldKeys) safeKey(0, k);
+          heldKeys.clear();
+        }
         return true;
       };
     }
@@ -805,6 +828,7 @@ export default function ConnectPage() {
       } catch {
         /* nothing held */
       }
+      heldKeys.clear();
     };
     document.addEventListener('fullscreenchange', releaseKeys);
 

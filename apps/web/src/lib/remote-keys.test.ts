@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { forwardsToRemote, KEYSYM_ALTGR } from './remote-keys';
+import {
+  forwardsToRemote,
+  isMetaKeysym,
+  KEYSYM_ALTGR,
+  KEYSYM_CTRL_L,
+  KEYSYM_CTRL_R,
+  KEYSYM_META_L,
+  KEYSYM_META_R,
+  remoteKeysym,
+} from './remote-keys';
 
 /**
  * The sequence below is what guacamole-common-js 1.5 actually emits for AltGr+Q
@@ -50,5 +59,32 @@ describe('forwardsToRemote', () => {
     // ISO_Level3_Shift. A wrong constant here would silently do nothing at all.
     expect(KEYSYM_ALTGR).toBe(0xfe03);
     expect(forwardsToRemote(KEYSYM_ALTGR)).toBe(false);
+  });
+});
+
+describe('remoteKeysym', () => {
+  it('maps the Mac ⌘ keys to Ctrl so ⌘+L is Ctrl+L, not Win+L', () => {
+    expect(remoteKeysym(KEYSYM_META_L, true)).toBe(KEYSYM_CTRL_L);
+    expect(remoteKeysym(KEYSYM_META_R, true)).toBe(KEYSYM_CTRL_R);
+  });
+
+  it('leaves ⌘ as Super off a Mac, so a real Windows key still reaches the desktop', () => {
+    expect(remoteKeysym(KEYSYM_META_L, false)).toBe(KEYSYM_META_L);
+    expect(remoteKeysym(KEYSYM_META_R, false)).toBe(KEYSYM_META_R);
+  });
+
+  it('touches nothing but Meta, on a Mac or off it', () => {
+    // Letters, Ctrl, Alt, Shift all pass through unchanged either way.
+    for (const keysym of [0x6c /* l */, 0x76 /* v */, KEYSYM_CTRL_L, 0xffe9 /* Alt_L */, 0xffe1 /* Shift_L */]) {
+      expect(remoteKeysym(keysym, true)).toBe(keysym);
+      expect(remoteKeysym(keysym, false)).toBe(keysym);
+    }
+  });
+
+  it('recognises the Meta keys and only those', () => {
+    expect(isMetaKeysym(KEYSYM_META_L)).toBe(true);
+    expect(isMetaKeysym(KEYSYM_META_R)).toBe(true);
+    expect(isMetaKeysym(KEYSYM_CTRL_L)).toBe(false);
+    expect(isMetaKeysym(0x6c)).toBe(false);
   });
 });
