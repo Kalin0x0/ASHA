@@ -203,13 +203,13 @@ export default function VMProvidersPage() {
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t.rich('vmProviders.liveOnly', {
             code: (chunks) => (
-              <code className="rounded bg-anthracite-950/60 px-1.5 py-0.5 text-xs">{chunks}</code>
+              <code className="code-chip text-xs">{chunks}</code>
             ),
           })}
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('vmProviders.stats.providers')} value={providers.length} icon={Cloud} primary />
         <StatCard label={tc('labels.enabled')} value={providers.filter((p) => p.enabled).length} icon={Server} />
         <StatCard label={t('vmProviders.stats.drivers')} value={IMPLEMENTED.length} icon={Server} />
@@ -259,7 +259,7 @@ export default function VMProvidersPage() {
               }}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
                 kind === k
-                  ? 'border-[rgba(212,175,55,0.4)] bg-gold-500/10 text-gold-300'
+                  ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
                   : 'border-border-subtle text-muted-foreground hover:bg-secondary'
               }`}
             >

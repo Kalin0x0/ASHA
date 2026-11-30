@@ -104,13 +104,13 @@ export default function ZonesPage() {
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t.rich('zones.liveOnly', {
             code: (chunks) => (
-              <code className="rounded bg-anthracite-950/60 px-1.5 py-0.5 text-xs">{chunks}</code>
+              <code className="code-chip text-xs">{chunks}</code>
             ),
           })}
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('zones.stats.zones')} value={zones.length} icon={Globe} primary />
         <StatCard label={t('zones.stats.regions')} value={new Set(zones.map((z) => z.region).filter(Boolean)).size} icon={Globe} />
       </div>
@@ -125,7 +125,7 @@ export default function ZonesPage() {
             <EmptyState icon={Globe} title={t('zones.empty.title')} description={t('zones.empty.description')} />
           ) : (
             zones.map((z) => (
-              <div key={z.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgba(212,175,55,0.55)]">
+              <div key={z.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <Globe className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{z.name}</p>

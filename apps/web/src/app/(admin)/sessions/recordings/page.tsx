@@ -35,7 +35,7 @@ export default function RecordingsPage() {
         description={t('recordings.description')}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('recordings.stats.recordings')} value={recordings.length} icon={Film} primary />
         <StatCard label={t('recordings.stats.totalStored')} value={Math.round(totalMb / 1024)} icon={HardDrive} />
         <StatCard label={t('recordings.stats.avgDuration')} value={Math.round(avgDuration / 60)} icon={Clock} />
@@ -90,7 +90,7 @@ export default function RecordingsPage() {
         <Card elevation={1} className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-aurora opacity-[0.12]" />
           <div className="relative flex flex-col items-center gap-5 px-6 py-20 text-center">
-            <span className="flex size-16 items-center justify-center rounded-2xl border border-[rgba(212,175,55,0.3)] bg-gold-500/10 text-gold-300">
+            <span className="flex size-16 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">
               <Film className="size-7" />
             </span>
             <div className="space-y-2">

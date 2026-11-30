@@ -32,7 +32,7 @@ export default function RolesPage() {
         description={t('roles.description')}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {ROLES.map((r) => (
           <StatCard
             key={r.name}
@@ -64,13 +64,13 @@ export default function RolesPage() {
                   <tr className="bg-secondary/30">
                     <td
                       colSpan={ROLES.length + 1}
-                      className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-gold-300/80"
+                      className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-gold-300"
                     >
                       {t(`roles.categories.${cat}`)}
                     </td>
                   </tr>
                   {PERMISSION_CATALOG.filter((p) => p.category === cat).map((p) => (
-                    <tr key={p.key} className="border-b border-border-subtle/50 transition-all duration-150 last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgba(212,175,55,0.55)]">
+                    <tr key={p.key} className="border-b border-border-subtle/50 transition-all duration-150 last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{t(`roles.permissions.${p.key}`)}</p>
                         <p className="font-mono text-[11px] text-muted-foreground">{p.key}</p>

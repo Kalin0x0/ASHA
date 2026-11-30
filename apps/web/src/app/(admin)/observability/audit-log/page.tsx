@@ -53,7 +53,7 @@ export default function AuditLogPage() {
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t('auditLog.liveOnlyNotice')}{' '}
-          <code className="rounded bg-anthracite-950/60 px-1.5 py-0.5 text-xs">NEXT_PUBLIC_API_MODE=live</code>.
+          <code className="code-chip text-xs">NEXT_PUBLIC_API_MODE=live</code>.
         </Card>
       )}
 
@@ -76,7 +76,7 @@ export default function AuditLogPage() {
             />
           ) : (
             entries.map((e) => (
-              <div key={e.id} className="flex items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgba(212,175,55,0.55)]">
+              <div key={e.id} className="flex items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <ScrollText className="size-4 shrink-0 text-gold-300" />
                 <Badge variant="outline" className="font-mono text-[11px]">{e.action}</Badge>
                 <div className="min-w-0 flex-1">

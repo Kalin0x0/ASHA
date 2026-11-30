@@ -60,6 +60,10 @@ declare module 'guacamole-common-js' {
     sendKeyEvent(pressed: number, keysym: number): void;
     /** Open an outbound stream to set the remote clipboard. */
     createClipboardStream(mimetype: string): OutputStream;
+    /** Open an outbound stream carrying the value of a connection parameter (`argv`). */
+    createArgumentValueStream(mimetype: string, name: string): OutputStream;
+    /** guacd needs these connection parameters before it can go on (`required`). */
+    onrequired: ((parameters: string[]) => void) | null;
     onstatechange: ((state: number) => void) | null;
     onerror: ((status: { code: number; message: string }) => void) | null;
     onname: ((name: string) => void) | null;

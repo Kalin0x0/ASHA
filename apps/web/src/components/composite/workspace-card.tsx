@@ -1,7 +1,7 @@
 'use client';
 
 import { Clock, Cpu, Lock, MemoryStick, MoreVertical, Pencil, Play, Sparkles, Star, Trash2, UserCheck } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/composite/app-icon';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -48,6 +48,8 @@ export function WorkspaceCard({
 }) {
   const t = useTranslations('portal');
   const format = useFormatter();
+  // "5 min ago" needs an explicit now; refreshed every minute while the card is up.
+  const now = useNow({ updateInterval: 60_000 });
   const { Icon, accent } = categoryVisual(workspace.category);
   const enabled = workspace.enabled;
   const protocolLabel = workspace.protocol === 'KASMVNC' ? 'KasmVNC' : workspace.protocol;
@@ -77,7 +79,7 @@ export function WorkspaceCard({
       className={cn(
         'group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-[var(--surface-1)] text-start transition-all duration-300 ring-gold-focus',
         enabled
-          ? 'cursor-pointer hover:-translate-y-1 hover:border-[rgba(212,175,55,0.4)] hover:shadow-[0_18px_48px_-18px_rgba(0,0,0,0.7),0_0_0_1px_rgba(212,175,55,0.12)]'
+          ? 'cursor-pointer hover:-translate-y-1 hover:border-gold-500/40 hover:shadow-[0_18px_48px_-18px_rgba(0,0,0,0.7),0_0_0_1px_rgb(var(--brand-rgb)/0.12)]'
           : 'cursor-not-allowed opacity-60',
       )}
     >
@@ -139,7 +141,7 @@ export function WorkspaceCard({
           <div className="on-dark absolute bottom-2 start-2 z-10 flex items-center gap-1 rounded-full bg-anthracite-950/70 px-2 py-0.5 backdrop-blur-sm">
             <Clock className="size-2.5 text-gold-300" />
             <span className="text-[10px] font-medium text-gold-300 tabular-nums">
-              {format.relativeTime(new Date(thumbEntry.capturedAt))}
+              {format.relativeTime(new Date(thumbEntry.capturedAt), now)}
             </span>
           </div>
         )}
@@ -204,7 +206,7 @@ export function WorkspaceCard({
             <Star
               className={cn(
                 'size-4 transition-all',
-                favorite && 'fill-gold-400 drop-shadow-[0_0_6px_rgba(212,175,55,0.5)]',
+                favorite && 'fill-gold-400 drop-shadow-[0_0_6px_rgb(var(--brand-rgb)/0.5)]',
               )}
             />
           </button>
@@ -213,7 +215,7 @@ export function WorkspaceCard({
         {/* Launch-on-hover overlay (Kasm signature) */}
         {enabled ? (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/50 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-            <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-anthracite-950 shadow-[0_8px_24px_-6px_rgba(212,175,55,0.6)] transition-transform duration-200 group-hover:scale-105">
+            <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-anthracite-950 shadow-[0_8px_24px_-6px_rgb(var(--brand-rgb)/0.6)] transition-transform duration-200 group-hover:scale-105">
               {launching ? (
                 <>
                   <span className="size-4 animate-spin rounded-full border-2 border-anthracite-950/30 border-t-anthracite-950" />
@@ -238,7 +240,7 @@ export function WorkspaceCard({
       {/* ── Metadata ───────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="min-w-0 truncate font-display text-[15px] font-semibold leading-tight">
+          <h3 dir="auto" className="min-w-0 truncate font-display text-[15px] font-semibold leading-tight">
             {workspace.friendlyName}
           </h3>
           <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
@@ -246,7 +248,7 @@ export function WorkspaceCard({
           </span>
         </div>
 
-        <p className="line-clamp-2 flex-1 text-[13px] leading-relaxed text-muted-foreground">
+        <p dir="auto" className="line-clamp-2 flex-1 text-start text-[13px] leading-relaxed text-muted-foreground">
           {workspace.description}
         </p>
 
@@ -254,11 +256,11 @@ export function WorkspaceCard({
         <div className="mt-1 flex items-center gap-3.5 border-t border-border-subtle pt-3 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <Cpu className="size-3.5 text-muted-foreground/60" />
-            {t('card.vcpu', { count: workspace.cores })}
+            <bdi>{t('card.vcpu', { count: workspace.cores })}</bdi>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <MemoryStick className="size-3.5 text-muted-foreground/60" />
-            {t('card.gb', { value: (workspace.memMb / 1024).toFixed(1) })}
+            <bdi>{t('card.gb', { value: (workspace.memMb / 1024).toFixed(1) })}</bdi>
           </span>
           {workspace.activeSessions > 0 && (
             <span className="ms-auto inline-flex items-center gap-1.5 font-medium text-success">

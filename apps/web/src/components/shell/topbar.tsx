@@ -68,7 +68,7 @@ export function Topbar() {
       {/* Search */}
       <button
         onClick={() => setCommandOpen(true)}
-        className="group ms-auto flex h-9 items-center gap-2.5 rounded-lg border border-border-subtle bg-[var(--surface-2)]/60 px-3 text-[13px] text-muted-foreground transition-all duration-200 hover:border-[rgba(212,175,55,0.3)] hover:bg-[var(--surface-2)] hover:text-foreground hover:shadow-[0_0_0_1px_rgba(212,175,55,0.15)] sm:w-64 ring-gold-focus"
+        className="group ms-auto flex h-9 items-center gap-2.5 rounded-lg border border-border-subtle bg-[var(--surface-2)]/60 px-3 text-[13px] text-muted-foreground transition-all duration-200 hover:border-gold-500/30 hover:bg-[var(--surface-2)] hover:text-foreground hover:shadow-[0_0_0_1px_rgb(var(--brand-rgb)/0.15)] sm:w-64 ring-gold-focus"
       >
         <Search className="size-3.5 shrink-0" />
         <span className="hidden sm:inline">{t('search')}</span>
@@ -125,7 +125,7 @@ export function Topbar() {
             aria-label={t('account')}
           >
             <Avatar className="size-8 ring-2 ring-border-subtle transition-all hover:ring-gold-500/40">
-              <AvatarFallback className="text-[11px] font-bold bg-gradient-to-br from-gold-700 to-gold-900 text-gold-200">
+              <AvatarFallback className="on-dark text-[11px] font-bold bg-gradient-to-br from-gold-700 to-gold-900 text-gold-200">
                 {initials}
               </AvatarFallback>
             </Avatar>

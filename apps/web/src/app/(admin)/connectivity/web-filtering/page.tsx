@@ -109,13 +109,13 @@ export default function WebFilteringPage() {
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t.rich('webFiltering.liveOnly', {
             code: (chunks) => (
-              <code className="rounded bg-anthracite-950/60 px-1.5 py-0.5 text-xs">{chunks}</code>
+              <code className="code-chip text-xs">{chunks}</code>
             ),
           })}
         </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('webFiltering.stats.policies')} value={filters.length} icon={Filter} primary />
         <StatCard label={tc('labels.enabled')} value={filters.filter((f) => f.enabled).length} icon={Filter} />
       </div>
@@ -164,7 +164,7 @@ export default function WebFilteringPage() {
                 onClick={() => toggleCat(c)}
                 className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
                   blocked.includes(c)
-                    ? 'border-[rgba(212,175,55,0.4)] bg-gold-500/10 text-gold-300'
+                    ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
                     : 'border-border-subtle text-muted-foreground hover:bg-secondary'
                 }`}
               >
