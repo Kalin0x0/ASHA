@@ -19,6 +19,9 @@ const createSchema = z.object({
   // Omitted ⇒ the org's default group, so an account is never created with no
   // permissions at all. Pass [] deliberately to create a group-less user.
   groupIds: z.array(z.string()).max(100).optional(),
+  // Create the account as INVITED and mail a set-password link instead of
+  // setting a password here. Ignored when `password` is provided.
+  invite: z.boolean().optional(),
 });
 type CreateDto = z.infer<typeof createSchema>;
 
@@ -68,6 +71,14 @@ export class UsersController {
   @Post('import')
   bulkImport(@CurrentUser() user: AuthUser, @Body(new ZodPipe(importSchema)) dto: ImportDto) {
     return this.users.bulkImport(user, dto.csv);
+  }
+
+  /** Re-send the invite link to a user still in INVITED state. */
+  @Audit('user.invite_resend', { targetType: 'User' })
+  @RequirePermissions('USER_EDIT')
+  @Post(':id/invite')
+  resendInvite(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.resendInvite(user, id);
   }
 
   @Audit('user.update', { targetType: 'User' })

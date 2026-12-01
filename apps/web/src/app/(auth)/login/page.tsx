@@ -107,7 +107,6 @@ export default function LoginPage() {
   const [otp, setOtp] = useState('');
   const [orgSlug, setOrgSlug] = useState('');
   const [orgOpen, setOrgOpen] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
   const [demoEmail, setDemoEmail] = useState('');
   const [error, setError] = useState<ScreenError | null>(null);
   const [busy, setBusy] = useState<'password' | 'code' | 'passkey' | 'demo' | null>(null);
@@ -361,15 +360,14 @@ export default function LoginPage() {
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-3">
                     <Label htmlFor="password">{t('passwordLabel')}</Label>
-                    <button
-                      type="button"
-                      aria-expanded={forgotOpen}
-                      aria-controls="forgot-help"
-                      onClick={() => setForgotOpen((v) => !v)}
+                    <Link
+                      href={`/forgot-password?email=${encodeURIComponent(identifier.trim())}${
+                        orgSlug.trim() ? `&org=${encodeURIComponent(orgSlug.trim())}` : ''
+                      }`}
                       className={cn(linkClass, '-my-3 inline-flex min-h-11 items-center px-1 text-xs')}
                     >
                       {t('forgotPassword')}
-                    </button>
+                    </Link>
                   </div>
                   <div className="relative">
                     <Input
@@ -393,11 +391,6 @@ export default function LoginPage() {
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
-                  {forgotOpen && (
-                    <p id="forgot-help" className="animate-fade-in text-xs leading-relaxed text-muted-foreground">
-                      {t('forgotPasswordHelp')}
-                    </p>
-                  )}
                 </div>
 
                 {orgOpen && (

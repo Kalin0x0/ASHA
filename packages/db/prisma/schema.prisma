@@ -61,6 +61,15 @@ enum CredentialKind {
   WEBAUTHN
 }
 
+enum EmailTokenKind {
+  // "Forgot password" — proves control of the mailbox, lets the holder set a
+  // new password on an existing account.
+  PASSWORD_RESET
+  // Admin invite — the account exists as INVITED with no password; redeeming
+  // the token sets the first password and flips the account to ACTIVE.
+  INVITE
+}
+
 enum AccountRequestStatus {
   PENDING
   APPROVED
@@ -378,6 +387,7 @@ model User {
   assignedWorkspaces WorkspaceUser[]
   sessions        Session[]
   fileMappings    FileMapping[]
+  emailTokens     EmailToken[]
 
   @@unique([orgId, email])
   @@unique([orgId, username])
@@ -465,6 +475,30 @@ model UserCredential {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/**
+ * Single-use, time-boxed e-mail tokens for password reset and invite redemption.
+ * Only the sha256 hash is stored — the plaintext lives solely in the link mailed
+ * to the user, so a leaked table row cannot be redeemed (same shape as
+ * RegistrationToken). The public redeem paths run with no tenant context and look
+ * the row up by hash via `runUnscoped`; `orgId` is carried for auditing and so
+ * the model stays tenant-scoped for any authenticated read.
+ */
+model EmailToken {
+  id        String         @id @default(cuid())
+  orgId     String
+  userId    String
+  kind      EmailTokenKind
+  tokenHash String         @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model TwoFactorMethod {
