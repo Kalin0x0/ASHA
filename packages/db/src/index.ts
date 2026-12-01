@@ -89,6 +89,10 @@ const TENANT_MODELS = new Set<string>([
   'OrgFeatureFlag',
   'ImageBuildJob',
   'Feedback',
+  // Reset/invite tokens. Like RegistrationToken, the public redeem path looks
+  // these up by hash via `runUnscoped`; scoping them here protects any
+  // authenticated read from reaching across tenants.
+  'EmailToken',
 ]);
 
 /**

@@ -18,13 +18,14 @@ const admin = { sub: 'admin1', orgId: 'org1', email: 'admin@asha.local', isSyste
 const nonAdmin = { sub: 'u2', orgId: 'org1', email: 'u2@asha.local', isSystemAdmin: false } as never;
 
 const sessions = { destroy: vi.fn().mockResolvedValue(true) };
+const emailTokens = { sendInvite: vi.fn().mockResolvedValue(true) };
 
 describe('UsersService.create', () => {
   let svc: UsersService;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    svc = new UsersService(sessions as never);
+    svc = new UsersService(sessions as never, emailTokens as never);
     prismaMock.group.findFirst.mockResolvedValue({ id: 'grp-default' });
     prismaMock.group.findMany.mockResolvedValue([]);
   });
@@ -119,7 +120,7 @@ describe('UsersService.remove', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    svc = new UsersService(sessions as never);
+    svc = new UsersService(sessions as never, emailTokens as never);
   });
 
   it('drains the user\'s live sessions before deleting (no orphaned containers)', async () => {

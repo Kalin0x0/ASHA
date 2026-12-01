@@ -23,6 +23,27 @@ export const verifyTotpSchema = z.object({
 });
 export type VerifyTotpDto = z.infer<typeof verifyTotpSchema>;
 
+// Request a password-reset link. Always answered the same way whether or not
+// the address matches an account (the service never reveals which), so the only
+// job here is to accept a well-formed address and an optional tenant slug.
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+  orgSlug: z.string().trim().min(1).max(120).optional(),
+});
+export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
+
+// Redeem a reset or invite token and set the password. The token is the opaque
+// hex handed out in the mailed link; `password` matches the 8–200 rule the
+// admin user forms already enforce.
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(8).max(200),
+});
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
+
+export const acceptInviteSchema = resetPasswordSchema;
+export type AcceptInviteDto = z.infer<typeof acceptInviteSchema>;
+
 // ── Sessions ─────────────────────────────────────────────────────────────────
 export const createSessionSchema = z.object({
   workspaceId: z.string().min(1),

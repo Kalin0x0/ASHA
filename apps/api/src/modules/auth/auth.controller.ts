@@ -1,18 +1,25 @@
-import { Body, Controller, Delete, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
+  type AcceptInviteDto,
+  acceptInviteSchema,
   type ConfirmTotpDto,
   confirmTotpSchema,
+  type ForgotPasswordDto,
+  forgotPasswordSchema,
   type LoginDto,
   loginSchema,
   type RefreshDto,
   refreshSchema,
+  type ResetPasswordDto,
+  resetPasswordSchema,
   verifyTotpSchema,
 } from '@asha/contracts';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser, Public } from '../../common/decorators';
 import { ZodPipe } from '../../common/zod.pipe';
+import { EmailTokensService } from '../email-tokens/email-tokens.service';
 import { AuthService } from './auth.service';
 import { StepUpGuard } from './step-up.guard';
 
@@ -28,7 +35,10 @@ type StepUpDto = z.infer<typeof stepUpSchema>;
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly emailTokens: EmailTokensService,
+  ) {}
 
   @Public()
   @Post('login')
@@ -40,6 +50,38 @@ export class AuthController {
   @Post('refresh')
   refresh(@Body(new ZodPipe(refreshSchema)) dto: RefreshDto) {
     return this.auth.refresh(dto.refreshToken);
+  }
+
+  // ── Password reset / invite (public, redeemed from a mailed link) ────────────
+
+  /**
+   * Request a reset link. Always 200 with the same body whether or not the
+   * address is registered — the service never discloses which, so this cannot be
+   * used to enumerate accounts. Inherits the 10/min auth throttle.
+   */
+  @Public()
+  @Post('password/forgot')
+  forgotPassword(@Body(new ZodPipe(forgotPasswordSchema)) dto: ForgotPasswordDto) {
+    return this.emailTokens.requestPasswordReset(dto.email, dto.orgSlug);
+  }
+
+  @Public()
+  @Post('password/reset')
+  resetPassword(@Body(new ZodPipe(resetPasswordSchema)) dto: ResetPasswordDto) {
+    return this.emailTokens.resetPassword(dto.token, dto.password);
+  }
+
+  @Public()
+  @Post('invite/accept')
+  acceptInvite(@Body(new ZodPipe(acceptInviteSchema)) dto: AcceptInviteDto) {
+    return this.emailTokens.acceptInvite(dto.token, dto.password);
+  }
+
+  /** Validate a reset/invite token and return its address so the page can prefill it. */
+  @Public()
+  @Get('email-token/:token')
+  previewEmailToken(@Param('token') token: string) {
+    return this.emailTokens.preview(token);
   }
 
   @ApiBearerAuth()

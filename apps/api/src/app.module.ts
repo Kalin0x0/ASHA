@@ -15,6 +15,8 @@ import { AccountRequestsModule } from './modules/account-requests/account-reques
 import { AuthModule } from './modules/auth/auth.module';
 import { AuthProvidersModule } from './modules/auth-providers/auth-providers.module';
 import { DemoModule } from './modules/demo/demo.module';
+import { MailModule } from './modules/mail/mail.module';
+import { EmailTokensModule } from './modules/email-tokens/email-tokens.module';
 import { BackupsModule } from './modules/backups/backups.module';
 import { BugReportsModule } from './modules/bug-reports/bug-reports.module';
 import { CastingModule } from './modules/casting/casting.module';
@@ -82,6 +84,10 @@ import { ZonesModule } from './modules/zones/zones.module';
     // matches routes in module-registration order, so registered later it would
     // be swallowed by `sessions/:id`.
     ObservationModule,
+    // Global providers (MailService / EmailTokensService) — registered before
+    // the modules that inject them. Neither owns a conflicting route.
+    MailModule,
+    EmailTokensModule,
     AuthModule,
     WorkspacesModule,
     SessionsModule,

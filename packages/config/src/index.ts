@@ -89,6 +89,23 @@ export const envSchema = z.object({
   BACKUP_DIR: z.string().default('/var/lib/asha/backups'),
   BACKUP_CRON: z.string().default('0 3 * * *'),
   BACKUP_RETENTION: z.coerce.number().int().min(1).default(7),
+
+  // Outbound e-mail (SMTP). Carries the password-reset and invite links. Mail
+  // stays OFF until SMTP_HOST is set: with a blank host `emailEnabled()` is
+  // false, and the flows that would send a mail return their normal neutral
+  // response without touching a transport — so a deployment that never
+  // configures mail behaves exactly as before. Port 587 is STARTTLS (the
+  // default); set SMTP_SECURE=true with port 465 for implicit TLS. SMTP_PASS is
+  // a secret but, because mail is optional, it is intentionally not among the
+  // must-change production secrets — an empty value simply disables the feature.
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_SECURE: envBoolean(false),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  // RFC 5322 From header, e.g. `Asha <noreply@example.com>`. Falls back to
+  // SMTP_USER when blank.
+  SMTP_FROM: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -141,6 +158,16 @@ export function corsOrigins(env: Env): string[] {
   return env.CORS_ORIGIN.split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/** True when an SMTP host is configured — the single switch for outbound mail. */
+export function emailEnabled(env: Pick<Env, 'SMTP_HOST'>): boolean {
+  return env.SMTP_HOST.trim().length > 0;
+}
+
+/** The From header for outbound mail: SMTP_FROM, or SMTP_USER when it is blank. */
+export function emailFrom(env: Pick<Env, 'SMTP_FROM' | 'SMTP_USER'>): string {
+  return env.SMTP_FROM.trim() || env.SMTP_USER.trim();
 }
 
 /**

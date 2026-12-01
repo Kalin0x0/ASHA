@@ -9,6 +9,7 @@ import {
 import { hashPassword } from '@asha/crypto';
 import { prisma } from '@asha/db';
 import type { AuthUser } from '../../common/decorators';
+import { EmailTokensService } from '../email-tokens/email-tokens.service';
 import { SessionsService } from '../sessions/sessions.service';
 
 /** Columns safe to return to the admin UI — never credentials/secrets. */
@@ -37,6 +38,13 @@ export interface CreateUserInput {
   deactivatesAt?: string | null;
   /** Groups to place the user in. Omitted ⇒ the org's default group. */
   groupIds?: string[];
+  /**
+   * Create the account as INVITED (no password) and mail an invite link instead
+   * of setting a password here. Ignored when `password` is given. A no-op mail
+   * when SMTP is disabled — the account is still created INVITED and can be
+   * invited again later once mail is configured.
+   */
+  invite?: boolean;
 }
 
 export interface UpdateUserInput {
@@ -91,7 +99,10 @@ function parseCsv(csv: string): Array<Record<string, string>> {
 export class UsersService {
   private readonly logger = new Logger('Users');
 
-  constructor(private readonly sessions: SessionsService) {}
+  constructor(
+    private readonly sessions: SessionsService,
+    private readonly emailTokens: EmailTokensService,
+  ) {}
 
   async list(user: AuthUser, q?: string) {
     return prisma.user.findMany({
@@ -154,7 +165,11 @@ export class UsersService {
         ? await this.defaultGroupIds(user.orgId)
         : await this.validGroupIds(user.orgId, dto.groupIds);
 
-    return prisma.user.create({
+    // Invite only when asked AND no password was supplied — a password means the
+    // admin is setting the account up fully, so there is nothing to invite.
+    const invite = !!dto.invite && !dto.password;
+
+    const created = await prisma.user.create({
       data: {
         orgId: user.orgId,
         email,
@@ -162,7 +177,10 @@ export class UsersService {
         displayName: dto.displayName ?? null,
         isSystemAdmin: dto.isSystemAdmin ?? false,
         locale: dto.locale ?? 'en',
-        status: 'ACTIVE',
+        // An invited account holds no password and cannot sign in (login requires
+        // ACTIVE) until it redeems the link, which sets the password and flips it
+        // to ACTIVE.
+        status: invite ? 'INVITED' : 'ACTIVE',
         ...(dto.deactivatesAt ? { deactivatesAt: new Date(dto.deactivatesAt) } : {}),
         ...(dto.password
           ? { credentials: { create: { kind: 'PASSWORD', secret: await hashPassword(dto.password) } } }
@@ -173,6 +191,27 @@ export class UsersService {
       },
       select: SAFE_SELECT,
     });
+
+    if (invite) await this.mailInvite(user.orgId, created);
+    return created;
+  }
+
+  /** Mail an invite link to an INVITED account; returns whether a mail went out. */
+  private async mailInvite(orgId: string, u: { id: string; email: string; locale: string }): Promise<boolean> {
+    const org = await prisma.org.findUnique({ where: { id: orgId }, select: { name: true } });
+    return this.emailTokens.sendInvite({ id: u.id, orgId, email: u.email, locale: u.locale }, org?.name ?? 'Asha');
+  }
+
+  /** Re-send an invite for an account still awaiting first sign-in. */
+  async resendInvite(actor: AuthUser, id: string) {
+    const u = await prisma.user.findFirst({
+      where: { id, orgId: actor.orgId },
+      select: { id: true, email: true, locale: true, status: true },
+    });
+    if (!u) throw new NotFoundException('User not found');
+    if (u.status !== 'INVITED') throw new BadRequestException('Only invited users can be re-invited');
+    const sent = await this.mailInvite(actor.orgId, u);
+    return { sent };
   }
 
   /** The org's default group, or nothing if the deployment has not marked one. */

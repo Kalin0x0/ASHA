@@ -141,6 +141,33 @@ export function loginAsDemo(body: { email: string; fingerprint: string }) {
   return apiFetch<ApiDemoResponse>('/auth/demo', { method: 'POST', body, auth: false });
 }
 
+// ── Password reset / invite (public, redeemed from a mailed link) ────────────
+
+/**
+ * Request a reset link. Always resolves the same way whether or not the address
+ * is registered — the server never reveals which — so callers show one neutral
+ * confirmation regardless.
+ */
+export function forgotPassword(body: { email: string; orgSlug?: string }) {
+  return apiFetch<{ ok: true }>('/auth/password/forgot', { method: 'POST', body, auth: false });
+}
+
+export function resetPassword(body: { token: string; password: string }) {
+  return apiFetch<{ ok: true }>('/auth/password/reset', { method: 'POST', body, auth: false });
+}
+
+export function acceptInvite(body: { token: string; password: string }) {
+  return apiFetch<{ ok: true }>('/auth/invite/accept', { method: 'POST', body, auth: false });
+}
+
+/** Validate a reset/invite token and read back the address it belongs to. */
+export function previewEmailToken(token: string) {
+  return apiFetch<{ email: string; kind: 'PASSWORD_RESET' | 'INVITE' }>(
+    `/auth/email-token/${encodeURIComponent(token)}`,
+    { auth: false },
+  );
+}
+
 // ── Account requests (approval-gated sign-up) ────────────────────────────────
 
 export interface ApiAccountRequest {
