@@ -41,6 +41,7 @@ import type WebSocket from 'ws';
 import type { StreamMode } from '../auth.js';
 import type { GuacUuidStore, SessionRecord } from '../session-store.js';
 import { encodeInstruction, GuacamoleParser, MAX_PENDING } from './guac-protocol.js';
+import { GUACD_POOL, guacdTargetFor } from './guacd-pool.js';
 import { isRdpServerLayout } from './server-layouts.js';
 
 const log = createLogger('proxy:guacamole');
@@ -57,8 +58,10 @@ const REASON_NO_LIVE_CONNECTION = `${CLOSE_NO_LIVE_CONNECTION} Nobody is connect
 /** A frame that is not the Guacamole protocol. Only a hand-written client sends one. */
 const CLOSE_BAD_FRAME = 1008;
 
-const GUACD_HOST = process.env.GUACD_HOST ?? 'localhost';
-const GUACD_PORT = Number(process.env.GUACD_PORT ?? 4822);
+// guacd is reached through a pinned pool (see guacd-pool.ts): one target per
+// session, hashed from the kasmId, so guacd can run redundantly without breaking
+// observer joins. A single-entry pool is the default and matches the old
+// GUACD_HOST/GUACD_PORT behaviour exactly.
 const DEFAULT_WIDTH = Number(process.env.GUAC_DEFAULT_WIDTH ?? 1280);
 const DEFAULT_HEIGHT = Number(process.env.GUAC_DEFAULT_HEIGHT ?? 720);
 const DEFAULT_DPI = 96;
@@ -379,7 +382,11 @@ export async function handleGuacamole(
     // calls .indexOf on every message, so binary frames throw "i.indexOf is not a
     // function". StringDecoder reassembles UTF-8 split across TCP chunks.
     const toBrowser = new StringDecoder('utf8');
-    const sock = net.createConnection(GUACD_PORT, GUACD_HOST);
+    // Pin this session to one guacd in the pool. The same kasmId always resolves
+    // to the same daemon, so a reconnect — and any observer joining — reaches the
+    // process that actually holds the live connection.
+    const target = guacdTargetFor(session.kasmId);
+    const sock = net.createConnection(target.port, target.host);
     guacd = sock;
     pendingOut = '';
     readyScanned = false;
@@ -601,9 +608,10 @@ export async function handleGuacamole(
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const target = guacdTargetFor(session.kasmId);
     log.info(
-      { guacdHost: GUACD_HOST, guacdPort: GUACD_PORT, sessionId: session.sessionId },
-      `guacd bridge active — needs guacd at ${GUACD_HOST}:${GUACD_PORT} (GUACD_HOST / GUACD_PORT).`,
+      { guacdHost: target.host, guacdPort: target.port, poolSize: GUACD_POOL.length, sessionId: session.sessionId },
+      `guacd bridge active — session pinned to ${target.host}:${target.port} (pool of ${GUACD_POOL.length}; GUACD_HOSTS / GUACD_HOST).`,
     );
   }
 }
