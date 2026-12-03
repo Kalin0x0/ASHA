@@ -1327,7 +1327,13 @@ export default function ConnectPage() {
   // Refresh the preview every so often while the desktop is live.
   useEffect(() => {
     if (state !== 'connected') return;
-    const id = setInterval(captureThumb, 12_000);
+    const id = setInterval(() => {
+      try {
+        captureThumb(); // best-effort: a failed preview must never surface as an uncaught error
+      } catch {
+        /* preview is disposable */
+      }
+    }, 12_000);
     return () => clearInterval(id);
   }, [state, captureThumb]);
 
