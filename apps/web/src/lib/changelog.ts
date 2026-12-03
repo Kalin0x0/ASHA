@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.12',
+    date: '2026-12-03',
+    title: {
+      en: 'Email is part of the standard setup',
+      de: 'E-Mail gehört zur Standardkonfiguration',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'Outbound email for password resets and user invitations is now wired into the standard server configuration, so turning it on is just a matter of setting the mail credentials — no manual override needed.',
+          de: 'Ausgehende E-Mails für Passwort-Zurücksetzungen und Benutzereinladungen sind jetzt Teil der Standard-Serverkonfiguration; zum Aktivieren genügen die Mail-Zugangsdaten, kein manueller Eingriff mehr nötig.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.11',
     date: '2026-12-03',
     title: {
