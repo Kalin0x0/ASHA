@@ -291,6 +291,71 @@ export default function ConnectPage() {
   const [kbOpen, setKbOpen] = useState(false);
   const kbOpenRef = useRef(false);
   kbOpenRef.current = kbOpen;
+
+  // ── Key diagnostics (OFF by default) ───────────────────────────────────────
+  // A flag-gated, observational logger for chasing a reported "one tap types a
+  // character several times" on mobile. Turn it on with ?kbdebug=1 in the viewer
+  // URL (persisted), off with ?kbdebug=0. It only records the DOM key/input events
+  // and the keysyms actually sent — it never changes what is sent — and draws a
+  // small on-screen panel so it can be read on a phone, where devtools is out of
+  // reach. Costs nothing when off: no listeners, no panel.
+  const kbDebug = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const q = new URLSearchParams(window.location.search).get('kbdebug');
+      if (q === '1') window.localStorage.setItem('asha-kbdebug', '1');
+      if (q === '0') window.localStorage.removeItem('asha-kbdebug');
+      return window.localStorage.getItem('asha-kbdebug') === '1';
+    } catch {
+      return false;
+    }
+  }, []);
+  const [kbLog, setKbLog] = useState<string[]>([]);
+  const kbBufRef = useRef<string[]>([]);
+  const logKb = useCallback((line: string) => {
+    const buf = kbBufRef.current;
+    buf.push(line);
+    while (buf.length > 24) buf.shift();
+    setKbLog(buf.slice());
+  }, []);
+  // The viewer's send path calls this (when set) for every keysym it puts on the
+  // wire, so the panel shows sends next to the raw events that triggered them.
+  const keyDbgRef = useRef<((pressed: 0 | 1, keysym: number) => void) | null>(null);
+  useEffect(() => {
+    keyDbgRef.current = kbDebug
+      ? (pressed, keysym) => logKb(`SEND ${pressed ? 'dn' : 'up'} 0x${keysym.toString(16)}`)
+      : null;
+    return () => {
+      keyDbgRef.current = null;
+    };
+  }, [kbDebug, logKb]);
+  // Watch the raw DOM key/input events on their own, so a device that fires one tap
+  // as several events is visible even though the real handlers are untouched.
+  useEffect(() => {
+    if (!kbDebug) return;
+    const sink = sinkRef.current;
+    const onDown = (e: KeyboardEvent) =>
+      logKb(`down key=${e.key} code=${e.keyCode} comp=${e.isComposing}`);
+    const onUp = (e: KeyboardEvent) => logKb(`up   key=${e.key} code=${e.keyCode}`);
+    const onBeforeInput = (e: Event) => {
+      const ie = e as InputEvent;
+      logKb(`bin  type=${ie.inputType} data=${JSON.stringify(ie.data)}`);
+    };
+    const onInput = (e: Event) => {
+      const ie = e as InputEvent;
+      logKb(`in   type=${ie.inputType} data=${JSON.stringify(ie.data)} comp=${ie.isComposing}`);
+    };
+    document.addEventListener('keydown', onDown, true);
+    document.addEventListener('keyup', onUp, true);
+    sink?.addEventListener('beforeinput', onBeforeInput, true);
+    sink?.addEventListener('input', onInput, true);
+    return () => {
+      document.removeEventListener('keydown', onDown, true);
+      document.removeEventListener('keyup', onUp, true);
+      sink?.removeEventListener('beforeinput', onBeforeInput, true);
+      sink?.removeEventListener('input', onInput, true);
+    };
+  }, [kbDebug, logKb]);
   // Read inside the connection effect, which must not depend on either value.
   const touchRef = useRef(false);
   touchRef.current = touch;
@@ -781,6 +846,7 @@ export default function ConnectPage() {
       } catch {
         /* tunnel not open yet — drop the key */
       }
+      keyDbgRef.current?.(pressed, keysym); // observational; no-op unless ?kbdebug=1
     };
     // Clipboard paste plumbing (see onPaste below): track Ctrl/Cmd so we can let
     // Ctrl/Cmd+V reach the browser `paste` event (which delivers the clipboard
@@ -1712,6 +1778,19 @@ export default function ConnectPage() {
           spellCheck={false}
           className="pointer-events-none fixed bottom-0 end-0 size-px resize-none border-0 p-0 opacity-0"
         />
+        {kbDebug && (
+          <div
+            aria-hidden
+            className="pointer-events-none fixed inset-x-2 top-2 z-floating max-h-[45vh] overflow-hidden rounded-md border border-amber-400/60 bg-black/85 p-2 font-mono text-[10px] leading-tight text-amber-200"
+          >
+            <div className="mb-1 font-bold text-amber-400">KEY DEBUG — type here, then screenshot this</div>
+            {kbLog.map((l, i) => (
+              <div key={i} className={l.startsWith('SEND') ? 'text-emerald-300' : ''}>
+                {l}
+              </div>
+            ))}
+          </div>
+        )}
         {state !== 'connected' && (
           <Overlay
             state={state}
