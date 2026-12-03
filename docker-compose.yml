@@ -192,8 +192,10 @@ services:
     depends_on: [api, redis]
     networks: [asha-core, asha-sessions]
 
-  connection-proxy:
+  connection-proxy: &connection-proxy
     build: { context: ., dockerfile: apps/connection-proxy/Dockerfile }
+    # An explicit tag both replicas share, so the image is built once and reused.
+    image: asha-connection-proxy:latest
     restart: unless-stopped
     # /health flips to 503 when Redis is down (session lookups would fail), so
     # this surfaces a degraded proxy in `docker compose ps` / to Traefik.
@@ -210,7 +212,11 @@ services:
       # Must equal the API's JWT_ACCESS_SECRET — the proxy verifies the user's
       # access token before bridging RDP/VNC/SSH sessions.
       JWT_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me-please-32++chars}
-      # Set GUACD_HOST to the guacamole/guacd container once you enable RDP/VNC
+      # guacd pool: one daemon pinned per session by a stable hash of its kasmId
+      # (apps/connection-proxy/src/handlers/guacd-pool.ts), so guacd can run
+      # redundantly without breaking observer joins. GUACD_HOST/PORT below stay
+      # as the single-target fallback when GUACD_HOSTS is unset.
+      GUACD_HOSTS: ${GUACD_HOSTS:-guacd:4822,guacd2:4822}
       GUACD_HOST: ${GUACD_HOST:-guacd}
       GUACD_PORT: ${GUACD_PORT:-4822}
       # Last-resort keyboard layout guacd announces to a Windows host: the
@@ -228,14 +234,29 @@ services:
       - traefik.http.middlewares.proxy-strip.stripprefix.prefixes=/proxy
       - traefik.http.routers.proxy.middlewares=proxy-strip
       - traefik.http.services.proxy.loadbalancer.server.port=4100
-    depends_on: [api, redis, guacd]
+      # Traefik polls each replica's /health and routes only to the healthy ones,
+      # so a crashed or restarting proxy is skipped instead of black-holing the
+      # streams load-balanced onto it.
+      - traefik.http.services.proxy.loadbalancer.healthcheck.path=/health
+      - traefik.http.services.proxy.loadbalancer.healthcheck.interval=10s
+      - traefik.http.services.proxy.loadbalancer.healthcheck.timeout=5s
+    depends_on: [api, redis, guacd, guacd2]
     networks: [asha-core, asha-edge]
+
+  # Second connection-proxy replica. The proxy holds no per-stream state (every
+  # lookup is in Redis), so it scales horizontally. Both replicas carry the SAME
+  # `…services.proxy…` labels, which is how Traefik aggregates them into one
+  # load-balanced service: one proxy crashing or being redeployed no longer drops
+  # every live stream — the viewer's auto-reconnect lands on the survivor.
+  # Defined from the anchor above so the two replicas can never drift apart.
+  connection-proxy-2:
+    <<: *connection-proxy
 
   # Guacamole daemon — performs the actual RDP/VNC negotiation. The
   # connection-proxy bridges browser WebSockets to this over the Guacamole
-  # protocol (GUACD_HOST/GUACD_PORT). Only needed for RDP/VNC workspaces;
-  # KasmVNC sessions don't use it.
-  guacd:
+  # protocol (GUACD_HOSTS). Only needed for RDP/VNC workspaces; KasmVNC sessions
+  # don't use it.
+  guacd: &guacd
     # Custom build with H.264/GFX-AVC444 support (Debian FreeRDP w/ libavcodec);
     # the official guacamole/guacd lacks it → black screen on modern Windows RDP.
     # Build: docker build -t asha-guacd-h264:1.5.5 infra/guacd-h264
@@ -252,3 +273,10 @@ services:
       retries: 3
       start_period: 10s
     networks: [asha-core]
+
+  # Second guacd replica. The connection-proxy pins each session to one guacd by
+  # a stable hash of its kasmId, so an observer always joins the daemon that
+  # holds the live connection — while a single guacd crashing now takes down only
+  # its share of sessions, not all of them. Reached as `guacd2` in GUACD_HOSTS.
+  guacd2:
+    <<: *guacd
