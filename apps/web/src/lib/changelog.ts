@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.11',
+    date: '2026-12-03',
+    title: {
+      en: 'Steadier remote viewer',
+      de: 'Stabilerer Remote-Viewer',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Session previews (the thumbnails in the desktop switcher) could slowly fill up the browser’s storage and then start throwing errors in the remote viewer — in some cases enough to sign you out unexpectedly. Previews are now limited to the most recent sessions and can no longer overflow storage.',
+          de: 'Sitzungsvorschauen (die Miniaturbilder im Desktop-Umschalter) konnten nach und nach den Browser-Speicher füllen und dann im Remote-Viewer Fehler auslösen — in manchen Fällen genug, um einen unerwartet abzumelden. Vorschauen sind jetzt auf die letzten Sitzungen begrenzt und können den Speicher nicht mehr überlaufen lassen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.10',
     date: '2026-12-03',
     title: {

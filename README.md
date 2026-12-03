@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.11** — Session preview thumbnails can no longer fill the browser's storage, which could cause remote-viewer errors or unexpected sign-outs.
 - **1.3.10** — Remote sessions reconnect on their own after a drop, and the streaming gateway (connection proxy + guacd) now runs redundantly, so one failing no longer drops every live session.
 - **1.3.9** — Reset your password and invite users by email.
 - **1.3.8** — New RDP servers default to the Windows sign-in (TLS).
