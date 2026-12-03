@@ -64,6 +64,7 @@ Self-hosted · multi-tenant · a modern container-streaming / VDI / DaaS platfor
 - [🚀 Quick start](#-quick-start)
 - [🧰 Scripts](#-scripts)
 - [🗺 Roadmap](#-roadmap)
+- [🧾 Changelog](#-changelog)
 - [💛 Support this project](#-support-this-project)
 - [📜 License & ownership](#-license--ownership)
 
@@ -268,6 +269,16 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 - ✅ **Phase 7** — enterprise identity, the full VM driver matrix, and at-rest secret hardening: **WebAuthn / passkeys**, **SCIM 2.0**, **OIDC** Auth Code + PKCE with JWKS verification, nonce-binding & RP-initiated logout, **SAML Single Logout**, eleven real VM-provider drivers, **AES-256-GCM secret-sealing at rest** for every provider/auth-config/webhook secret, and a **complete admin surface** — every navigation item is a live page wired to its backend.
 
 </details>
+
+## 🧾 Changelog
+
+Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
+
+- **1.3.10** — Remote sessions reconnect on their own after a drop, and the streaming gateway (connection proxy + guacd) now runs redundantly, so one failing no longer drops every live session.
+- **1.3.9** — Reset your password and invite users by email.
+- **1.3.8** — New RDP servers default to the Windows sign-in (TLS).
+
+The Updates page in the app carries the full history.
 
 ## 💛 Support this project
 
