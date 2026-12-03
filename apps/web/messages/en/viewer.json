@@ -186,7 +186,13 @@
       "watchExpired": "The watch grant expired and could not be renewed. Open this session again from live monitoring.",
       "watchRevoked": "The observation was stopped. Open this session again from live monitoring.",
       "noLiveConnection": "Nobody is connected to this desktop right now, so there is nothing to watch.",
-      "viewUnsupported": "A terminal session cannot be watched — it has no shared screen."
+      "viewUnsupported": "A terminal session cannot be watched — it has no shared screen.",
+      "reconnectingTitle": "Reconnecting…",
+      "reconnectingDescription": "The connection dropped. Asha is restoring it automatically.",
+      "reconnectingAttempt": "Attempt {n, number}",
+      "offlineTitle": "Waiting for your network",
+      "offlineDescription": "You appear to be offline. Asha will reconnect the moment your connection is back.",
+      "reconnectNow": "Reconnect now"
     },
     "toasts": {
       "clipboardBlockedBrowser": "Clipboard access was blocked by the browser.",

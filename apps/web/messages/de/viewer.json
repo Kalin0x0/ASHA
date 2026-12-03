@@ -186,7 +186,13 @@
       "watchExpired": "Die Beobachtungsfreigabe ist abgelaufen und ließ sich nicht erneuern. Öffnen Sie die Sitzung erneut über die Live-Überwachung.",
       "watchRevoked": "Die Beobachtung wurde beendet. Öffnen Sie die Sitzung erneut über die Live-Überwachung.",
       "noLiveConnection": "An diesem Desktop ist gerade niemand verbunden – es gibt nichts zu sehen.",
-      "viewUnsupported": "Eine Terminal-Sitzung lässt sich nicht beobachten – sie hat keinen geteilten Bildschirm."
+      "viewUnsupported": "Eine Terminal-Sitzung lässt sich nicht beobachten – sie hat keinen geteilten Bildschirm.",
+      "reconnectingTitle": "Verbindung wird wiederhergestellt…",
+      "reconnectingDescription": "Die Verbindung wurde unterbrochen. Asha stellt sie automatisch wieder her.",
+      "reconnectingAttempt": "Versuch {n, number}",
+      "offlineTitle": "Warten auf Ihr Netzwerk",
+      "offlineDescription": "Sie scheinen offline zu sein. Asha verbindet neu, sobald Ihre Verbindung zurück ist.",
+      "reconnectNow": "Jetzt neu verbinden"
     },
     "toasts": {
       "clipboardBlockedBrowser": "Der Browser hat den Zugriff auf die Zwischenablage blockiert.",

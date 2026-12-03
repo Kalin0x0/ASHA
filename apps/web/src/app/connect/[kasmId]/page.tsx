@@ -130,9 +130,12 @@ function ToolBtn({
   );
 }
 
-// Cap on automatic reconnect attempts before the viewer falls back to a manual
-// "Reconnect" button.
-const MAX_AUTO_RECONNECTS = 8;
+// Reconnect backoff is capped in DELAY, not in attempts: as long as the session
+// is still RUNNING the viewer keeps trying to come back, so a long network
+// outage, a gateway restart or a laptop waking from sleep heals on its own
+// instead of stranding the user on a dead "Reconnect" button. Retrying pauses
+// while the tab is offline or hidden and resumes the moment it is back.
+const RECONNECT_MAX_DELAY_MS = 15_000;
 // Cap on re-minted watch tokens per connected stream. A grant that ends the
 // moment it is opened — policy switched off, permission withdrawn — must not
 // turn into a mint loop, each round of which writes an audit entry.
@@ -247,10 +250,42 @@ export default function ConnectPage() {
   // below would race the exit and rebuild the tunnel we just closed, which is
   // what users saw as "End/Back just reloads the session".
   const leavingRef = useRef(false);
+  // Whether the current 'error' is worth retrying automatically. An auth
+  // rejection or an unreachable host is not — it is left on its manual "Try
+  // again". A transient one (the connect watchdog firing under load, the gateway
+  // answering briefly unreadable, the tunnel failing to open) is, so it heals
+  // on its own like a clean mid-session drop.
+  const errorRetryableRef = useRef(false);
+  // Reconnecting pauses while the browser is offline or the tab is hidden —
+  // there is no point spending backoff attempts that cannot succeed — and fires
+  // again the instant connectivity or focus returns.
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const [pageVisible, setPageVisible] = useState(true);
   // Touch mode is decided after mount: reading it during render would make the
   // server-rendered markup disagree with the client's.
   const [touch, setTouch] = useState(false);
   useEffect(() => setTouch(isTouchDevice()), []);
+  // Track connectivity + tab visibility so auto-reconnect pauses when it cannot
+  // make progress and resumes immediately when it can. Going offline resets the
+  // attempt counter so that regaining the network retries at once, not after a
+  // long backoff accumulated while there was nothing to reach.
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => {
+      setOnline(false);
+      setAutoAttempts(0);
+    };
+    const onVis = () => setPageVisible(document.visibilityState === 'visible');
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    document.addEventListener('visibilitychange', onVis);
+    onVis();
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
   // On-screen key bar + soft keyboard. Held in a ref as well because the resize
   // handler inside the connection effect has to see the current value.
   const [kbOpen, setKbOpen] = useState(false);
@@ -499,6 +534,7 @@ export default function ConnectPage() {
   const onWatchClosed = useCallback(
     (reason: StreamCloseReason) => {
       if (!isRemintable(reason) || !watchedSessionId || remintsRef.current >= MAX_WATCH_REMINTS) {
+        errorRetryableRef.current = false;
         setErrMsg(t(`connect.state.${reason}`));
         setState('error');
         return;
@@ -675,6 +711,10 @@ export default function ConnectPage() {
       setState('credentials');
     };
     client.onerror = (status) => {
+      // guacd reported an error instruction: a rejected logon or an unreachable
+      // host. Not auto-retried — it is shown with a manual "Try again" so a truly
+      // dead host does not spin forever.
+      errorRetryableRef.current = false;
       credentialPromptRef.current = false;
       setRequiredArgs(null);
       setErrMsg(
@@ -973,6 +1013,9 @@ export default function ConnectPage() {
     try {
       client.connect();
     } catch (e) {
+      // Opening the socket threw (the gateway was momentarily unreachable) —
+      // transient, so let auto-reconnect take it.
+      errorRetryableRef.current = true;
       setErrMsg(e instanceof Error ? e.message : 'Could not open the tunnel.');
       setState('error');
     }
@@ -1049,30 +1092,44 @@ export default function ConnectPage() {
     remintsRef.current = 0;
   }, [state]);
 
-  // Auto-reconnect with capped exponential backoff — ONLY on a clean mid-session
-  // drop ('disconnected'), e.g. a transient network blip or a connection-proxy /
-  // guacd restart. A hard 'error' (authentication failure, unreachable host,
-  // connect-watchdog timeout) is NOT retried automatically: it is shown clearly
-  // with a manual "Try again", so a real failure never hides behind an endless
-  // "Connecting" spinner. Stops once the session is terminal or the cap is hit.
+  // Auto-reconnect. Fires on a clean mid-session drop ('disconnected') AND on a
+  // transient error (connect-watchdog timeout under load, an unreadable gateway
+  // answer, a failed tunnel open) — the cases that used to strand the user. A
+  // hard, non-retryable error (authentication failure, unreachable host) is left
+  // on its manual "Try again" so a real dead end never spins forever.
+  //
+  // There is no attempt cap any more: while the session is still RUNNING the
+  // viewer keeps trying, because "always stable" means a long outage or a gateway
+  // restart must heal on its own, not leave a dead button. The backoff is capped
+  // in DELAY and carries ±25% jitter so fifty viewers coming back from one proxy
+  // restart do not reconnect in lockstep. It pauses while offline/hidden (the
+  // listeners above re-run this the moment that changes) and resets on 'connected'.
   const sessionStatus = session?.status;
+  const terminalSession = Boolean(
+    sessionStatus && ['ERROR', 'DESTROYED', 'TERMINATING', 'PAUSED'].includes(sessionStatus),
+  );
+  const recovering =
+    (state === 'disconnected' || (state === 'error' && errorRetryableRef.current)) &&
+    !leavingRef.current &&
+    !terminalSession;
   useEffect(() => {
-    if (state !== 'disconnected') return;
-    // The user is on their way out — never fight their own Back/End.
-    if (leavingRef.current) return;
-    if (sessionStatus && ['ERROR', 'DESTROYED', 'TERMINATING', 'PAUSED'].includes(sessionStatus)) return;
-    if (autoAttempts >= MAX_AUTO_RECONNECTS) return;
-    const delay = Math.min(1000 * 2 ** autoAttempts, 8000);
+    if (!recovering) return;
+    // Pause while the tab cannot make progress; the online/visibility listeners
+    // flip these and re-run this effect the instant it can.
+    if (!online || !pageVisible) return;
+    const base = Math.min(1000 * 2 ** Math.min(autoAttempts, 4), RECONNECT_MAX_DELAY_MS);
+    const delay = base * (0.75 + Math.random() * 0.5);
     const timer = setTimeout(() => {
       // Re-check on fire, not just on setup: the user may have pressed Back or
       // End during the backoff, and reconnecting here would rebuild the very
       // tunnel they just closed — the "End/Back only reloads the desktop" bug.
-      if (leavingRef.current) return;
+      // Likewise bail if the network dropped while the timer was pending.
+      if (leavingRef.current || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
       setAutoAttempts((a) => a + 1);
       reconnect();
     }, delay);
     return () => clearTimeout(timer);
-  }, [state, autoAttempts, sessionStatus, reconnect]);
+  }, [recovering, autoAttempts, online, pageVisible, reconnect]);
 
   /**
    * Answer guacd's `required`: one `argv` stream per parameter it asked for.
@@ -1089,6 +1146,7 @@ export default function ConnectPage() {
           writer.sendEnd();
         }
       } catch {
+        errorRetryableRef.current = false;
         credentialPromptRef.current = false;
         setRequiredArgs(null);
         setErrMsg(t('connect.state.errorDescription'));
@@ -1108,6 +1166,10 @@ export default function ConnectPage() {
   useEffect(() => {
     if (state !== 'connecting') return;
     const timer = setTimeout(() => {
+      // The handshake stalled — commonly transient under a reconnect storm or a
+      // gateway restart, so this one IS auto-retried (with backoff) rather than
+      // left as a dead end.
+      errorRetryableRef.current = true;
       setErrMsg(
         'The remote desktop did not respond in time. Check that the server is reachable and its credentials are configured, then try again.',
       );
@@ -1649,6 +1711,9 @@ export default function ConnectPage() {
             state={state}
             errMsg={errMsg}
             onRetry={reconnect}
+            recovering={recovering}
+            attempt={autoAttempts}
+            offline={!online}
             requiredArgs={requiredArgs}
             onSubmitCredentials={submitCredentials}
             onCancelCredentials={disconnect}
@@ -2003,6 +2068,9 @@ function Overlay({
   state,
   errMsg,
   onRetry,
+  recovering,
+  attempt,
+  offline,
   requiredArgs,
   onSubmitCredentials,
   onCancelCredentials,
@@ -2010,6 +2078,11 @@ function Overlay({
   state: ViewState;
   errMsg: string;
   onRetry: () => void;
+  /** Asha is auto-reconnecting a dropped stream — show the live "reconnecting"
+   *  card (or the offline one) rather than the static "Disconnected" dead end. */
+  recovering: boolean;
+  attempt: number;
+  offline: boolean;
   requiredArgs: string[] | null;
   onSubmitCredentials: (account: string, password: string) => void;
   onCancelCredentials: () => void;
@@ -2023,6 +2096,39 @@ function Overlay({
           onSubmit={onSubmitCredentials}
           onCancel={onCancelCredentials}
         />
+      </div>
+    );
+  }
+  // Auto-recovery in progress: a live, honest "coming back" card. Offline shows a
+  // calmer "waiting for your network" variant, since there is nothing to retry
+  // until the connection returns — it reconnects on its own the moment it does.
+  if (recovering) {
+    return (
+      <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
+        <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
+          <span className="flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">
+            {offline ? <Wifi className="size-6" /> : <Loader2 className="size-6 animate-spin" />}
+          </span>
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-medium">
+              {offline ? t('connect.state.offlineTitle') : t('connect.state.reconnectingTitle')}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {offline ? t('connect.state.offlineDescription') : t('connect.state.reconnectingDescription')}
+            </p>
+            {!offline && attempt > 0 && (
+              <p className="text-xs text-muted-foreground/80">
+                {t('connect.state.reconnectingAttempt', { n: attempt })}
+              </p>
+            )}
+          </div>
+          {!offline && (
+            <Button variant="outline" size="sm" onClick={onRetry}>
+              <RefreshCw className="size-3.5" />
+              {t('connect.state.reconnectNow')}
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
