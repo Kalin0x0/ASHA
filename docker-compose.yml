@@ -127,6 +127,15 @@ services:
       BACKUP_CRON: ${BACKUP_CRON:-0 3 * * *}
       BACKUP_DIR: /var/lib/asha/backups
       BACKUP_RETENTION: ${BACKUP_RETENTION:-7}
+      # Outbound e-mail for password resets and user invitations. Optional:
+      # with SMTP_HOST unset the mail service stays disabled and those flows
+      # no-op, so leaving these empty keeps the old behaviour.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     volumes:
       - backup-data:/var/lib/asha/backups
     depends_on:
