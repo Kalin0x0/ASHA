@@ -38,6 +38,47 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.10',
+    date: '2026-12-03',
+    title: {
+      en: 'Remote sessions reconnect on their own',
+      de: 'Remote-Sitzungen verbinden sich von selbst neu',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'A remote desktop that drops (a network blip, a gateway restart, a laptop waking from sleep) now keeps trying to reconnect on its own instead of giving up after a few attempts, and shows a clear "reconnecting" state while it does. Retrying pauses while the tab is offline or in the background and resumes the moment it is back.',
+          de: 'Ein Remote-Desktop, der abbricht (ein kurzer Netzaussetzer, ein Neustart des Gateways, ein Notebook aus dem Ruhezustand), versucht jetzt von selbst weiter, die Verbindung wiederherzustellen, statt nach wenigen Versuchen aufzugeben, und zeigt dabei klar an, dass neu verbunden wird. Das Wiederverbinden pausiert, solange der Tab offline oder im Hintergrund ist, und läuft weiter, sobald er zurück ist.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'The streaming gateway now runs redundantly (two connection proxies behind a health-checked load balancer and two guacd daemons), so one of them restarting or failing no longer drops every live session at once.',
+          de: 'Das Streaming-Gateway läuft jetzt redundant (zwei Verbindungs-Proxys hinter einem per Healthcheck überwachten Load Balancer und zwei guacd-Dienste), sodass ein Neustart oder Ausfall nicht mehr alle laufenden Sitzungen auf einmal trennt.',
+        },
+      },
+    ],
+  },
+  {
+    version: '1.3.9',
+    date: '2026-12-01',
+    title: {
+      en: 'Reset your password and invite users by email',
+      de: 'Passwort zurücksetzen und Benutzer per E-Mail einladen',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'Forgot your password? A link sent to your email now sets a new one, and every active session is signed out for safety. Administrators can also create an account with no password and send an email invitation, so the person sets their own password and activates the account themselves.',
+          de: 'Passwort vergessen? Ein per E-Mail zugesandter Link setzt jetzt ein neues, und alle aktiven Sitzungen werden sicherheitshalber abgemeldet. Administratoren können außerdem ein Konto ohne Passwort anlegen und eine E-Mail-Einladung versenden, mit der die Person ihr eigenes Passwort setzt und das Konto selbst aktiviert.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.8',
     date: '2026-11-27',
     title: { en: 'New RDP servers default to the Windows sign-in', de: 'Neue RDP-Server zeigen standardmäßig das Windows-Login' },
