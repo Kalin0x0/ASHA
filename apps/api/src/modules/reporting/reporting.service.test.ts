@@ -5,9 +5,11 @@ const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     session: { count: vi.fn(), findMany: vi.fn(), groupBy: vi.fn() },
     workspace: { count: vi.fn(), findMany: vi.fn() },
-    agent: { count: vi.fn() },
+    agent: { count: vi.fn(), findMany: vi.fn() },
     recording: { count: vi.fn() },
     metricSample: { findMany: vi.fn() },
+    gpuDevice: { findMany: vi.fn() },
+    server: { findMany: vi.fn() },
   },
 }));
 
@@ -77,5 +79,38 @@ describe('ReportingService', () => {
       { workspaceId: 'w1', name: 'Ubuntu Desktop', sessions: 9 },
       { workspaceId: 'w2', name: 'chrome', sessions: 4 },
     ]);
+  });
+  it('scopes every monitoring query to the org and resolves server names', async () => {
+    prismaMock.session.findMany.mockResolvedValue([
+      {
+        id: 'cmsess0000001',
+        status: 'RUNNING',
+        connectionType: 'GUAC_RDP',
+        workspaceId: null,
+        workspaceName: null,
+        serverId: 'srv1',
+        agentId: null,
+        startedAt: new Date(),
+        destroyedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        terminationReason: null,
+        errorMessage: null,
+      },
+    ]);
+    prismaMock.agent.findMany.mockResolvedValue([]);
+    prismaMock.metricSample.findMany.mockResolvedValue([]);
+    prismaMock.gpuDevice.findMany.mockResolvedValue([]);
+    prismaMock.server.findMany.mockResolvedValue([{ id: 'srv1', hostname: 'win-ops' }]);
+
+    const res = await svc.monitoring('org1', '7d');
+    expect(prismaMock.session.findMany.mock.calls[0][0].where.orgId).toBe('org1');
+    expect(prismaMock.agent.findMany.mock.calls[0][0].where).toEqual({ orgId: 'org1' });
+    expect(prismaMock.metricSample.findMany.mock.calls[0][0].where).toMatchObject({ orgId: 'org1', scope: 'system' });
+    expect(prismaMock.gpuDevice.findMany.mock.calls[0][0].where).toEqual({ agent: { orgId: 'org1' } });
+    expect(prismaMock.server.findMany.mock.calls[0][0].where).toEqual({ orgId: 'org1', id: { in: ['srv1'] } });
+    expect(res.buckets).toHaveLength(28);
+    expect(res.kpis.activeSessions).toBe(1);
+    expect(res.topTargets).toEqual([{ name: 'win-ops', kind: 'server', sessions: 1 }]);
   });
 });

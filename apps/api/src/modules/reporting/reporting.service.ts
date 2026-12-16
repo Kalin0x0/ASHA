@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@asha/db';
+import { ACTIVE_STATUSES, type MonitoringRange, aggregate, windowFor } from './monitoring';
+
+// Upper bound on rows a monitoring view loads; 30 days of a busy org stays well below it.
+const MONITORING_SESSION_CAP = 20_000;
 
 /**
  * Reporting: read-only aggregates over sessions, agents, and metric samples.
@@ -199,6 +203,77 @@ export class ReportingService {
         .map(([hour, { sum, n }]) => ({ hour, avg: Math.round((sum / n) * 100) / 100 }))
         .sort((a, b) => a.hour.localeCompare(b.hour)),
     };
+  }
+
+  /** Everything the monitoring dashboard draws, bucketed over one range. */
+  async monitoring(orgId: string, range: MonitoringRange) {
+    const now = Date.now();
+    const since = new Date(windowFor(range, now).start);
+
+    const [sessions, agents, samples, gpus] = await Promise.all([
+      prisma.session.findMany({
+        where: {
+          orgId,
+          OR: [
+            { createdAt: { gte: since } },
+            { destroyedAt: { gte: since } },
+            { destroyedAt: null, status: { in: [...ACTIVE_STATUSES] } },
+          ],
+        },
+        select: {
+          id: true,
+          status: true,
+          connectionType: true,
+          workspaceId: true,
+          workspaceName: true,
+          serverId: true,
+          agentId: true,
+          startedAt: true,
+          destroyedAt: true,
+          createdAt: true,
+          updatedAt: true,
+          terminationReason: true,
+          errorMessage: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: MONITORING_SESSION_CAP,
+      }),
+      prisma.agent.findMany({
+        where: { orgId },
+        select: {
+          id: true,
+          hostname: true,
+          status: true,
+          maxSessions: true,
+          currentSessions: true,
+          loadPercent: true,
+          memTotalMb: true,
+          memFreeMb: true,
+          lastHeartbeatAt: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.metricSample.findMany({
+        where: { orgId, scope: 'system', sampledAt: { gte: since } },
+        select: { metric: true, value: true, sampledAt: true },
+      }),
+      prisma.gpuDevice.findMany({ where: { agent: { orgId } }, select: { inUse: true } }),
+    ]);
+
+    const serverIds = [...new Set(sessions.map((s) => s.serverId).filter(Boolean))] as string[];
+    const servers = serverIds.length
+      ? await prisma.server.findMany({ where: { orgId, id: { in: serverIds } }, select: { id: true, hostname: true } })
+      : [];
+
+    return aggregate({
+      range,
+      now,
+      sessions,
+      agents,
+      samples,
+      serverNames: new Map(servers.map((s) => [s.id, s.hostname])),
+      gpu: { total: gpus.length, inUse: gpus.filter((g) => g.inUse).length },
+    });
   }
 
   /** Recent audit-log entries (most recent first) with faceted filters. */
