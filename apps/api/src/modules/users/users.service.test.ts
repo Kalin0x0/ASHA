@@ -6,6 +6,10 @@ const { prismaMock } = vi.hoisted(() => ({
     user: { findFirst: vi.fn(), create: vi.fn(), delete: vi.fn(), count: vi.fn() },
     group: { findFirst: vi.fn(), findMany: vi.fn() },
     session: { findMany: vi.fn().mockResolvedValue([]) },
+    twoFactorMethod: { deleteMany: vi.fn() },
+    twoFactorRecoveryCode: { deleteMany: vi.fn() },
+    refreshToken: { updateMany: vi.fn() },
+    $transaction: vi.fn(async (ops: unknown[]) => ops),
   },
 }));
 
@@ -151,5 +155,43 @@ describe('UsersService.remove', () => {
   it('refuses to delete your own account', async () => {
     await expect(svc.remove(admin, 'admin1')).rejects.toThrow(/own account/i);
     expect(sessions.destroy).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsersService.resetTwoFactor', () => {
+  let svc: UsersService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc = new UsersService(sessions as never, emailTokens as never);
+  });
+
+  it('clears the authenticator and backup codes and signs the user out', async () => {
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'u3', orgId: 'org1', isSystemAdmin: false });
+    await expect(svc.resetTwoFactor(admin, 'u3')).resolves.toEqual({ ok: true });
+    expect(prismaMock.user.findFirst).toHaveBeenCalledWith({ where: { id: 'u3', orgId: 'org1' } });
+    expect(prismaMock.twoFactorMethod.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u3', type: 'TOTP' } });
+    expect(prismaMock.twoFactorRecoveryCode.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u3' } });
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u3', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('does not let a user without system admin reset their own', async () => {
+    await expect(svc.resetTwoFactor(nonAdmin, 'u2')).rejects.toThrow('Ask an administrator');
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("keeps a system admin's second factor out of reach of a user editor", async () => {
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'admin1', orgId: 'org1', isSystemAdmin: true });
+    await expect(svc.resetTwoFactor(nonAdmin, 'admin1')).rejects.toThrow('Only a system admin');
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('cannot reach a user in another tenant', async () => {
+    prismaMock.user.findFirst.mockResolvedValue(null);
+    await expect(svc.resetTwoFactor(admin, 'elsewhere')).rejects.toThrow('User not found');
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 });

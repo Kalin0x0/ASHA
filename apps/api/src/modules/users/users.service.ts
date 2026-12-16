@@ -28,6 +28,15 @@ const SAFE_SELECT = {
   updatedAt: true,
 } as const;
 
+/** Just enough to tell whether an authenticator is on — never the secret. */
+const TWO_FACTOR_SELECT = {
+  twoFactorMethods: { where: { type: 'TOTP', confirmed: true }, select: { id: true } },
+} as const;
+
+function withTwoFactorFlag<T extends { twoFactorMethods: unknown[] }>({ twoFactorMethods, ...rest }: T) {
+  return { ...rest, twoFactor: twoFactorMethods.length > 0 };
+}
+
 export interface CreateUserInput {
   email: string;
   username?: string;
@@ -105,7 +114,7 @@ export class UsersService {
   ) {}
 
   async list(user: AuthUser, q?: string) {
-    return prisma.user.findMany({
+    const rows = await prisma.user.findMany({
       where: {
         orgId: user.orgId,
         ...(q
@@ -120,6 +129,7 @@ export class UsersService {
       },
       select: {
         ...SAFE_SELECT,
+        ...TWO_FACTOR_SELECT,
         groups: {
           select: {
             // The id goes with the name: the assignments UI has to tell "granted to
@@ -132,12 +142,16 @@ export class UsersService {
       orderBy: { createdAt: 'desc' },
       take: 500,
     });
+    return rows.map(withTwoFactorFlag);
   }
 
   async get(user: AuthUser, id: string) {
-    const u = await prisma.user.findFirst({ where: { id, orgId: user.orgId }, select: SAFE_SELECT });
+    const u = await prisma.user.findFirst({
+      where: { id, orgId: user.orgId },
+      select: { ...SAFE_SELECT, ...TWO_FACTOR_SELECT },
+    });
     if (!u) throw new NotFoundException('User not found');
-    return u;
+    return withTwoFactorFlag(u);
   }
 
   async create(user: AuthUser, dto: CreateUserInput) {
@@ -390,6 +404,32 @@ export class UsersService {
         'User has dependent records; disable the account instead',
       );
     }
+    return { ok: true };
+  }
+
+  /**
+   * Take a user's authenticator off so they can enrol again: the way back from a
+   * lost phone, and the only way two-factor is ever turned off. Clears every
+   * backup code with it and signs the user out everywhere, so the next sign-in
+   * starts clean — and, with the org's requirement on, goes straight to setup.
+   */
+  async resetTwoFactor(user: AuthUser, id: string) {
+    // Users cannot take their own second factor off; that is the whole point.
+    // A system admin may, or the only admin of an org could never swap phones.
+    if (id === user.sub && !user.isSystemAdmin) {
+      throw new ForbiddenException('Ask an administrator to reset your two-factor authentication');
+    }
+    const target = await prisma.user.findFirst({ where: { id, orgId: user.orgId } });
+    if (!target) throw new NotFoundException('User not found');
+    if (target.isSystemAdmin && !user.isSystemAdmin) {
+      throw new ForbiddenException("Only a system admin can reset a system admin's two-factor authentication");
+    }
+
+    await prisma.$transaction([
+      prisma.twoFactorMethod.deleteMany({ where: { userId: id, type: 'TOTP' } }),
+      prisma.twoFactorRecoveryCode.deleteMany({ where: { userId: id } }),
+      prisma.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } }),
+    ]);
     return { ok: true };
   }
 

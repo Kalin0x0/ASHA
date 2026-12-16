@@ -6,8 +6,16 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
-import type { ConfirmTotpDto, LoginDto } from '@asha/contracts';
+import {
+  type ConfirmTotpDto,
+  type FinishTwoFactorSetupDto,
+  type LoginDto,
+  normalizeRecoveryCode,
+  RECOVERY_CODE_ALPHABET,
+  RECOVERY_CODE_LENGTH,
+} from '@asha/contracts';
 import { hashToken, randomToken, verifyPassword, seal, unseal } from '@asha/crypto';
 import { prisma } from '@asha/db';
 import type { Env } from '@asha/config';
@@ -29,6 +37,25 @@ const TOTP_PERIOD_MS = 30_000;
  * turns up again really is one the legitimate client should no longer hold.
  */
 const REFRESH_RACE_GRACE_MS = 10_000;
+
+/** Backup codes handed out per enrollment; a new set replaces the old one. */
+const RECOVERY_CODE_COUNT = 10;
+
+/**
+ * Org setting that turns forced enrollment on. Off, two-factor stays a choice
+ * in the profile; on, an account without it is walked through setup at its next
+ * password sign-in instead of being let in.
+ */
+const REQUIRE_MFA_KEY = 'security.requireMfa';
+
+/**
+ * The token from a "set up two-factor first" rejection. Signed with the access
+ * secret but named, so the HTTP guard, the session gateway and the
+ * connection-proxy all refuse it as an identity: it is good for the two setup
+ * calls and nothing else, and only until it expires.
+ */
+const MFA_SETUP_TOKEN_TYPE = 'mfa-setup';
+const MFA_SETUP_TOKEN_TTL_SEC = 600;
 
 @Injectable()
 export class AuthService {
@@ -77,21 +104,49 @@ export class AuthService {
     const confirmedTotp = user.twoFactorMethods.find((m) => m.confirmed && m.type === 'TOTP');
     if (confirmedTotp) {
       if (!dto.totp) throw new UnauthorizedException('Two-factor code required');
+      const code = dto.totp.trim();
 
-      // Cheap rejection of an obvious replay before spending a crypto verify. The
-      // binding decision is consumeTotp() below; this read can go stale.
-      if (confirmedTotp.lastUsedAt) {
-        const windowStart = Math.floor(Date.now() / TOTP_PERIOD_MS) * TOTP_PERIOD_MS;
-        if (confirmedTotp.lastUsedAt.getTime() >= windowStart) {
+      if (/^\d{6}$/.test(code)) {
+        // Cheap rejection of an obvious replay before spending a crypto verify. The
+        // binding decision is consumeTotp() below; this read can go stale.
+        if (confirmedTotp.lastUsedAt) {
+          const windowStart = Math.floor(Date.now() / TOTP_PERIOD_MS) * TOTP_PERIOD_MS;
+          if (confirmedTotp.lastUsedAt.getTime() >= windowStart) {
+            throw new UnauthorizedException('Two-factor code already used — wait for the next code');
+          }
+        }
+
+        const result = await verifyOtp({ secret: this.readTotpSecret(confirmedTotp.secret), token: code });
+        if (!result.valid) throw new UnauthorizedException('Invalid two-factor code');
+        if (!(await this.consumeTotp(confirmedTotp.id))) {
           throw new UnauthorizedException('Two-factor code already used — wait for the next code');
         }
+      } else {
+        // Anything that is not six digits can only be a backup code. Same answer
+        // as a wrong TOTP, so a guess learns nothing about which one it missed.
+        if (!(await this.consumeRecoveryCode(user.id, code))) {
+          throw new UnauthorizedException('Invalid two-factor code');
+        }
+        const remaining = await prisma.twoFactorRecoveryCode.count({ where: { userId: user.id, usedAt: null } });
+        await this.audit.record({
+          orgId: user.orgId,
+          actorUserId: user.id,
+          action: 'auth.recovery_code_used',
+          ip,
+          userAgent,
+          metadata: { remaining },
+        });
       }
-
-      const result = await verifyOtp({ secret: this.readTotpSecret(confirmedTotp.secret), token: dto.totp });
-      if (!result.valid) throw new UnauthorizedException('Invalid two-factor code');
-      if (!(await this.consumeTotp(confirmedTotp.id))) {
-        throw new UnauthorizedException('Two-factor code already used — wait for the next code');
-      }
+    } else if (await this.orgRequiresTwoFactor(user.orgId)) {
+      // The password was right, so say so — but hand back only a setup token, not
+      // a session. The client walks the user through enrollment with it.
+      throw new UnauthorizedException({
+        statusCode: 401,
+        error: 'Unauthorized',
+        message: 'Two-factor setup required',
+        code: 'TOTP_SETUP_REQUIRED',
+        enrollmentToken: await this.signSetupToken(user),
+      });
     }
 
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -239,7 +294,11 @@ export class AuthService {
   async me(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { groups: { include: { group: true } }, twoFactorMethods: { where: { confirmed: true } } },
+      include: {
+        groups: { include: { group: true } },
+        twoFactorMethods: { where: { confirmed: true } },
+        twoFactorRecoveryCodes: { where: { usedAt: null }, select: { id: true } },
+      },
     });
     if (!user) throw new UnauthorizedException();
     const permissions = [...(await this.rbac.effectivePermissions(userId))];
@@ -247,7 +306,10 @@ export class AuthService {
       ...this.publicUser(user),
       groups: user.groups.map((g) => g.group.name),
       permissions,
-      twoFactor: { enabled: user.twoFactorMethods.length > 0 },
+      twoFactor: {
+        enabled: user.twoFactorMethods.length > 0,
+        recoveryCodesRemaining: user.twoFactorRecoveryCodes.length,
+      },
     };
   }
 
@@ -255,53 +317,83 @@ export class AuthService {
   async enrollTotp(userId: string) {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
-
-    const secret = generateSecret();
-    const otpUri = generateURI({ issuer: 'Asha', label: user.email, secret });
-    const qrDataUrl = await qrcode.toDataURL(otpUri);
-
-    const method = await prisma.twoFactorMethod.create({
-      data: {
-        userId,
-        type: 'TOTP',
-        label: 'Authenticator app',
-        secret: `sealed:v1:${seal(secret, this.env.SECRET_SEAL_KEY)}`,
-        confirmed: false,
-      },
-    });
-
-    return { methodId: method.id, otpUri, qrDataUrl };
+    await this.assertNoConfirmedTotp(userId);
+    return this.createPendingTotp(user);
   }
 
-  /** Step 2: Verify the first code and mark the method as confirmed. */
-  async confirmTotp(userId: string, dto: ConfirmTotpDto) {
-    const method = await prisma.twoFactorMethod.findFirst({
-      where: { id: dto.methodId, userId, type: 'TOTP', confirmed: false },
-    });
-    if (!method) throw new NotFoundException('Pending TOTP enrollment not found');
-
-    const result = await verifyOtp({ secret: this.readTotpSecret(method.secret), token: dto.code });
-    if (!result.valid) throw new BadRequestException('Invalid TOTP code');
+  /** Step 2: Verify the first code, mark the method confirmed, hand out backup codes. */
+  async confirmTotp(userId: string, dto: ConfirmTotpDto, orgId?: string) {
+    const method = await this.verifyPendingTotp(userId, dto.methodId, dto.code);
 
     // Mark confirmed but do NOT stamp lastUsedAt here: that field tracks login
     // replay, and setting it at enrollment would make the very first login in the
     // same 30s window fail the "code already used" replay check.
-    await prisma.twoFactorMethod.update({
-      where: { id: method.id },
-      data: { confirmed: true },
-    });
-    return { ok: true };
+    await this.claimPendingTotp(method.id);
+    const recoveryCodes = await this.issueRecoveryCodes(userId);
+    await this.audit.record({ orgId, actorUserId: userId, action: 'auth.totp_enabled' });
+    return { ok: true, recoveryCodes };
   }
 
-  /** Remove all TOTP methods from a user account. */
-  async disableTotp(userId: string, code: string, orgId?: string) {
+  /**
+   * Self-service removal is gone: a stolen session plus one shoulder-surfed code
+   * was enough to strip the second factor off an account. Turning it off is now
+   * an administrator's reset (POST /users/:id/2fa/reset). The route stays so an
+   * older client gets a clear refusal instead of a 404.
+   */
+  disableTotp(): never {
+    throw new ForbiddenException('Only an administrator can turn off two-factor authentication');
+  }
+
+  /**
+   * Replace the backup codes. Proving the authenticator is still at hand comes
+   * first. A wrong code is a 400, not a 401: the session is fine, and a 401 would
+   * send the client off to refresh its tokens and replay the same wrong code.
+   */
+  async regenerateRecoveryCodes(userId: string, code: string, orgId?: string) {
     const method = await prisma.twoFactorMethod.findFirst({ where: { userId, type: 'TOTP', confirmed: true } });
     if (!method) throw new BadRequestException('No confirmed TOTP method enrolled');
-    const verified = await verifyOtp({ secret: this.readTotpSecret(method.secret), token: code });
-    if (!verified.valid) throw new UnauthorizedException('Invalid two-factor code');
-    await prisma.twoFactorMethod.deleteMany({ where: { userId, type: 'TOTP' } });
-    await this.audit.record({ orgId, actorUserId: userId, action: 'auth.totp_disabled' });
-    return { ok: true };
+    const result = await verifyOtp({ secret: this.readTotpSecret(method.secret), token: code });
+    if (!result.valid) throw new BadRequestException('Invalid two-factor code');
+    if (!(await this.consumeTotp(method.id))) {
+      throw new BadRequestException('Two-factor code already used — wait for the next code');
+    }
+    const recoveryCodes = await this.issueRecoveryCodes(userId);
+    await this.audit.record({ orgId, actorUserId: userId, action: 'auth.recovery_codes_regenerated' });
+    return { recoveryCodes };
+  }
+
+  /** Forced enrollment, step 1: the setup token from the login rejection buys a QR code. */
+  async startTwoFactorSetup(enrollmentToken: string) {
+    const user = await this.readSetupToken(enrollmentToken);
+    await this.assertNoConfirmedTotp(user.id);
+    return this.createPendingTotp(user);
+  }
+
+  /**
+   * Forced enrollment, step 2: the first code confirms the method and signs the
+   * user in. That code is the second factor of this very login, so its window is
+   * spent like any other sign-in.
+   */
+  async finishTwoFactorSetup(dto: FinishTwoFactorSetupDto, ip?: string, userAgent?: string) {
+    const user = await this.readSetupToken(dto.enrollmentToken);
+    const method = await this.verifyPendingTotp(user.id, dto.methodId, dto.code);
+
+    await this.claimPendingTotp(method.id);
+    await this.consumeTotp(method.id);
+    const recoveryCodes = await this.issueRecoveryCodes(user.id);
+    await this.audit.record({ orgId: user.orgId, actorUserId: user.id, action: 'auth.totp_enabled', ip, userAgent });
+
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await this.audit.record({
+      orgId: user.orgId,
+      actorUserId: user.id,
+      action: 'auth.login',
+      ip,
+      userAgent,
+      metadata: { method: 'password+totp-setup' },
+    });
+    const tokens = await this.issueTokens(user);
+    return { ...tokens, user: this.publicUser(user), recoveryCodes };
   }
 
   /**
@@ -427,6 +519,127 @@ export class AuthService {
     return claimed.count === 1;
   }
 
+  /**
+   * Spend one backup code, atomically. Same shape as consumeTotp: the condition
+   * lives in the WHERE clause, so two requests carrying the same code cannot
+   * both get in.
+   */
+  private async consumeRecoveryCode(userId: string, input: string): Promise<boolean> {
+    const code = normalizeRecoveryCode(input);
+    if (!code) return false;
+    const claimed = await prisma.twoFactorRecoveryCode.updateMany({
+      where: { userId, codeHash: hashToken(code), usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    return claimed.count === 1;
+  }
+
+  /** A fresh set of backup codes; the previous set, used or not, stops working. */
+  private async issueRecoveryCodes(userId: string): Promise<string[]> {
+    const codes = new Set<string>();
+    while (codes.size < RECOVERY_CODE_COUNT) codes.add(generateRecoveryCode());
+    await prisma.$transaction([
+      prisma.twoFactorRecoveryCode.deleteMany({ where: { userId } }),
+      prisma.twoFactorRecoveryCode.createMany({
+        data: [...codes].map((code) => ({ userId, codeHash: hashToken(code) })),
+      }),
+    ]);
+    return [...codes].map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
+  }
+
+  private async createPendingTotp(user: { id: string; email: string }) {
+    // One pending enrollment at a time: a QR code from an abandoned attempt must
+    // not stay confirmable next to the new one.
+    await prisma.twoFactorMethod.deleteMany({ where: { userId: user.id, type: 'TOTP', confirmed: false } });
+
+    const secret = generateSecret();
+    const otpUri = generateURI({ issuer: 'Asha', label: user.email, secret });
+    const qrDataUrl = await qrcode.toDataURL(otpUri);
+
+    const method = await prisma.twoFactorMethod.create({
+      data: {
+        userId: user.id,
+        type: 'TOTP',
+        label: 'Authenticator app',
+        secret: `sealed:v1:${seal(secret, this.env.SECRET_SEAL_KEY)}`,
+        confirmed: false,
+      },
+    });
+
+    // The key itself goes back once, for authenticator apps that cannot scan.
+    return { methodId: method.id, otpUri, qrDataUrl, secret };
+  }
+
+  private async verifyPendingTotp(userId: string, methodId: string, code: string) {
+    await this.assertNoConfirmedTotp(userId);
+    const method = await prisma.twoFactorMethod.findFirst({
+      where: { id: methodId, userId, type: 'TOTP', confirmed: false },
+    });
+    if (!method) throw new NotFoundException('Pending TOTP enrollment not found');
+
+    const result = await verifyOtp({ secret: this.readTotpSecret(method.secret), token: code });
+    if (!result.valid) throw new BadRequestException('Invalid TOTP code');
+    return method;
+  }
+
+  /**
+   * Confirm a pending method, once. Two requests carrying the same first code
+   * (a double submit, two tabs) would otherwise both confirm it and both hand out
+   * backup codes — and the second set silently voids the first one on screen.
+   */
+  private async claimPendingTotp(methodId: string) {
+    const claimed = await prisma.twoFactorMethod.updateMany({
+      where: { id: methodId, confirmed: false },
+      data: { confirmed: true },
+    });
+    if (claimed.count !== 1) throw new NotFoundException('Pending TOTP enrollment not found');
+  }
+
+  /** Swapping the authenticator goes through an admin reset, never over the top of a live one. */
+  private async assertNoConfirmedTotp(userId: string) {
+    const existing = await prisma.twoFactorMethod.findFirst({
+      where: { userId, type: 'TOTP', confirmed: true },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new BadRequestException('Two-factor authentication is already on — an administrator can reset it');
+    }
+  }
+
+  private async orgRequiresTwoFactor(orgId: string): Promise<boolean> {
+    const row = await prisma.setting.findUnique({
+      where: { scope_orgId_zoneId_key: { scope: 'ORG', orgId, zoneId: '', key: REQUIRE_MFA_KEY } },
+      select: { valueJson: true },
+    });
+    // The raw settings editor has stored booleans as text before; take both.
+    return row?.valueJson === true || row?.valueJson === 'true';
+  }
+
+  private signSetupToken(user: { id: string; orgId: string }) {
+    return this.jwt.signAsync(
+      { sub: user.id, orgId: user.orgId, typ: MFA_SETUP_TOKEN_TYPE },
+      { secret: this.env.JWT_ACCESS_SECRET, expiresIn: MFA_SETUP_TOKEN_TTL_SEC },
+    );
+  }
+
+  private async readSetupToken(token: string) {
+    let payload: { sub?: string; typ?: string };
+    try {
+      payload = await this.jwt.verifyAsync(token, { secret: this.env.JWT_ACCESS_SECRET });
+    } catch {
+      throw new UnauthorizedException('Two-factor setup expired — sign in again');
+    }
+    // An access token verifies under the same secret; only a setup token counts here.
+    if (payload.typ !== MFA_SETUP_TOKEN_TYPE || !payload.sub) {
+      throw new UnauthorizedException('Two-factor setup expired — sign in again');
+    }
+    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    const licenseExpired =
+      !!user && !user.isSystemAdmin && !!user.deactivatesAt && user.deactivatesAt.getTime() <= Date.now();
+    if (!user || user.status !== 'ACTIVE' || licenseExpired) throw new UnauthorizedException('Invalid credentials');
+    return user;
+  }
+
   private readTotpSecret(stored: string): string {
     // Explicit version marker: a corrupted encrypted secret must fail closed.
     // Unmarked legacy base32 secrets remain readable until re-enrollment.
@@ -456,4 +669,12 @@ export class AuthService {
       locale: user.locale ?? 'en',
     };
   }
+}
+
+function generateRecoveryCode(): string {
+  let code = '';
+  for (let i = 0; i < RECOVERY_CODE_LENGTH; i++) {
+    code += RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)];
+  }
+  return code;
 }
