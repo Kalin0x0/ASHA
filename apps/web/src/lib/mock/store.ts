@@ -207,6 +207,13 @@ class MockStore {
    * validation: email is required and email/username must be unique. Throws an
    * Error whose message the dialog surfaces to the operator.
    */
+  resetUserTwoFactor(id: string): void {
+    const user = this.data.users.find((u) => u.id === id);
+    if (!user) throw new Error('User not found');
+    user.twoFactor = false;
+    this.emit();
+  }
+
   deleteUser(id: string): void {
     const before = this.data.users.length;
     this.data.users = this.data.users.filter((u) => u.id !== id);

@@ -2,7 +2,16 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/lib/api/client';
-import { classifySignInError, isCompleteOtp, looksLikeEmail, normalizeOtp } from './sign-in-flow';
+import {
+  classifySetupError,
+  classifySignInError,
+  enrollmentTokenOf,
+  isCompleteOtp,
+  isCompleteRecoveryCode,
+  looksLikeEmail,
+  normalizeOtp,
+  normalizeRecoveryInput,
+} from './sign-in-flow';
 
 const api401 = (message: string, body?: unknown) => new ApiError(401, message, body ?? { message });
 
@@ -27,6 +36,17 @@ describe('classifySignInError', () => {
     expect(classifySignInError(api401('Unauthorized', { code: 'TOTP_REQUIRED' }))).toBe('second-factor-required');
   });
 
+  it('starts setup when the org requires two-factor and the account has none', () => {
+    const err = api401('Two-factor setup required', {
+      message: 'Two-factor setup required',
+      code: 'TOTP_SETUP_REQUIRED',
+      enrollmentToken: 'setup-token',
+    });
+    expect(classifySignInError(err)).toBe('second-factor-setup-required');
+    expect(enrollmentTokenOf(err)).toBe('setup-token');
+    expect(enrollmentTokenOf(api401('Invalid credentials'))).toBeNull();
+  });
+
   it('sorts throttling, timeouts and non-API errors', () => {
     expect(classifySignInError(new ApiError(429, 'Too Many Requests'))).toBe('rate-limited');
     expect(classifySignInError(new ApiError(408, 'The server did not respond in time.'))).toBe('timeout');
@@ -47,6 +67,39 @@ describe('the sentences the sign-in screen keys off', () => {
     expect(service).toContain("'Two-factor code required'");
     expect(service).toContain("'Invalid two-factor code'");
     expect(service).toContain("'Two-factor code already used — wait for the next code'");
+    expect(service).toContain("'Two-factor setup required'");
+    expect(service).toContain("'Invalid TOTP code'");
+  });
+});
+
+describe('classifySetupError', () => {
+  it('keeps a wrong first code on the setup step', () => {
+    expect(classifySetupError(new ApiError(400, 'Invalid TOTP code'))).toBe('second-factor-invalid');
+  });
+
+  it('sends everything else about the setup back to the password', () => {
+    expect(classifySetupError(new ApiError(401, 'Two-factor setup expired — sign in again'))).toBe('setup-expired');
+    expect(classifySetupError(new ApiError(404, 'Pending TOTP enrollment not found'))).toBe('setup-expired');
+    expect(classifySetupError(new ApiError(400, 'Two-factor authentication is already on'))).toBe('setup-expired');
+    expect(classifySetupError(new ApiError(429, 'Too Many Requests'))).toBe('rate-limited');
+  });
+});
+
+describe('normalizeRecoveryInput', () => {
+  it('formats a backup code the way it was printed', () => {
+    expect(normalizeRecoveryInput('ABCDE23456')).toBe('abcde-23456');
+    expect(normalizeRecoveryInput(' abcde - 23456 ')).toBe('abcde-23456');
+    expect(normalizeRecoveryInput('abc')).toBe('abc');
+  });
+
+  it('reads Persian digits and stops at ten characters', () => {
+    expect(normalizeRecoveryInput('abcde۲۳۴۵۶')).toBe('abcde-23456');
+    expect(normalizeRecoveryInput('abcde234567')).toBe('abcde-23456');
+  });
+
+  it('marks only a full code as complete', () => {
+    expect(isCompleteRecoveryCode('abcde-23456')).toBe(true);
+    expect(isCompleteRecoveryCode('abcde-2345')).toBe(false);
   });
 });
 

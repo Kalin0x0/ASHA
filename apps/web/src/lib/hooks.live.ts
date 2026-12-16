@@ -294,6 +294,17 @@ export function useDeleteUser() {
   }, [mutateAsync]);
 }
 
+export function useResetUserTwoFactor() {
+  const qc = useQueryClient();
+  const { mutateAsync } = useMutation({
+    mutationFn: (id: string) => api.resetUserTwoFactor(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: USERS_KEY }),
+  });
+  return useCallback(async (id: string): Promise<void> => {
+    await mutateAsync(id);
+  }, [mutateAsync]);
+}
+
 export function useCreateWorkspace() {
   const qc = useQueryClient();
   const { mutateAsync } = useMutation({

@@ -21,17 +21,22 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AuthShowcase } from '@/components/auth/auth-showcase';
+import { AuthenticatorQr, RecoveryCodesPanel } from '@/components/auth/two-factor-enrollment';
 import { AshaMark } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { useAuth } from '@/lib/api/auth-context';
 import { getAuth } from '@/lib/api/auth-store';
 import {
+  type ApiLoginResponse,
   type ApiPublicAuthProvider,
+  finishTwoFactorSetup,
   getAccountRequestConfig,
   getDemoConfig,
   getPublicAuthProviders,
   ssoLoginUrl,
+  startTwoFactorSetup,
+  type TotpEnrollResponse,
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 import { computeDeviceFingerprint } from '@/lib/device-fingerprint';
@@ -39,10 +44,14 @@ import { canAccessAdmin } from '@/lib/nav';
 import {
   type SignInFailure,
   type SignInStep,
+  classifySetupError,
   classifySignInError,
+  enrollmentTokenOf,
   isCompleteOtp,
+  isCompleteRecoveryCode,
   looksLikeEmail,
   normalizeOtp,
+  normalizeRecoveryInput,
 } from '@/lib/sign-in-flow';
 import { cn } from '@/lib/utils';
 
@@ -60,6 +69,8 @@ type ScreenError = SignInFailure | 'code-incomplete' | 'identifier-missing' | 'p
 const ERROR_KEY: Record<ScreenError, string> = {
   'invalid-credentials': 'errors.invalidCredentials',
   'second-factor-required': 'errors.signInFailed',
+  'second-factor-setup-required': 'errors.signInFailed',
+  'setup-expired': 'errors.setupExpired',
   'second-factor-invalid': 'errors.codeInvalid',
   'second-factor-reused': 'errors.codeReused',
   'rate-limited': 'errors.rateLimited',
@@ -98,7 +109,7 @@ function rememberOrg(slug: string) {
 export default function LoginPage() {
   const router = useRouter();
   const t = useTranslations('auth');
-  const { login, loginWithPasskey, loginAsDemo } = useAuth();
+  const { login, completeSignIn, loginWithPasskey, loginAsDemo } = useAuth();
 
   const [step, setStep] = useState<SignInStep>('credentials');
   const [identifier, setIdentifier] = useState('');
@@ -109,7 +120,15 @@ export default function LoginPage() {
   const [orgOpen, setOrgOpen] = useState(false);
   const [demoEmail, setDemoEmail] = useState('');
   const [error, setError] = useState<ScreenError | null>(null);
-  const [busy, setBusy] = useState<'password' | 'code' | 'passkey' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'code' | 'passkey' | 'demo' | 'finish' | null>(null);
+  // Second step: the authenticator code, or one of the printed backup codes.
+  const [backupMode, setBackupMode] = useState(false);
+  // Forced enrollment: the setup token from the login rejection, the QR it
+  // bought, and — once the first code is in — the session, held back until the
+  // backup codes have been put away.
+  const [enrollmentToken, setEnrollmentToken] = useState<string | null>(null);
+  const [enrollment, setEnrollment] = useState<TotpEnrollResponse | null>(null);
+  const [pendingSession, setPendingSession] = useState<(ApiLoginResponse & { recoveryCodes: string[] }) | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [signupEnabled, setSignupEnabled] = useState(false);
   const [ssoProviders, setSsoProviders] = useState<ApiPublicAuthProvider[]>([]);
@@ -119,6 +138,7 @@ export default function LoginPage() {
   const otpRef = useRef<HTMLInputElement>(null);
   const orgRef = useRef<HTMLInputElement>(null);
   const demoRef = useRef<HTMLInputElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   // One request at a time: a self-submitting code and a pressed Enter must not
   // both spend the same TOTP window.
   const inFlight = useRef(false);
@@ -148,6 +168,9 @@ export default function LoginPage() {
   useEffect(() => {
     if (step === 'second-factor') otpRef.current?.focus();
     else if (step === 'demo') demoRef.current?.focus();
+    // Setup leads with the QR code and the backup codes with the list: land on
+    // the heading so it is read first, and a phone keyboard does not cover them.
+    else if (step === 'setup' || step === 'recovery-codes') headingRef.current?.focus();
   }, [step]);
 
   const sso = ssoProviders.filter((p) => p.type !== 'LDAP');
@@ -185,18 +208,85 @@ export default function LoginPage() {
       const kind = classifySignInError(err);
       if (kind === 'second-factor-required') {
         setOtp('');
+        setBackupMode(false);
         setStep('second-factor');
         settle(null);
         return;
       }
-      settle(kind);
+      const token = kind === 'second-factor-setup-required' ? enrollmentTokenOf(err) : null;
+      if (token) {
+        await beginSetup(token);
+        return;
+      }
+      settle(kind === 'second-factor-setup-required' ? 'unknown' : kind);
       passwordRef.current?.select();
     }
   };
 
+  const beginSetup = async (token: string) => {
+    try {
+      setEnrollment(await startTwoFactorSetup(token));
+      setEnrollmentToken(token);
+      setOtp('');
+      setStep('setup');
+      settle(null);
+    } catch (err) {
+      const kind = classifySetupError(err);
+      settle(kind === 'rate-limited' || kind === 'timeout' ? kind : 'unknown');
+    }
+  };
+
+  const restartFromPassword = (kind: ScreenError) => {
+    setEnrollment(null);
+    setEnrollmentToken(null);
+    setOtp('');
+    setStep('credentials');
+    settle(kind);
+    requestAnimationFrame(() => passwordRef.current?.focus());
+  };
+
+  const submitSetupCode = async (code: string) => {
+    if (inFlight.current || !enrollment || !enrollmentToken) return;
+    if (!isCompleteOtp(code)) {
+      setError('code-incomplete');
+      otpRef.current?.focus();
+      return;
+    }
+    setError(null);
+    inFlight.current = true;
+    setBusy('code');
+    try {
+      const res = await finishTwoFactorSetup({ enrollmentToken, methodId: enrollment.methodId, code });
+      rememberOrg(org ?? '');
+      setEnrollment(null);
+      setEnrollmentToken(null);
+      setOtp('');
+      setPendingSession(res);
+      setStep('recovery-codes');
+      settle(null);
+    } catch (err) {
+      const kind = classifySetupError(err);
+      setOtp('');
+      if (kind === 'setup-expired') {
+        restartFromPassword(kind);
+        return;
+      }
+      settle(kind);
+      otpRef.current?.focus();
+    }
+  };
+
+  const finishWithRecoveryCodes = async () => {
+    if (!pendingSession) return;
+    setBusy('finish');
+    await completeSignIn(pendingSession);
+    setPendingSession(null);
+    finish();
+  };
+
   const submitCode = async (code: string) => {
     if (inFlight.current) return;
-    if (!isCompleteOtp(code)) {
+    if (!(backupMode ? isCompleteRecoveryCode(code) : isCompleteOtp(code))) {
       setError('code-incomplete');
       otpRef.current?.focus();
       return;
@@ -226,17 +316,33 @@ export default function LoginPage() {
   };
 
   const onOtpChange = (raw: string) => {
+    if (backupMode && step === 'second-factor') {
+      // Backup codes are typed, not autofilled: no self-submit on a typo.
+      setOtp(normalizeRecoveryInput(raw));
+      if (error) setError(null);
+      return;
+    }
     const code = normalizeOtp(raw);
     setOtp(code);
     if (error) setError(null);
     // Authenticator autofill and pasting hand over all six digits at once; a
     // complete code submits itself.
-    if (code.length === 6) void submitCode(code);
+    if (code.length === 6) void (step === 'setup' ? submitSetupCode(code) : submitCode(code));
+  };
+
+  const toggleBackupMode = () => {
+    setBackupMode((v) => !v);
+    setOtp('');
+    setError(null);
+    requestAnimationFrame(() => otpRef.current?.focus());
   };
 
   const backToPassword = () => {
     setOtp('');
     setError(null);
+    setBackupMode(false);
+    setEnrollment(null);
+    setEnrollmentToken(null);
     setStep('credentials');
     requestAnimationFrame(() => passwordRef.current?.focus());
   };
@@ -291,10 +397,28 @@ export default function LoginPage() {
     requestAnimationFrame(() => orgRef.current?.focus());
   };
 
-  const errorText = error ? t(ERROR_KEY[error]) : null;
+  const errorKey =
+    error && backupMode && step === 'second-factor' && error === 'second-factor-invalid'
+      ? 'errors.backupCodeInvalid'
+      : error && backupMode && step === 'second-factor' && error === 'code-incomplete'
+        ? 'errors.backupCodeIncomplete'
+        : error && ERROR_KEY[error];
+  const errorText = errorKey ? t(errorKey) : null;
   const linkClass = 'ring-gold-focus rounded text-gold-300 transition-colors hover:text-gold-200 hover:underline';
   const quietClass =
     'ring-gold-focus inline-flex min-h-11 items-center justify-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground';
+
+  const signingInAs = (
+    <div className="mt-5 flex items-center gap-2 rounded-md border border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_55%,transparent)] py-1 ps-3 pe-1 text-sm">
+      <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1 truncate" dir="auto">
+        {t('secondFactor.signingInAs', { name: identifier.trim() })}
+      </span>
+      <button type="button" onClick={backToPassword} className={cn(linkClass, 'min-h-11 px-2.5 text-xs')}>
+        {t('secondFactor.change')}
+      </button>
+    </div>
+  );
 
   return (
     <div className="grid min-h-dvh w-full bg-anthracite-950 lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,0.85fr)]">
@@ -501,20 +625,14 @@ export default function LoginPage() {
           {step === 'second-factor' && (
             <div key="second-factor" className="animate-fade-up">
               <span className="inline-flex size-12 items-center justify-center rounded-xl border border-gold-500/30 bg-gold-500/[0.12] text-gold-300">
-                <ShieldCheck className="size-6" aria-hidden />
+                {backupMode ? <KeyRound className="size-6" aria-hidden /> : <ShieldCheck className="size-6" aria-hidden />}
               </span>
               <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight">{t('secondFactor.title')}</h1>
-              <p className="mt-2 text-sm text-muted-foreground">{t('secondFactor.subtitle')}</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {backupMode ? t('secondFactor.backupSubtitle') : t('secondFactor.subtitle')}
+              </p>
 
-              <div className="mt-5 flex items-center gap-2 rounded-md border border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_55%,transparent)] py-1 ps-3 pe-1 text-sm">
-                <UserRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate" dir="auto">
-                  {t('secondFactor.signingInAs', { name: identifier.trim() })}
-                </span>
-                <button type="button" onClick={backToPassword} className={cn(linkClass, 'min-h-11 px-2.5 text-xs')}>
-                  {t('secondFactor.change')}
-                </button>
-              </div>
+              {signingInAs}
 
               <form
                 onSubmit={(e) => {
@@ -524,7 +642,73 @@ export default function LoginPage() {
                 className="mt-6 flex flex-col gap-5"
               >
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="otp">{t('secondFactor.codeLabel')}</Label>
+                  <Label htmlFor="otp">{backupMode ? t('secondFactor.backupCodeLabel') : t('secondFactor.codeLabel')}</Label>
+                  <Input
+                    key={backupMode ? 'backup' : 'totp'}
+                    ref={otpRef}
+                    id="otp"
+                    name="otp"
+                    inputMode={backupMode ? 'text' : 'numeric'}
+                    autoComplete={backupMode ? 'off' : 'one-time-code'}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    dir="ltr"
+                    value={otp}
+                    onChange={(e) => onOtpChange(e.target.value)}
+                    aria-invalid={error === 'second-factor-invalid' || error === 'code-incomplete' || undefined}
+                    aria-describedby={errorText ? 'otp-error' : undefined}
+                    placeholder={backupMode ? 'xxxxx-xxxxx' : '••••••'}
+                    className={cn(
+                      'h-14 text-center font-mono tabular-nums',
+                      backupMode ? 'text-xl tracking-[0.18em]' : 'text-2xl tracking-[0.5em]',
+                    )}
+                  />
+                  <button type="button" onClick={toggleBackupMode} className={cn(linkClass, 'min-h-11 self-start px-1 text-xs')}>
+                    {backupMode ? t('secondFactor.useApp') : t('secondFactor.useBackupCode')}
+                  </button>
+                </div>
+
+                {errorText && (
+                  <div id="otp-error" role="alert" className={ALERT}>
+                    <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+                    <p>{errorText}</p>
+                  </div>
+                )}
+
+                <Button type="submit" loading={busy === 'code'} size="lg" className="h-11 w-full">
+                  {t('secondFactor.submit')}
+                </Button>
+                <button type="button" onClick={backToPassword} className={quietClass}>
+                  <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
+                  {t('secondFactor.back')}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {step === 'setup' && enrollment && (
+            <div key="setup" className="animate-fade-up">
+              <span className="inline-flex size-12 items-center justify-center rounded-xl border border-gold-500/30 bg-gold-500/[0.12] text-gold-300">
+                <ShieldCheck className="size-6" aria-hidden />
+              </span>
+              <h1 ref={headingRef} tabIndex={-1} className="mt-5 font-display text-3xl font-semibold tracking-tight outline-none">
+                {t('twoFactor.setupTitle')}
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">{t('twoFactor.setupSubtitle')}</p>
+
+              {signingInAs}
+
+              <AuthenticatorQr className="mt-6" qrDataUrl={enrollment.qrDataUrl} secret={enrollment.secret} />
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitSetupCode(otp);
+                }}
+                className="mt-6 flex flex-col gap-5"
+              >
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="otp">{t('twoFactor.setupCodeLabel')}</Label>
                   <Input
                     ref={otpRef}
                     id="otp"
@@ -549,13 +733,34 @@ export default function LoginPage() {
                 )}
 
                 <Button type="submit" loading={busy === 'code'} size="lg" className="h-11 w-full">
-                  {t('secondFactor.submit')}
+                  {t('twoFactor.setupSubmit')}
                 </Button>
                 <button type="button" onClick={backToPassword} className={quietClass}>
                   <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
                   {t('secondFactor.back')}
                 </button>
               </form>
+            </div>
+          )}
+
+          {step === 'recovery-codes' && pendingSession && (
+            <div key="recovery-codes" className="animate-fade-up">
+              <span className="inline-flex size-12 items-center justify-center rounded-xl border border-gold-500/30 bg-gold-500/[0.12] text-gold-300">
+                <KeyRound className="size-6" aria-hidden />
+              </span>
+              <h1 ref={headingRef} tabIndex={-1} className="mt-5 font-display text-3xl font-semibold tracking-tight outline-none">
+                {t('twoFactor.codesTitle')}
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">{t('twoFactor.codesSubtitle')}</p>
+              <div className="mt-6">
+                <RecoveryCodesPanel
+                  codes={pendingSession.recoveryCodes}
+                  account={identifier.trim()}
+                  doneLabel={t('twoFactor.codesContinue')}
+                  onDone={() => void finishWithRecoveryCodes()}
+                  busy={busy === 'finish'}
+                />
+              </div>
             </div>
           )}
 

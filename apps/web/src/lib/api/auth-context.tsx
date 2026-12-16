@@ -10,6 +10,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   login: (email: string, password: string, totp?: string, orgSlug?: string) => Promise<void>;
+  /** Take over a session the API already issued (the end of a forced two-factor setup). */
+  completeSignIn: (res: api.ApiLoginResponse) => Promise<void>;
   loginWithPasskey: (email: string) => Promise<void>;
   loginAsDemo: (email: string, fingerprint: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -47,6 +49,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(await api.getMe());
     } catch {
       /* keep the basic user from login */
+    }
+  }, [queryClient]);
+
+  const completeSignIn = useCallback(async (res: api.ApiLoginResponse) => {
+    queryClient.clear();
+    setAuth(
+      { accessToken: res.accessToken, refreshToken: res.refreshToken, expiresIn: res.expiresIn, tokenType: res.tokenType },
+      res.user,
+    );
+    try {
+      setUser(await api.getMe());
+    } catch {
+      /* keep the basic user from the setup response */
     }
   }, [queryClient]);
 
@@ -96,8 +111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, isAuthenticated: Boolean(user), login, loginWithPasskey, loginAsDemo, logout }),
-    [user, login, loginWithPasskey, loginAsDemo, logout],
+    () => ({ user, isAuthenticated: Boolean(user), login, completeSignIn, loginWithPasskey, loginAsDemo, logout }),
+    [user, login, completeSignIn, loginWithPasskey, loginAsDemo, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
