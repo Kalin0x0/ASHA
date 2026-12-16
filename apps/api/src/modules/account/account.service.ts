@@ -45,10 +45,10 @@ export class AccountService {
   async getProfile(user: AuthUser) {
     const row = await prisma.user.findUnique({
       where: { id: user.sub },
-      select: { ...SELF_SELECT, observationAckVersion: true, credentials: { where: { kind: 'PASSWORD' }, select: { id: true } }, twoFactorMethods: { where: { confirmed: true }, select: { id: true } }, groups: { select: { group: { select: { name: true } } } } },
+      select: { ...SELF_SELECT, observationAckVersion: true, credentials: { where: { kind: 'PASSWORD' }, select: { id: true } }, twoFactorMethods: { where: { confirmed: true }, select: { id: true } }, twoFactorRecoveryCodes: { where: { usedAt: null }, select: { id: true } }, groups: { select: { group: { select: { name: true } } } } },
     });
     if (!row) throw new NotFoundException('User not found');
-    const { credentials, twoFactorMethods, groups, federatedFrom, observationAckVersion, ...rest } = row;
+    const { credentials, twoFactorMethods, twoFactorRecoveryCodes, groups, federatedFrom, observationAckVersion, ...rest } = row;
     return {
       ...rest,
       // Local (password) account ⇒ may change e-mail/password. Federated (SSO)
@@ -56,6 +56,8 @@ export class AccountService {
       isLocalAccount: federatedFrom == null,
       hasPassword: credentials.length > 0,
       twoFactorEnabled: twoFactorMethods.length > 0,
+      // Unused backup codes, so the profile can say when the set is running low.
+      recoveryCodesRemaining: twoFactorRecoveryCodes.length,
       groups: groups.map((g) => g.group.name),
       // Whether this user must accept the live-observation disclosure before the
       // per-session banner may be dropped for them. Only true under `ack` mode

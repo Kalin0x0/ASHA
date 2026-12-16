@@ -5,6 +5,7 @@ import {
   createSessionSchema,
   createWorkspaceSchema,
   loginSchema,
+  normalizeRecoveryCode,
   sessionStatusSchema,
   updateServerSchema,
   updateWorkspaceSchema,
@@ -20,6 +21,24 @@ describe('loginSchema', () => {
   it('rejects an empty email or password', () => {
     expect(loginSchema.safeParse({ email: '', password: 'pw' }).success).toBe(false);
     expect(loginSchema.safeParse({ email: 'a@b.c', password: '' }).success).toBe(false);
+  });
+  it('carries a backup code in the totp field', () => {
+    expect(loginSchema.safeParse({ email: 'a@b.c', password: 'pw', totp: 'abcde-23456' }).success).toBe(true);
+  });
+});
+
+describe('normalizeRecoveryCode', () => {
+  it('ignores case, the dash and stray spaces', () => {
+    expect(normalizeRecoveryCode('ABCDE-23456')).toBe('abcde23456');
+    expect(normalizeRecoveryCode(' abcde 23456 ')).toBe('abcde23456');
+    expect(normalizeRecoveryCode('abcde23456')).toBe('abcde23456');
+  });
+  it('rejects the wrong length and the look-alike characters', () => {
+    expect(normalizeRecoveryCode('abcde-2345')).toBeNull();
+    expect(normalizeRecoveryCode('abcde-234567')).toBeNull();
+    expect(normalizeRecoveryCode('abcd0-23456')).toBeNull();
+    expect(normalizeRecoveryCode('abcdl-23456')).toBeNull();
+    expect(normalizeRecoveryCode('123456')).toBeNull();
   });
 });
 

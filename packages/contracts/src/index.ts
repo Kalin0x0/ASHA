@@ -23,6 +23,35 @@ export const verifyTotpSchema = z.object({
 });
 export type VerifyTotpDto = z.infer<typeof verifyTotpSchema>;
 
+// Backup codes: ten characters from an alphabet without the look-alikes
+// (0/o, 1/l/i), shown as `xxxxx-xxxxx`. Typed back with or without the dash,
+// in either case, with stray spaces — all of that is noise, not a wrong code.
+export const RECOVERY_CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const RECOVERY_CODE_LENGTH = 10;
+
+/** The canonical form of a backup code, or null when it cannot be one. */
+export function normalizeRecoveryCode(input: string): string | null {
+  const s = input.toLowerCase().replace(/[\s-]/g, '');
+  if (s.length !== RECOVERY_CODE_LENGTH) return null;
+  for (const c of s) if (!RECOVERY_CODE_ALPHABET.includes(c)) return null;
+  return s;
+}
+
+// Forced enrollment at sign-in: the password was right, the org requires a
+// second factor, and the account has none yet. The short-lived setup token from
+// that 401 stands in for the password on these two calls only.
+export const startTwoFactorSetupSchema = z.object({
+  enrollmentToken: z.string().min(1),
+});
+export type StartTwoFactorSetupDto = z.infer<typeof startTwoFactorSetupSchema>;
+
+export const finishTwoFactorSetupSchema = z.object({
+  enrollmentToken: z.string().min(1),
+  methodId: z.string().min(1),
+  code: z.string().length(6).regex(/^\d{6}$/),
+});
+export type FinishTwoFactorSetupDto = z.infer<typeof finishTwoFactorSetupSchema>;
+
 // Request a password-reset link. Always answered the same way whether or not
 // the address matches an account (the service never reveals which), so the only
 // job here is to accept a well-formed address and an optional tenant slug.

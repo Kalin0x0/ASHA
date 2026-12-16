@@ -6,6 +6,7 @@ const { db, otp, password } = vi.hoisted(() => ({
     user: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     twoFactorMethod: { create: vi.fn(), findFirst: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
     refreshToken: { create: vi.fn() },
+    setting: { findUnique: vi.fn() },
   }, otp: vi.fn(), password: vi.fn(),
 }));
 vi.mock('@asha/db', () => ({ prisma: db }));
@@ -75,19 +76,16 @@ describe('identity and TOTP hardening', () => {
     expect(stored).toMatch(/^sealed:v1:/);
     expect(unseal(stored.slice(10), env.SECRET_SEAL_KEY)).toBe('BASE32SECRET');
   });
-  it('requires a valid existing factor before disabling TOTP', async () => {
-    db.twoFactorMethod.findFirst.mockResolvedValue({ secret: 'LEGACY', confirmed: true });
-    otp.mockResolvedValue({ valid: false });
-    await expect(svc().disableTotp('u', '000000')).rejects.toThrow('Invalid two-factor');
+  it('never lets a user switch their own TOTP off', () => {
+    // Even with a valid code: a stolen session plus one shoulder-surfed code was
+    // enough to strip the factor. Removal is an administrator's reset now.
+    expect(() => svc().disableTotp()).toThrow('Only an administrator');
     expect(db.twoFactorMethod.deleteMany).not.toHaveBeenCalled();
-    otp.mockResolvedValue({ valid: true });
-    await svc().disableTotp('u', '123456');
-    expect(db.twoFactorMethod.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u', type: 'TOTP' } });
   });
   it('does not reinterpret corrupted encrypted secrets as plaintext', async () => {
-    db.twoFactorMethod.findFirst.mockResolvedValue({ secret: 'sealed:v1:corrupt' });
-    await expect(svc().disableTotp('u', '123456')).rejects.toThrow();
+    db.twoFactorMethod.findFirst.mockResolvedValue({ id: 'm', secret: 'sealed:v1:corrupt' });
+    await expect(svc().stepUp({ sub: 'u', orgId: 'o', email: 'a@b.test', isSystemAdmin: false } as never, '123456')).rejects.toThrow();
     expect(otp).not.toHaveBeenCalled();
-    expect(db.twoFactorMethod.deleteMany).not.toHaveBeenCalled();
+    expect(db.twoFactorMethod.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -56,6 +56,7 @@ function profileRow(ackVersion: number | null) {
     observationAckVersion: ackVersion,
     credentials: [{ id: 'c1' }],
     twoFactorMethods: [],
+    twoFactorRecoveryCodes: [],
     groups: [],
   };
 }

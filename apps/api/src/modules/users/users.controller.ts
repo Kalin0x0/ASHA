@@ -81,6 +81,14 @@ export class UsersController {
     return this.users.resendInvite(user, id);
   }
 
+  /** Remove a user's authenticator and backup codes; they enrol again at next sign-in. */
+  @Audit('user.2fa_reset', { targetType: 'User' })
+  @RequirePermissions('USER_EDIT')
+  @Post(':id/2fa/reset')
+  resetTwoFactor(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.resetTwoFactor(user, id);
+  }
+
   @Audit('user.update', { targetType: 'User' })
   @RequirePermissions('USER_EDIT')
   @Patch(':id')

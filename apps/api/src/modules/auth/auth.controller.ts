@@ -6,6 +6,8 @@ import {
   acceptInviteSchema,
   type ConfirmTotpDto,
   confirmTotpSchema,
+  type FinishTwoFactorSetupDto,
+  finishTwoFactorSetupSchema,
   type ForgotPasswordDto,
   forgotPasswordSchema,
   type LoginDto,
@@ -14,6 +16,9 @@ import {
   refreshSchema,
   type ResetPasswordDto,
   resetPasswordSchema,
+  type StartTwoFactorSetupDto,
+  startTwoFactorSetupSchema,
+  type VerifyTotpDto,
   verifyTotpSchema,
 } from '@asha/contracts';
 import { z } from 'zod';
@@ -142,12 +147,40 @@ export class AuthController {
     @CurrentUser() user: AuthUser,
     @Body(new ZodPipe(confirmTotpSchema)) dto: ConfirmTotpDto,
   ) {
-    return this.auth.confirmTotp(user.sub, dto);
+    return this.auth.confirmTotp(user.sub, dto, user.orgId);
+  }
+
+  /** Always 403 now — an administrator resets two-factor (POST /users/:id/2fa/reset). */
+  @ApiBearerAuth()
+  @Delete('2fa/totp')
+  disableTotp() {
+    return this.auth.disableTotp();
   }
 
   @ApiBearerAuth()
-  @Delete('2fa/totp')
-  disableTotp(@CurrentUser() user: AuthUser, @Body(new ZodPipe(verifyTotpSchema)) dto: { code: string }) {
-    return this.auth.disableTotp(user.sub, dto.code, user.orgId);
+  @Post('2fa/recovery-codes')
+  regenerateRecoveryCodes(
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodPipe(verifyTotpSchema)) dto: VerifyTotpDto,
+  ) {
+    return this.auth.regenerateRecoveryCodes(user.sub, dto.code, user.orgId);
+  }
+
+  // Forced enrollment at sign-in. Public: the caller has no session yet, only the
+  // setup token the login rejection handed back. Inherits the auth throttle.
+
+  @Public()
+  @Post('2fa/setup/start')
+  startTwoFactorSetup(@Body(new ZodPipe(startTwoFactorSetupSchema)) dto: StartTwoFactorSetupDto) {
+    return this.auth.startTwoFactorSetup(dto.enrollmentToken);
+  }
+
+  @Public()
+  @Post('2fa/setup/finish')
+  finishTwoFactorSetup(
+    @Body(new ZodPipe(finishTwoFactorSetupSchema)) dto: FinishTwoFactorSetupDto,
+    @Req() req: { ip?: string; headers: Record<string, string> },
+  ) {
+    return this.auth.finishTwoFactorSetup(dto, req.ip, req.headers['user-agent']);
   }
 }
