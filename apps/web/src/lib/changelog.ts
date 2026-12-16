@@ -38,6 +38,44 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.14',
+    date: '2026-12-16',
+    title: {
+      en: 'A monitoring dashboard',
+      de: 'Ein Monitoring-Dashboard',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'The dashboard is now a monitoring view: active sessions, launches, agents online and failed launches at the top, with charts for session activity, CPU and memory, protocols, launch time and agent capacity below.',
+          de: 'Das Dashboard ist jetzt eine Monitoring-Ansicht: oben aktive Sitzungen, Starts, Agents online und fehlgeschlagene Starts, darunter Diagramme zu Sitzungsaktivität, CPU und Arbeitsspeicher, Protokollen, Startdauer und Agent-Kapazität.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'New charts for concurrent sessions, why sessions ended and the most used workspaces and servers, plus a list of recent events with their severity.',
+          de: 'Neue Diagramme zu gleichzeitigen Sitzungen, zu den Gründen für Sitzungsenden und zu den meistgenutzten Workspaces und Servern, dazu eine Liste der letzten Ereignisse mit Schweregrad.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Every chart can show the last 24 hours, 7 days or 30 days, and the page refreshes itself every 30 seconds.',
+          de: 'Alle Diagramme lassen sich auf die letzten 24 Stunden, 7 Tage oder 30 Tage umstellen, und die Seite aktualisiert sich alle 30 Sekunden selbst.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'CPU, memory and GPU use across the agents is now recorded every five minutes and kept for 35 days, so resource trends have a history.',
+          de: 'CPU-, Speicher- und GPU-Auslastung der Agents wird jetzt alle fünf Minuten erfasst und 35 Tage aufbewahrt, damit der Ressourcenverlauf eine Historie hat.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.13',
     date: '2026-12-16',
     title: {
