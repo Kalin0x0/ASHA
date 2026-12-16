@@ -1,46 +1,159 @@
 {
-  "greeting": {
-    "morning": "Good morning",
-    "afternoon": "Good afternoon",
-    "evening": "Good evening"
-  },
-  "hero": {
-    "eyebrow": "Overview",
+  "monitoring": {
+    "title": "Monitoring",
+    "subtitle": "Sessions, agents and capacity across every zone.",
     "live": "Live",
-    "activeSessionsCaption": "Active sessions across every zone right now.",
-    "launchWorkspace": "Launch workspace",
-    "sessionsLastHour": "Sessions · last hour"
-  },
-  "stats": {
-    "onlineAgents": "Online agents",
-    "cpu": "CPU",
-    "memory": "Memory"
+    "stale": "Not refreshing",
+    "updated": "updated {time}",
+    "refresh": "Refresh now",
+    "range": {
+      "label": "Time range: {range}",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days"
+    },
+    "kpi": {
+      "active": "Active sessions",
+      "activeHint": "Peak {peak, number} at once in this range",
+      "launches": "Sessions launched",
+      "launchesHint": {
+        "24h": "In the last 24 hours",
+        "7d": "In the last 7 days",
+        "30d": "In the last 30 days"
+      },
+      "agents": "Agents online",
+      "agentsHint": "{free, plural, one {# free slot} other {# free slots}} right now",
+      "failed": "Failed launches",
+      "failedHint": "{rate, number}% of all launches"
+    },
+    "cards": {
+      "activity": {
+        "title": "Session activity",
+        "subtitle": "Launches per interval, failures on top"
+      },
+      "resources": {
+        "title": "Resource trends",
+        "subtitle": "Average across online agents"
+      },
+      "protocols": {
+        "title": "Sessions by protocol",
+        "subtitle": "How people connected in this range"
+      },
+      "launch": {
+        "title": "Launch duration",
+        "subtitle": "From request to a running desktop, in seconds"
+      },
+      "capacity": {
+        "title": "Agent capacity",
+        "subtitle": "Sessions in use per agent",
+        "viewAll": "All agents"
+      },
+      "concurrency": {
+        "title": "Concurrent sessions",
+        "subtitle": "Most desktops open at the same time",
+        "avgLength": "Avg. length"
+      },
+      "endings": {
+        "title": "Session endings",
+        "subtitle": "Why sessions stopped"
+      },
+      "targets": {
+        "title": "Top workspaces and servers",
+        "subtitle": "By sessions launched"
+      },
+      "events": {
+        "title": "Recent events",
+        "subtitle": "Launches, endings and agent changes"
+      }
+    },
+    "legend": {
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "gpu": "GPU",
+      "p50": "Median",
+      "p95": "95th percentile",
+      "sessions": "sessions",
+      "peak": "Peak"
+    },
+    "capacity": {
+      "slots": "{used, number} / {capacity, number}",
+      "aria": "Sessions in use on {host}",
+      "cpu": "CPU {value, number}%",
+      "mem": "Memory {value, number}%"
+    },
+    "agentStatus": {
+      "online": "Online",
+      "offline": "Offline",
+      "draining": "Draining",
+      "unhealthy": "Unhealthy"
+    },
+    "reasons": {
+      "user_ended": "Ended by user",
+      "idle_timeout": "Idle timeout",
+      "admin_terminate": "Ended by admin",
+      "launch_timeout": "Launch timed out",
+      "failed": "Failed to start",
+      "quota_exhausted": "Time budget used up",
+      "expired": "Time limit reached",
+      "staging_orphaned": "Prepared desktop discarded",
+      "unknown": "No reason recorded"
+    },
+    "units": {
+      "seconds": "{n, number} s",
+      "minutes": "{n, number} min",
+      "hoursMinutes": "{h, number} h {m, number} min"
+    },
+    "table": {
+      "time": "Time",
+      "agent": "Agent",
+      "event": "Event",
+      "severity": "Severity"
+    },
+    "severity": {
+      "info": "Info",
+      "warning": "Warning",
+      "error": "Error"
+    },
+    "events": {
+      "launched": "Session {ref} started: {target}",
+      "ended": "Session {ref} ended after {duration}",
+      "failed": "Session {ref} failed to start: {target}",
+      "agentDown": "Agent {agent} is not available"
+    },
+    "empty": {
+      "activity": "No sessions were launched in this range.",
+      "resources": "Collecting data. The first values appear within five minutes.",
+      "protocols": "No sessions in this range.",
+      "launch": "No desktop launches to measure in this range.",
+      "concurrency": "No sessions were open in this range.",
+      "endings": "No session ended in this range.",
+      "agents": "No agents enrolled yet.",
+      "events": "Nothing happened in this range."
+    },
+    "aria": {
+      "activity": "Bar chart: {total, number} launches in this range, {failed, number} failed.",
+      "resources": "Line chart of CPU and memory use. Latest: CPU {cpu, number}%, memory {mem, number}%.",
+      "protocols": "Donut chart of sessions by protocol: {list}.",
+      "launch": "Line chart of launch duration. Median {p50, number} seconds, 95th percentile {p95, number} seconds.",
+      "concurrency": "Area chart of concurrent sessions. Peak {peak, number}."
+    },
+    "forbidden": {
+      "title": "Monitoring isn't part of your role",
+      "body": "Ask an administrator for reporting access to see this page."
+    },
+    "error": {
+      "title": "Monitoring data couldn't be loaded",
+      "body": "The server didn't answer. Try again in a moment.",
+      "retry": "Try again"
+    }
   },
   "gauges": {
     "cpu": "CPU",
     "mem": "MEM",
     "gpu": "GPU",
     "disk": "DISK"
-  },
-  "cards": {
-    "resourceUtilization": {
-      "title": "Resource utilization",
-      "subtitle": "Cluster-wide average"
-    },
-    "agentFleet": {
-      "title": "Agent fleet",
-      "subtitle": "Real-time health per host",
-      "viewAll": "View all",
-      "empty": "No agents enrolled"
-    },
-    "topWorkspaces": {
-      "title": "Top workspaces",
-      "subtitle": "By concurrent sessions"
-    },
-    "liveActivity": {
-      "title": "Live activity",
-      "empty": "No recent activity"
-    }
   },
   "charts": {
     "sessionsTooltip": "Sessions",

@@ -1,9 +1,10 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import * as api from '@/lib/api/endpoints';
-import type { ApiGroup, RdpFileOptions } from '@/lib/api/endpoints';
+import type { ApiGroup, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
+import { ApiError } from '@/lib/api/client';
 import { getAuth, setUser } from '@/lib/api/auth-store';
 import { deriveDashboard, mapAgent, mapSession, mapUser, mapWorkspace, toMap } from '@/lib/api/map';
 import type { ObservationSample } from '@/lib/observation';
@@ -618,6 +619,26 @@ export function useDashboard() {
   const sessions = useSessions();
   const agents = useAgents();
   return useMemo(() => deriveDashboard(sessions, agents), [sessions, agents]);
+}
+
+export function useMonitoring(range: MonitoringRange): MonitoringState {
+  const q = useQuery({
+    queryKey: ['monitoring', range],
+    queryFn: () => api.getMonitoring(range),
+    refetchInterval: 30_000,
+    placeholderData: keepPreviousData,
+    retry: (count, err) => !(err instanceof ApiError && err.status === 403) && count < 1,
+  });
+  const { refetch } = q;
+  return {
+    data: q.data,
+    isLoading: q.isLoading,
+    isFetching: q.isFetching,
+    isError: q.isError,
+    forbidden: q.error instanceof ApiError && q.error.status === 403,
+    updatedAt: q.dataUpdatedAt,
+    refetch: useCallback(() => void refetch(), [refetch]),
+  };
 }
 
 const ACTIVITY_MESSAGE: Record<string, string> = {

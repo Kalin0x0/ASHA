@@ -15,6 +15,7 @@ import * as mock from './hooks.mock';
 const impl = API_MODE === 'live' ? live : mock;
 
 export const useDashboard = impl.useDashboard;
+export const useMonitoring = impl.useMonitoring;
 export const useSessions = impl.useSessions;
 export const useOwnSessions = impl.useOwnSessions;
 export const useMyTariff = impl.useMyTariff;
