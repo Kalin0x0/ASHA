@@ -88,7 +88,7 @@ export function mapUser(u: ApiUser): UserRow {
     isSystemAdmin: u.isSystemAdmin ?? false,
     groups: (u.groups ?? []).map((g) => g.group.name),
     groupIds: (u.groups ?? []).map((g) => g.group.id),
-    twoFactor: false,
+    twoFactor: u.twoFactor ?? false,
     lastLoginAt: u.lastLoginAt,
     deactivatesAt: u.deactivatesAt ?? null,
   };

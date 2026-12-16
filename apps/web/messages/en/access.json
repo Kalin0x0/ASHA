@@ -81,7 +81,8 @@
       "deactivated": "{email} deactivated",
       "updateFailed": "Update failed",
       "deleted": "{email} deleted",
-      "deleteFailed": "Could not delete the user"
+      "deleteFailed": "Could not delete the user",
+      "twoFactorReset": "Two-factor reset for {email}"
     },
     "empty": {
       "title": "No users found",
@@ -116,7 +117,10 @@
       "delete": "Delete user",
       "deleteConfirmTitle": "Delete {name}?",
       "deleteConfirm": "{email} is removed for good: the account, its password and passkeys, group memberships and session history. Running desktops are shut down first. This cannot be undone; to keep the history, deactivate the account instead.",
-      "self": "This is you"
+      "self": "This is you",
+      "reset2fa": "Reset two-factor",
+      "reset2faTitle": "Reset two-factor for {name}?",
+      "reset2faConfirm": "{email} loses their authenticator app and every backup code and is signed out everywhere. They set up two-step verification again at their next sign-in if your organization requires it."
     }
   },
   "groups": {

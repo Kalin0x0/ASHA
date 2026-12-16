@@ -81,7 +81,8 @@
       "deactivated": "{email} deaktiviert",
       "updateFailed": "Aktualisierung fehlgeschlagen",
       "deleted": "{email} gelöscht",
-      "deleteFailed": "Der Benutzer konnte nicht gelöscht werden"
+      "deleteFailed": "Der Benutzer konnte nicht gelöscht werden",
+      "twoFactorReset": "Zwei-Faktor für {email} zurückgesetzt"
     },
     "empty": {
       "title": "Keine Benutzer gefunden",
@@ -116,7 +117,10 @@
       "delete": "Benutzer löschen",
       "deleteConfirmTitle": "{name} löschen?",
       "deleteConfirm": "{email} wird endgültig entfernt: Konto, Passwort und Passkeys, Gruppenmitgliedschaften und Sitzungsverlauf. Laufende Desktops werden vorher beendet. Das lässt sich nicht rückgängig machen; wer den Verlauf behalten will, deaktiviert das Konto stattdessen.",
-      "self": "Das sind Sie"
+      "self": "Das sind Sie",
+      "reset2fa": "Zwei-Faktor zurücksetzen",
+      "reset2faTitle": "Zwei-Faktor für {name} zurücksetzen?",
+      "reset2faConfirm": "Für {email} werden Authenticator-App und alle Backup-Codes entfernt, und alle Sitzungen werden abgemeldet. Verlangt Ihre Organisation die Bestätigung in zwei Schritten, wird sie bei der nächsten Anmeldung neu eingerichtet."
     }
   },
   "groups": {

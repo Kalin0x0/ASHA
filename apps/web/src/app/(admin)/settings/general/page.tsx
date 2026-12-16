@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Loader2, MousePointer2, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { Eye, Loader2, MousePointer2, Plus, Save, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/composite/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { getGeneralSettings, upsertGeneralSettings } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 
@@ -20,6 +21,13 @@ const NOTICE_MODE_KEY = 'observation.noticeMode';
 type NoticeMode = 'live' | 'ack';
 const CONSENT_MODE_KEY = 'assist.consentMode';
 type ConsentMode = 'approve' | 'notify';
+const REQUIRE_MFA_KEY = 'security.requireMfa';
+/**
+ * Keys with a control of their own stay out of the raw list below. Otherwise
+ * that list's Save writes back whatever it loaded, and quietly undoes a switch
+ * flipped a moment earlier.
+ */
+const DEDICATED_KEYS = new Set([NOTICE_MODE_KEY, CONSENT_MODE_KEY, REQUIRE_MFA_KEY]);
 const SELECT = 'h-9 w-full max-w-xs rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-sm';
 
 // Curated defaults so a fresh org shows meaningful keys to edit.
@@ -27,7 +35,6 @@ const SUGGESTED: Row[] = [
   { key: 'session.idleTimeoutMin', value: '30' },
   { key: 'session.maxDurationMin', value: '480' },
   { key: 'session.defaultProtocol', value: 'KASMVNC' },
-  { key: 'security.requireMfa', value: 'false' },
 ];
 
 export default function GeneralSettingsPage() {
@@ -38,6 +45,8 @@ export default function GeneralSettingsPage() {
   const [noticeSaving, setNoticeSaving] = useState(false);
   const [consentMode, setConsentMode] = useState<ConsentMode>('approve');
   const [consentSaving, setConsentSaving] = useState(false);
+  const [requireMfa, setRequireMfa] = useState(false);
+  const [mfaSaving, setMfaSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -46,8 +55,9 @@ export default function GeneralSettingsPage() {
     setLoading(true);
     try {
       const settings = await getGeneralSettings();
-      if (settings.length > 0) {
-        setRows(settings.map((s) => ({ key: s.key, value: stringifyValue(s.valueJson) })));
+      const raw = settings.filter((s) => !DEDICATED_KEYS.has(s.key));
+      if (raw.length > 0) {
+        setRows(raw.map((s) => ({ key: s.key, value: stringifyValue(s.valueJson) })));
       }
       // The observation notice mode is edited through its own control, not the
       // raw key list — absent means the shipping default, `live`.
@@ -55,6 +65,8 @@ export default function GeneralSettingsPage() {
       setNoticeMode(mode === 'ack' ? 'ack' : 'live');
       const consent = settings.find((s) => s.key === CONSENT_MODE_KEY)?.valueJson;
       setConsentMode(consent === 'notify' ? 'notify' : 'approve');
+      const mfa = settings.find((s) => s.key === REQUIRE_MFA_KEY)?.valueJson;
+      setRequireMfa(mfa === true || mfa === 'true');
     } catch {
       toast.error(t('general.toasts.loadFailed'));
     } finally {
@@ -90,6 +102,20 @@ export default function GeneralSettingsPage() {
     }
   };
 
+  const onSaveRequireMfa = async (on: boolean) => {
+    setRequireMfa(on);
+    setMfaSaving(true);
+    try {
+      await upsertGeneralSettings([{ key: REQUIRE_MFA_KEY, value: on }]);
+      toast.success(t('general.toasts.saved'));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('general.toasts.saveFailed'));
+      await refresh();
+    } finally {
+      setMfaSaving(false);
+    }
+  };
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -103,7 +129,7 @@ export default function GeneralSettingsPage() {
     setSaving(true);
     try {
       const settings = rows
-        .filter((r) => r.key.trim())
+        .filter((r) => r.key.trim() && !DEDICATED_KEYS.has(r.key.trim()))
         .map((r) => ({ key: r.key.trim(), value: parseValue(r.value) }));
       await upsertGeneralSettings(settings);
       toast.success(t('general.toasts.saved'));
@@ -137,6 +163,32 @@ export default function GeneralSettingsPage() {
           })}
         </Card>
       )}
+
+      <Card elevation={1} className="space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-5 text-gold-300" />
+          <h2 id="require-mfa-title" className="font-display text-lg font-medium">
+            {t('twoFactorPolicy.title')}
+          </h2>
+          {(loading || mfaSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        </div>
+        <div className="flex items-start justify-between gap-6">
+          <p id="require-mfa-description" className="text-sm text-muted-foreground">
+            {t('twoFactorPolicy.description')}
+          </p>
+          <Switch
+            checked={requireMfa}
+            onCheckedChange={(on) => void onSaveRequireMfa(on)}
+            disabled={!isLive || mfaSaving}
+            aria-labelledby="require-mfa-title"
+            aria-describedby="require-mfa-description"
+            className="mt-0.5"
+          />
+        </div>
+        <p className="rounded-md border border-border-subtle bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          {requireMfa ? t('twoFactorPolicy.helpOn') : t('twoFactorPolicy.helpOff')}
+        </p>
+      </Card>
 
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">

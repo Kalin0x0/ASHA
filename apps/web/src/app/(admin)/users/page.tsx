@@ -5,6 +5,7 @@ import {
   Ban,
   CalendarClock,
   Infinity as InfinityIcon,
+  KeyRound,
   Loader2,
   MoreVertical,
   Plus,
@@ -45,7 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input, Label } from '@/components/ui/input';
 import { useAuth } from '@/lib/api/auth-context';
-import { useCreateUser, useDeleteUser, useUpdateUser, useUsers } from '@/lib/hooks';
+import { useCreateUser, useDeleteUser, useResetUserTwoFactor, useUpdateUser, useUsers } from '@/lib/hooks';
 import type { UserRow } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -205,6 +206,7 @@ export default function UsersPage() {
   const createUser = useCreateUser();
   const updateUser = useUpdateUser();
   const deleteUser = useDeleteUser();
+  const resetTwoFactor = useResetUserTwoFactor();
   const me = useAuth().user;
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -305,6 +307,25 @@ export default function UsersPage() {
       // login gate blocks it immediately.
       await updateUser(u.id, { deactivatesAt: new Date().toISOString() });
       toast.success(t('users.toasts.deactivated', { email: u.email }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('users.toasts.updateFailed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const onResetTwoFactor = async (u: UserRow) => {
+    const ok = await confirm({
+      title: t('users.actions.reset2faTitle', { name: u.name }),
+      description: t('users.actions.reset2faConfirm', { email: u.email }),
+      confirmLabel: t('users.actions.reset2fa'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusyId(u.id);
+    try {
+      await resetTwoFactor(u.id);
+      toast.success(t('users.toasts.twoFactorReset', { email: u.email }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('users.toasts.updateFailed'));
     } finally {
@@ -482,6 +503,20 @@ export default function UsersPage() {
                               className="text-destructive focus:text-destructive"
                             >
                               <Ban className="size-4" /> {t('users.license.deactivateNow')}
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {/* Only an administrator takes a second factor off — a lost
+                            phone is fixed here, never by the user alone. A system
+                            admin's own is reachable to a system admin only. */}
+                        {u.twoFactor && (me?.id !== u.id || me.isSystemAdmin) && (!u.isSystemAdmin || me?.isSystemAdmin) && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onSelect={() => void onResetTwoFactor(u)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <KeyRound className="size-4" /> {t('users.actions.reset2fa')}
                             </DropdownMenuItem>
                           </>
                         )}

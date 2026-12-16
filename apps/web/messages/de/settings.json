@@ -1,4 +1,10 @@
 {
+  "twoFactorPolicy": {
+    "title": "Bestätigung in zwei Schritten",
+    "description": "Eine Authenticator-App für alle verlangen, die sich mit Passwort anmelden.",
+    "helpOn": "Wer noch keine Authenticator-App hat, wird bei der nächsten Anmeldung durch die Einrichtung geführt: QR-Code scannen, Code eingeben, Backup-Codes sichern. Anmeldungen per Single Sign-on, LDAP oder Passkey sind nicht betroffen.",
+    "helpOff": "Die Bestätigung in zwei Schritten ist freiwillig. Nutzer können sie im Profil einschalten; danach kann nur ein Administrator sie zurücksetzen."
+  },
   "assist": {
     "title": "Fernsteuerung (Support)",
     "description": "Wie es abläuft, wenn ein Administrator zur Hilfe den Desktop eines Nutzers übernimmt. Steuerung ist nie unsichtbar — der Nutzer sieht sie immer und kann sie beenden.",

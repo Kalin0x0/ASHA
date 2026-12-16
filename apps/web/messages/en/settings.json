@@ -1,4 +1,10 @@
 {
+  "twoFactorPolicy": {
+    "title": "Two-step verification",
+    "description": "Require an authenticator app from everyone who signs in with a password.",
+    "helpOn": "Anyone without an authenticator app is walked through setup at their next sign-in: scan the QR code, enter the code, save the backup codes. Single sign-on, LDAP and passkey sign-ins are not affected.",
+    "helpOff": "Two-step verification is optional. People can turn it on in their profile; once it is on, only an administrator can reset it."
+  },
   "assist": {
     "title": "Support control",
     "description": "How an administrator taking control of a user’s desktop to help is handled. Control is never silent — the user always sees it and can end it.",

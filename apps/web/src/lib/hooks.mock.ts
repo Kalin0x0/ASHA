@@ -383,6 +383,10 @@ export function useDeleteUser() {
   return useCallback(async (id: string): Promise<void> => store.deleteUser(id), []);
 }
 
+export function useResetUserTwoFactor() {
+  return useCallback(async (id: string): Promise<void> => store.resetUserTwoFactor(id), []);
+}
+
 export function useCreateWorkspace() {
   return useCallback(async (input: CreateWorkspaceInput) => store.createWorkspace(input), []);
 }

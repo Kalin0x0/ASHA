@@ -111,6 +111,8 @@ export interface ApiUser {
   /** License/access expiry (ISO). null = perpetual. */
   deactivatesAt: string | null;
   groups?: { group: { id: string; name: string } }[];
+  /** Whether an authenticator app is confirmed for this account. */
+  twoFactor?: boolean;
 }
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -259,6 +261,8 @@ export interface ApiAccount {
   isLocalAccount: boolean;
   hasPassword: boolean;
   twoFactorEnabled: boolean;
+  /** Unused backup codes left; 0 when two-factor is off. */
+  recoveryCodesRemaining?: number;
   groups: string[];
   /**
    * Whether this user must accept the live-observation disclosure before the
@@ -291,16 +295,29 @@ export const respondSessionControl = (sessionId: string, allow: boolean) =>
 export const stopSessionControl = (sessionId: string) =>
   apiFetch<{ ok: true }>(`/sessions/${sessionId}/control`, { method: 'DELETE' });
 
-// 2FA / TOTP self-service (backend already implements these).
+// 2FA / TOTP. Turning it off is an administrator's reset, not self-service.
 export interface TotpEnrollResponse {
   methodId: string;
   otpUri: string;
   qrDataUrl: string;
+  /** The base32 key, for authenticator apps that cannot scan. */
+  secret: string;
 }
 export const enrollTotp = () => apiFetch<TotpEnrollResponse>('/auth/2fa/totp/enroll', { method: 'POST' });
 export const confirmTotp = (body: { methodId: string; code: string }) =>
-  apiFetch<{ ok: true }>('/auth/2fa/totp/confirm', { method: 'POST', body });
-export const disableTotp = (code: string) => apiFetch<{ ok: true }>('/auth/2fa/totp', { method: 'DELETE', body: { code } });
+  apiFetch<{ ok: true; recoveryCodes: string[] }>('/auth/2fa/totp/confirm', { method: 'POST', body });
+export const regenerateRecoveryCodes = (code: string) =>
+  apiFetch<{ recoveryCodes: string[] }>('/auth/2fa/recovery-codes', { method: 'POST', body: { code } });
+
+// Forced enrollment during sign-in, carried by the setup token from the 401.
+export const startTwoFactorSetup = (enrollmentToken: string) =>
+  apiFetch<TotpEnrollResponse>('/auth/2fa/setup/start', { method: 'POST', body: { enrollmentToken }, auth: false });
+export const finishTwoFactorSetup = (body: { enrollmentToken: string; methodId: string; code: string }) =>
+  apiFetch<ApiLoginResponse & { recoveryCodes: string[] }>('/auth/2fa/setup/finish', {
+    method: 'POST',
+    body,
+    auth: false,
+  });
 
 export function logout(refreshToken: string | null) {
   return apiFetch<{ ok: true }>('/auth/logout', {
@@ -599,6 +616,9 @@ export const updateUser = (
 ) => apiFetch<ApiUser>(`/users/${id}`, { method: 'PATCH', body });
 export const deleteUser = (id: string) =>
   apiFetch<{ ok: true }>(`/users/${id}`, { method: 'DELETE' });
+/** Remove a user's authenticator and backup codes; they set it up again at next sign-in. */
+export const resetUserTwoFactor = (id: string) =>
+  apiFetch<{ ok: true }>(`/users/${id}/2fa/reset`, { method: 'POST' });
 
 export interface ApiGroup {
   id: string;

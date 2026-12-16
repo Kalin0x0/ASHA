@@ -4,6 +4,7 @@ import { Activity, Camera, Gauge, KeyRound, Loader2, Save, ShieldCheck, Timer, T
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { AuthenticatorQr, RecoveryCodesPanel } from '@/components/auth/two-factor-enrollment';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,7 +12,7 @@ import { useConfirm } from '@/components/ui/confirm';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
-import { confirmTotp, disableTotp, enrollTotp, type TotpEnrollResponse } from '@/lib/api/endpoints';
+import { confirmTotp, enrollTotp, regenerateRecoveryCodes, type TotpEnrollResponse } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 import { AvatarError, fileToAvatarDataUrl } from '@/lib/avatar-upload';
 import { useAccount, useChangePassword, useMyTariff, useOwnSessions, useUpdateAccount } from '@/lib/hooks';
@@ -281,16 +282,32 @@ function SecurityTab() {
       </div>
 
       <div className="border-t border-border-subtle pt-6">
-        <TwoFactorSection twoFactorEnabled={account.twoFactorEnabled} confirm={confirm} />
+        <TwoFactorSection
+          twoFactorEnabled={account.twoFactorEnabled}
+          recoveryCodesRemaining={account.recoveryCodesRemaining ?? 0}
+          confirm={confirm}
+        />
       </div>
     </div>
   );
 }
 
-function TwoFactorSection({ twoFactorEnabled, confirm }: { twoFactorEnabled: boolean; confirm: ReturnType<typeof useConfirm> }) {
+function TwoFactorSection({
+  twoFactorEnabled,
+  recoveryCodesRemaining,
+  confirm,
+}: {
+  twoFactorEnabled: boolean;
+  recoveryCodesRemaining: number;
+  confirm: ReturnType<typeof useConfirm>;
+}) {
   const t = useTranslations('portal');
   const [enrolled, setEnrolled] = useState(twoFactorEnabled);
+  const [remaining, setRemaining] = useState(recoveryCodesRemaining);
   const [pending, setPending] = useState<TotpEnrollResponse | null>(null);
+  // Backup codes on screen right now — straight after enabling, or after a new set.
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -299,6 +316,7 @@ function TwoFactorSection({ twoFactorEnabled, confirm }: { twoFactorEnabled: boo
     setBusy(true);
     try {
       setPending(await enrollTotp());
+      setCode('');
     } catch {
       toast.error(t('account.security.twoFactorFailed'));
     } finally {
@@ -310,11 +328,13 @@ function TwoFactorSection({ twoFactorEnabled, confirm }: { twoFactorEnabled: boo
     if (!pending) return;
     setBusy(true);
     try {
-      await confirmTotp({ methodId: pending.methodId, code });
+      const { recoveryCodes } = await confirmTotp({ methodId: pending.methodId, code });
       toast.success(t('account.security.twoFactorEnabled'));
       setEnrolled(true);
       setPending(null);
       setCode('');
+      setRemaining(recoveryCodes.length);
+      setFreshCodes(recoveryCodes);
     } catch {
       toast.error(t('account.security.invalidCode'));
     } finally {
@@ -322,59 +342,104 @@ function TwoFactorSection({ twoFactorEnabled, confirm }: { twoFactorEnabled: boo
     }
   };
 
-  const onDisable = async () => {
+  const onRegenerate = async () => {
     if (!isLive) return toast.error(t('account.liveOnly'));
-    const ok = await confirm({ title: t('account.security.disable2faTitle'), description: t('account.security.disable2faBody'), destructive: true });
+    const ok = await confirm({ title: t('account.security.regenerateTitle'), description: t('account.security.regenerateBody') });
     if (!ok) return;
     setBusy(true);
     try {
-      await disableTotp(code);
-      setEnrolled(false);
+      const { recoveryCodes } = await regenerateRecoveryCodes(code);
+      setRegenerating(false);
       setCode('');
-      toast.success(t('account.security.twoFactorDisabled'));
+      setRemaining(recoveryCodes.length);
+      setFreshCodes(recoveryCodes);
+      toast.success(t('account.security.codesReplaced'));
     } catch {
-      toast.error(t('account.security.twoFactorFailed'));
+      toast.error(t('account.security.invalidCode'));
     } finally {
       setBusy(false);
     }
   };
 
+  const codeInput = (id: string) => (
+    <Input
+      id={id}
+      value={code}
+      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      dir="ltr"
+      maxLength={6}
+      placeholder="123456"
+      className="max-w-[140px] font-mono tabular-nums tracking-widest"
+    />
+  );
+
+  if (freshCodes) {
+    return (
+      <div>
+        <SectionHeader icon={KeyRound} title={t('account.security.codesTitle')} description={t('account.security.codesHint')} />
+        <div className="mt-4 max-w-md">
+          <RecoveryCodesPanel codes={freshCodes} doneLabel={t('account.security.done')} onDone={() => setFreshCodes(null)} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <SectionHeader icon={ShieldCheck} title={t('account.security.twoFactorTitle')} description={t('account.security.twoFactorDescription')} />
-      {enrolled && (
-        <div className="mt-4">
-          <Label htmlFor="disable-totp-code">TOTP</Label>
-          <Input id="disable-totp-code" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" />
-        </div>
-      )}
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Badge variant={enrolled ? 'success' : 'outline'}>
           {enrolled ? t('account.security.enabled') : t('account.security.disabled')}
         </Badge>
-        {enrolled ? (
-          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void onDisable()} disabled={busy || !/^\d{6}$/.test(code)}>
-            {t('account.security.disable')}
+        {enrolled && (
+          <span className={cn('text-xs', remaining <= 3 ? 'text-warn-400' : 'text-muted-foreground')}>
+            {t('account.security.codesLeft', { count: remaining })}
+          </span>
+        )}
+        {!enrolled && !pending && (
+          <Button size="sm" variant="secondary" onClick={() => void onEnroll()} disabled={busy}>
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
+            {t('account.security.enable')}
           </Button>
-        ) : (
-          !pending && (
-            <Button size="sm" variant="secondary" onClick={() => void onEnroll()} disabled={busy}>
-              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
-              {t('account.security.enable')}
-            </Button>
-          )
+        )}
+        {enrolled && !regenerating && (
+          <Button size="sm" variant="ghost" onClick={() => setRegenerating(true)}>
+            <KeyRound className="size-3.5" />
+            {t('account.security.regenerate')}
+          </Button>
         )}
       </div>
 
+      {enrolled && regenerating && (
+        <div className="mt-4 space-y-2 rounded-lg border border-border-subtle p-4">
+          <Label htmlFor="regenerate-code">{t('account.security.regenerateHint')}</Label>
+          <div className="flex flex-wrap gap-2">
+            {codeInput('regenerate-code')}
+            <Button size="sm" onClick={() => void onRegenerate()} disabled={busy || code.length !== 6}>
+              {busy && <Loader2 className="size-3.5 animate-spin" />}
+              {t('account.security.regenerate')}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setRegenerating(false); setCode(''); }}>
+              {t('account.security.cancel')}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {enrolled && <p className="mt-3 text-xs text-muted-foreground">{t('account.security.adminResetHint')}</p>}
+
       {pending && (
-        <div className="mt-4 flex flex-col items-start gap-4 rounded-lg border border-border-subtle p-4 sm:flex-row">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={pending.qrDataUrl} alt="TOTP QR" className="size-36 rounded-md border border-border-subtle bg-white p-1" />
-          <div className="flex-1 space-y-2">
-            <p className="text-sm text-muted-foreground">{t('account.security.scanHint')}</p>
+        <div className="mt-4 space-y-4 rounded-lg border border-border-subtle p-4">
+          <p className="text-sm text-muted-foreground">{t('account.security.scanHint')}</p>
+          <AuthenticatorQr qrDataUrl={pending.qrDataUrl} secret={pending.secret} />
+          <div className="space-y-2">
+            <Label htmlFor="enroll-code">{t('account.security.codeLabel')}</Label>
             <div className="flex gap-2">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" inputMode="numeric" className="max-w-[140px]" />
-              <Button size="sm" onClick={() => void onConfirm()} disabled={busy || code.length < 6}>
+              {codeInput('enroll-code')}
+              <Button size="sm" onClick={() => void onConfirm()} disabled={busy || code.length !== 6}>
+                {busy && <Loader2 className="size-3.5 animate-spin" />}
                 {t('account.security.verify')}
               </Button>
             </div>
