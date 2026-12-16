@@ -1,46 +1,159 @@
 {
-  "greeting": {
-    "morning": "Guten Morgen",
-    "afternoon": "Guten Tag",
-    "evening": "Guten Abend"
-  },
-  "hero": {
-    "eyebrow": "Übersicht",
+  "monitoring": {
+    "title": "Monitoring",
+    "subtitle": "Sitzungen, Agents und Kapazität über alle Zonen.",
     "live": "Live",
-    "activeSessionsCaption": "Aktive Sitzungen über alle Zonen hinweg – in Echtzeit.",
-    "launchWorkspace": "Workspace starten",
-    "sessionsLastHour": "Sitzungen · letzte Stunde"
-  },
-  "stats": {
-    "onlineAgents": "Agents online",
-    "cpu": "CPU",
-    "memory": "RAM"
+    "stale": "Aktualisierung gestört",
+    "updated": "aktualisiert {time}",
+    "refresh": "Jetzt aktualisieren",
+    "range": {
+      "label": "Zeitraum: {range}",
+      "24h": "Letzte 24 Stunden",
+      "7d": "Letzte 7 Tage",
+      "30d": "Letzte 30 Tage"
+    },
+    "kpi": {
+      "active": "Aktive Sitzungen",
+      "activeHint": "Spitze: {peak, number} gleichzeitig im Zeitraum",
+      "launches": "Gestartete Sitzungen",
+      "launchesHint": {
+        "24h": "In den letzten 24 Stunden",
+        "7d": "In den letzten 7 Tagen",
+        "30d": "In den letzten 30 Tagen"
+      },
+      "agents": "Agents online",
+      "agentsHint": "{free, plural, one {# freier Platz} other {# freie Plätze}} gerade",
+      "failed": "Fehlgeschlagene Starts",
+      "failedHint": "{rate, number} % aller Starts"
+    },
+    "cards": {
+      "activity": {
+        "title": "Sitzungsaktivität",
+        "subtitle": "Starts je Intervall, Fehler obenauf"
+      },
+      "resources": {
+        "title": "Ressourcenverlauf",
+        "subtitle": "Durchschnitt der Agents, die online sind"
+      },
+      "protocols": {
+        "title": "Sitzungen nach Protokoll",
+        "subtitle": "Wie im Zeitraum verbunden wurde"
+      },
+      "launch": {
+        "title": "Startdauer",
+        "subtitle": "Von der Anfrage bis zum laufenden Desktop, in Sekunden"
+      },
+      "capacity": {
+        "title": "Agent-Kapazität",
+        "subtitle": "Belegte Sitzungsplätze je Agent",
+        "viewAll": "Alle Agents"
+      },
+      "concurrency": {
+        "title": "Gleichzeitige Sitzungen",
+        "subtitle": "Höchstzahl gleichzeitig offener Desktops",
+        "avgLength": "Ø Dauer"
+      },
+      "endings": {
+        "title": "Sitzungsenden",
+        "subtitle": "Warum Sitzungen beendet wurden"
+      },
+      "targets": {
+        "title": "Top-Workspaces und -Server",
+        "subtitle": "Nach gestarteten Sitzungen"
+      },
+      "events": {
+        "title": "Letzte Ereignisse",
+        "subtitle": "Starts, Enden und Agent-Änderungen"
+      }
+    },
+    "legend": {
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "cpu": "CPU",
+      "memory": "Arbeitsspeicher",
+      "gpu": "GPU",
+      "p50": "Median",
+      "p95": "95. Perzentil",
+      "sessions": "Sitzungen",
+      "peak": "Spitze"
+    },
+    "capacity": {
+      "slots": "{used, number} / {capacity, number}",
+      "aria": "Belegte Sitzungsplätze auf {host}",
+      "cpu": "CPU {value, number} %",
+      "mem": "RAM {value, number} %"
+    },
+    "agentStatus": {
+      "online": "Online",
+      "offline": "Offline",
+      "draining": "Wird geleert",
+      "unhealthy": "Gestört"
+    },
+    "reasons": {
+      "user_ended": "Vom Nutzer beendet",
+      "idle_timeout": "Inaktivität",
+      "admin_terminate": "Vom Admin beendet",
+      "launch_timeout": "Start-Zeitüberschreitung",
+      "failed": "Start fehlgeschlagen",
+      "quota_exhausted": "Zeitbudget aufgebraucht",
+      "expired": "Zeitlimit erreicht",
+      "staging_orphaned": "Vorbereiteter Desktop verworfen",
+      "unknown": "Kein Grund erfasst"
+    },
+    "units": {
+      "seconds": "{n, number} s",
+      "minutes": "{n, number} Min.",
+      "hoursMinutes": "{h, number} Std. {m, number} Min."
+    },
+    "table": {
+      "time": "Zeit",
+      "agent": "Agent",
+      "event": "Ereignis",
+      "severity": "Schwere"
+    },
+    "severity": {
+      "info": "Info",
+      "warning": "Warnung",
+      "error": "Fehler"
+    },
+    "events": {
+      "launched": "Sitzung {ref} gestartet: {target}",
+      "ended": "Sitzung {ref} nach {duration} beendet",
+      "failed": "Sitzung {ref} konnte nicht starten: {target}",
+      "agentDown": "Agent {agent} ist nicht verfügbar"
+    },
+    "empty": {
+      "activity": "In diesem Zeitraum wurden keine Sitzungen gestartet.",
+      "resources": "Daten werden gesammelt. Die ersten Werte erscheinen innerhalb von fünf Minuten.",
+      "protocols": "Keine Sitzungen in diesem Zeitraum.",
+      "launch": "Keine Desktop-Starts zum Messen in diesem Zeitraum.",
+      "concurrency": "In diesem Zeitraum war keine Sitzung offen.",
+      "endings": "In diesem Zeitraum wurde keine Sitzung beendet.",
+      "agents": "Noch keine Agents registriert.",
+      "events": "In diesem Zeitraum ist nichts passiert."
+    },
+    "aria": {
+      "activity": "Balkendiagramm: {total, number} Starts im Zeitraum, davon {failed, number} fehlgeschlagen.",
+      "resources": "Liniendiagramm der CPU- und Speicherauslastung. Zuletzt: CPU {cpu, number} %, Speicher {mem, number} %.",
+      "protocols": "Ringdiagramm der Sitzungen nach Protokoll: {list}.",
+      "launch": "Liniendiagramm der Startdauer. Median {p50, number} Sekunden, 95. Perzentil {p95, number} Sekunden.",
+      "concurrency": "Flächendiagramm gleichzeitiger Sitzungen. Spitze {peak, number}."
+    },
+    "forbidden": {
+      "title": "Monitoring gehört nicht zu Ihrer Rolle",
+      "body": "Bitten Sie einen Administrator um Zugriff auf Berichte, um diese Seite zu sehen."
+    },
+    "error": {
+      "title": "Monitoring-Daten konnten nicht geladen werden",
+      "body": "Der Server hat nicht geantwortet. Versuchen Sie es gleich noch einmal.",
+      "retry": "Erneut versuchen"
+    }
   },
   "gauges": {
     "cpu": "CPU",
     "mem": "RAM",
     "gpu": "GPU",
     "disk": "DISK"
-  },
-  "cards": {
-    "resourceUtilization": {
-      "title": "Ressourcenauslastung",
-      "subtitle": "Clusterweiter Durchschnitt"
-    },
-    "agentFleet": {
-      "title": "Agent-Flotte",
-      "subtitle": "Zustand pro Host in Echtzeit",
-      "viewAll": "Alle anzeigen",
-      "empty": "Keine Agents registriert"
-    },
-    "topWorkspaces": {
-      "title": "Top-Workspaces",
-      "subtitle": "Nach gleichzeitigen Sitzungen"
-    },
-    "liveActivity": {
-      "title": "Live-Aktivität",
-      "empty": "Keine aktuellen Aktivitäten"
-    }
   },
   "charts": {
     "sessionsTooltip": "Sitzungen",

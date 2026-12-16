@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { ApiGroup, RdpFileOptions } from '@/lib/api/endpoints';
+import type { ApiGroup, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
+import { buildMockMonitoring } from '@/lib/mock/monitoring';
 import { store } from '@/lib/mock/store';
 import { MOCK_THUMBNAILS } from '@/lib/mock/thumbnails';
 import { type ObservationSample, observableSessions } from '@/lib/observation';
@@ -44,6 +45,19 @@ function useSnapshot<T>(select: () => T, deps: readonly unknown[] = []): T {
 
 export function useDashboard() {
   return useSnapshot(() => store.getDashboard());
+}
+
+export function useMonitoring(range: MonitoringRange): MonitoringState {
+  const [tick, setTick] = useState(0);
+  // Rebuilt on the store's beat; the timestamp is rounded so a re-render within
+  // the same minute hands the charts identical data.
+  const data = useSnapshot(() => {
+    const { agents, workspaces } = store.getData();
+    const now = Math.floor(Date.now() / 60_000) * 60_000;
+    return buildMockMonitoring(range, agents, workspaces.map((w) => w.friendlyName), now);
+  }, [range, tick]);
+  const refetch = useCallback(() => setTick((n) => n + 1), []);
+  return { data, isLoading: false, isFetching: false, isError: false, forbidden: false, updatedAt: Date.parse(data.generatedAt), refetch };
 }
 
 export function useSessions() {

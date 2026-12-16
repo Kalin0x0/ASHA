@@ -1063,7 +1063,76 @@ export interface ApiAuditEntry {
   createdAt: string;
 }
 
+export type MonitoringRange = '24h' | '7d' | '30d';
+export type MonitoringEventType = 'launched' | 'ended' | 'failed' | 'agent_down';
+export interface ApiMonitoringReport {
+  range: MonitoringRange;
+  generatedAt: string;
+  bucketMinutes: number;
+  buckets: string[];
+  kpis: {
+    activeSessions: number;
+    launches: number;
+    failedLaunches: number;
+    agentsOnline: number;
+    agentsTotal: number;
+    peakConcurrent: number;
+    avgSessionMinutes: number | null;
+    medianSessionMinutes: number | null;
+  };
+  activity: Array<{ ok: number; failed: number }>;
+  concurrency: number[];
+  resources: Array<{ cpu: number | null; mem: number | null; gpu: number | null }>;
+  agentsOnlineSeries: Array<number | null>;
+  protocols: Array<{ protocol: string; count: number }>;
+  launchDuration: {
+    series: Array<{ p50: number | null; p95: number | null }>;
+    p50: number | null;
+    p95: number | null;
+    samples: number;
+  };
+  endings: Array<{ reason: string; count: number }>;
+  topTargets: Array<{ name: string; kind: 'workspace' | 'server'; sessions: number }>;
+  agents: Array<{
+    id: string;
+    hostname: string;
+    status: string;
+    used: number;
+    capacity: number;
+    cpuPct: number | null;
+    memPct: number | null;
+    lastHeartbeatAt: string | null;
+  }>;
+  gpu: { total: number; inUse: number };
+  events: Array<{
+    id: string;
+    at: string;
+    type: MonitoringEventType;
+    severity: 'info' | 'warning' | 'error';
+    agent: string | null;
+    ref: string | null;
+    protocol: string | null;
+    target: string | null;
+    durationSec: number | null;
+    detail: string | null;
+  }>;
+}
+
+/** What the monitoring hook hands the dashboard, the same shape in mock and live mode. */
+export interface MonitoringState {
+  data: ApiMonitoringReport | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+  isError: boolean;
+  /** The signed-in role can open the dashboard but lacks REPORTING_VIEW. */
+  forbidden: boolean;
+  updatedAt: number;
+  refetch: () => void;
+}
+
 export const getReportSummary = () => apiFetch<ApiReportSummary>('/reporting/summary');
+export const getMonitoring = (range: MonitoringRange) =>
+  apiFetch<ApiMonitoringReport>(`/reporting/monitoring?range=${range}`);
 export const getSessionsOverTime = (days = 30) =>
   apiFetch<ApiSessionsOverTime>(`/reporting/sessions-over-time?days=${days}`);
 export const getTopWorkspaces = (days = 30, limit = 10) =>
