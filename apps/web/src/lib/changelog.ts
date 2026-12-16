@@ -38,6 +38,51 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.13',
+    date: '2026-12-16',
+    title: {
+      en: 'Two-step verification with backup codes',
+      de: 'Bestätigung in zwei Schritten mit Backup-Codes',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'Setting up an authenticator app now shows the QR code together with the key to type in by hand, and hands out ten one-time backup codes to copy or download.',
+          de: 'Beim Einrichten einer Authenticator-App erscheinen QR-Code und Schlüssel zum Abtippen, dazu zehn einmalige Backup-Codes zum Kopieren oder Herunterladen.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'A backup code can be used at sign-in instead of the app code when the phone is not at hand. New codes can be created from the profile.',
+          de: 'Ist das Handy nicht zur Hand, lässt sich bei der Anmeldung ein Backup-Code statt des App-Codes verwenden. Neue Codes gibt es im Profil.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Administrators can require two-step verification for everyone (Settings → General). Accounts without it are walked through setup at their next sign-in.',
+          de: 'Administratoren können die Bestätigung in zwei Schritten für alle verlangen (Einstellungen → Allgemein). Konten ohne sie werden bei der nächsten Anmeldung durch die Einrichtung geführt.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Two-step verification can no longer be switched off from the profile. An administrator resets it from the user list, for example after a lost phone.',
+          de: 'Die Bestätigung in zwei Schritten lässt sich nicht mehr im Profil abschalten. Ein Administrator setzt sie in der Benutzerliste zurück, etwa nach einem verlorenen Handy.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'The user list shows who actually has two-step verification turned on.',
+          de: 'Die Benutzerliste zeigt jetzt richtig an, wer die Bestätigung in zwei Schritten eingeschaltet hat.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.12',
     date: '2026-12-03',
     title: {

@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.13** — Two-step verification with QR code, manual key and one-time backup codes; admins can require it for everyone and are the only ones who can reset it.
 - **1.3.12** — Outbound email (password resets and invitations) is now part of the standard server configuration.
 - **1.3.11** — Session preview thumbnails can no longer fill the browser's storage, which could cause remote-viewer errors or unexpected sign-outs.
 - **1.3.10** — Remote sessions reconnect on their own after a drop, and the streaming gateway (connection proxy + guacd) now runs redundantly, so one failing no longer drops every live session.

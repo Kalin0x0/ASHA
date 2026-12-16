@@ -89,6 +89,27 @@ Fixed in this round:
 - `PGPASSWORD` is no longer forced to the empty string when `DATABASE_URL` carries
   no password, which previously overrode `.pgpass` and the ambient environment.
 
+## Two-factor round (2026-12-16)
+
+- Users can no longer switch their own TOTP off. A stolen session plus one
+  observed code was enough to strip the factor; `DELETE /auth/2fa/totp` now
+  answers 403 and removal is `POST /users/:id/2fa/reset` (USER_EDIT, audited as
+  `user.2fa_reset`). A non-system-admin can neither reset their own factor nor a
+  system admin's. The reset also revokes the user's refresh tokens. This replaces
+  the "disabling requires a valid code" note above.
+- Ten one-time backup codes per enrollment, stored as sha256 of the normalised
+  code, spent with a conditional UPDATE like the TOTP window. A wrong backup code
+  gets the same answer as a wrong TOTP.
+- `security.requireMfa` is enforced at password login. An account without a
+  confirmed TOTP gets a 401 carrying a ten-minute setup token (`typ: mfa-setup`)
+  instead of a session; the HTTP guard, the session gateway and the
+  connection-proxy all refuse a token with a `typ`, so it is good for the two
+  setup calls only. Confirming a pending method is a conditional UPDATE, so a
+  double submit cannot hand out two sets of backup codes.
+
+Still open from this round: SSO, LDAP and passkey sign-ins do not enforce
+`security.requireMfa`, and LDAP does not ask for an enrolled TOTP either.
+
 ## Still open — not claimed fixed
 
 - Browser refresh/access-token storage: migrate localStorage credentials to an
