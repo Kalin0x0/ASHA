@@ -380,6 +380,7 @@ model User {
 
   credentials     UserCredential[]
   twoFactorMethods TwoFactorMethod[]
+  twoFactorRecoveryCodes TwoFactorRecoveryCode[]
   refreshTokens   RefreshToken[]
   apiKeys         ApiKey[]
   settings        UserSetting[]
@@ -513,6 +514,22 @@ model TwoFactorMethod {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// One-time backup codes for signing in without the authenticator app. Issued
+/// as a set when TOTP is confirmed and shown exactly once; only the sha256 of
+/// the normalised code is kept. Cleared with the TOTP method on an admin reset.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
   @@index([userId])
 }
 
