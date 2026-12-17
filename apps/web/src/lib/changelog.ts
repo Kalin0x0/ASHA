@@ -38,6 +38,44 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.16',
+    date: '2026-12-17',
+    title: {
+      en: 'A new look in royal violet',
+      de: 'Neuer Look in Königsviolett',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'Asha has a new colour scheme. Royal violet carries buttons and brand surfaces, lavender marks the active page, keyboard focus and highlighted chart lines in dark mode, and the dark theme sits on aubergine black. The light theme is warm ivory. Champagne gold stays on the emblem and a few details.',
+          de: 'Asha hat ein neues Farbschema. Königsviolett trägt Schaltflächen und Markenflächen, Lavendel markiert im dunklen Modus die aktive Seite, den Tastaturfokus und hervorgehobene Diagrammlinien, und das dunkle Theme liegt auf Auberginenschwarz. Das helle Theme ist warmes Elfenbein. Champagnergold bleibt dem Emblem und einigen Details vorbehalten.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'The active menu entry, table headers and table rows are easier to see, and the wallpaper behind the admin pages is dimmed so the data stands out.',
+          de: 'Der aktive Menüeintrag, Tabellenköpfe und Tabellenzeilen sind besser zu erkennen, und das Hintergrundbild hinter den Admin-Seiten ist abgedunkelt, damit die Daten im Vordergrund stehen.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Workspace cards always show their Launch button, also on touch screens.',
+          de: 'Workspace-Karten zeigen ihre Starten-Schaltfläche jetzt immer, auch auf Touchscreens.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'The monitoring page uses the full width of large screens and shows the free session slots on each agent. Resource trends name the measurements that are not reported yet, such as storage.',
+          de: 'Die Monitoring-Seite nutzt auf großen Bildschirmen die volle Breite und zeigt die freien Sitzungsplätze je Agent. Der Ressourcenverlauf nennt die Messwerte, die noch nicht gemeldet werden, etwa den Speicher.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.15',
     date: '2026-12-17',
     title: {
