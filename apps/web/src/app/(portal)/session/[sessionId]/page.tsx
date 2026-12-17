@@ -1068,7 +1068,7 @@ export default function StreamingViewerPage() {
                       /* noop */
                     }
                   }}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-gold-500/90 px-3 text-xs font-medium text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-gold-500/90 px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus"
                 >
                   <Printer className="size-3.5" /> {t('toolbar.print')}
                 </button>
@@ -1125,7 +1125,7 @@ export default function StreamingViewerPage() {
                 </div>
                 <button
                   onClick={() => void togglePause()}
-                  className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus"
+                  className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus"
                 >
                   <Play className="size-4" /> {t('status.resume')}
                 </button>
@@ -1432,7 +1432,7 @@ function Disconnected({
         </button>
         <button
           onClick={onBack}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus"
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus"
         >
           {t('status.backToWorkspaces')}
         </button>
@@ -1470,7 +1470,7 @@ function UnreachableHost({ url, onBack }: { url: string; onBack: () => void }) {
       </div>
       <button
         onClick={onBack}
-        className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus"
+        className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus"
       >
         {t('status.backToWorkspaces')}
       </button>
@@ -1512,7 +1512,7 @@ function LaunchTimedOut({
         </button>
         <button
           onClick={onBack}
-          className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus"
+          className="inline-flex h-9 items-center gap-2 rounded-md bg-gold-500/90 px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus"
         >
           {t('status.backToWorkspaces')}
         </button>

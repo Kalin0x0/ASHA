@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { backgroundById, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds';
 import { useBackground } from '@/lib/background-store';
+import { cn } from '@/lib/utils';
 
 /**
  * App-wide wallpaper — a fixed, full-viewport layer behind ALL content (portal
@@ -10,8 +11,9 @@ import { useBackground } from '@/lib/background-store';
  * background store. Sits at z-0; chrome and opaque cards float above it (they
  * carry `relative z-10`). Photo wallpapers get a theme-aware scrim, bloom
  * presets a theme-aware vignette, so text stays readable in either theme.
+ * `dim` (the admin console) pushes the wallpaper further back so data leads.
  */
-export function AppBackground() {
+export function AppBackground({ dim = false }: { dim?: boolean }) {
   const presetId = useBackground((s) => s.presetId);
   const customImageUrl = useBackground((s) => s.customImageUrl);
 
@@ -30,13 +32,14 @@ export function AppBackground() {
       {photoSrc ? (
         <>
           <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url('${photoSrc}')` }} />
-          <div className="wallpaper-scrim absolute inset-0" />
+          <div className={cn('absolute inset-0', dim ? 'wallpaper-scrim-strong' : 'wallpaper-scrim')} />
         </>
       ) : (
         <>
           <div className="bg-wallpaper absolute inset-0" style={{ backgroundImage: preset.image }} />
           {preset.grid && <div className="absolute inset-0 bg-grid opacity-50" />}
           <div className="wallpaper-vignette absolute inset-0" />
+          {dim && <div className="absolute inset-0 bg-background/45" />}
         </>
       )}
     </div>

@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils';
 
 /* ── Tone ramps (bright → deep) for gradient strokes & arcs ───────────────────
    These resolve through CSS variables rather than literals so each tone follows the
-   theme: a ramp tuned for Night Slate is unreadable on a light card (Aurora Mint is
-   8.72:1 on the dark page and 1.68:1 on white). globals.css defines both twins and
+   theme: a ramp tuned for Aubergine Black is unreadable on a light card (Lavender is
+   7.56:1 on the dark page and 2.42:1 on white). globals.css defines both twins and
    documents the measurements. SVG stop-color and stroke both accept var().
    `gold` is the brand tone and keeps its name because `variant="gold"` and
    `elevation="gold"` are the same vocabulary on Badge and Card — renaming one of

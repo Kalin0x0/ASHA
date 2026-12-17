@@ -33,7 +33,7 @@ const CATEGORY_VISUALS: Record<string, CategoryVisual> = {
   Desktops: { Icon: Monitor, accent: '#7c83d4' },
 };
 
-const FALLBACK: CategoryVisual = { Icon: AppWindow, accent: '#3dd6c6' };
+const FALLBACK: CategoryVisual = { Icon: AppWindow, accent: '#9068ed' };
 
 export function categoryVisual(category: string): CategoryVisual {
   return CATEGORY_VISUALS[category] ?? FALLBACK;

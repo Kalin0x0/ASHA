@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#11262a',
-    theme_color: '#11262a',
+    background_color: '#160f24',
+    theme_color: '#160f24',
     categories: ['business', 'productivity', 'utilities'],
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

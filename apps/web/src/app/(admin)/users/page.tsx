@@ -399,7 +399,7 @@ export default function UsersPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-[color-mix(in_srgb,var(--surface-2)_45%,transparent)] text-start text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('users.table.user')}</th>
                 <th className="px-5 py-3 font-medium">{tc('labels.status')}</th>
                 <th className="px-5 py-3 font-medium">{t('users.table.license')}</th>
@@ -415,7 +415,7 @@ export default function UsersPage() {
               {filtered.map((u) => (
                 <tr
                   key={u.id}
-                  className="group border-b border-border-subtle/60 transition-all duration-150 last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]"
+                  className="group table-row"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">

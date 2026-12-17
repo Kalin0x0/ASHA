@@ -18,7 +18,8 @@ import { cn } from '@/lib/utils';
 /**
  * Image-forward workspace tile — the launcher's centrepiece. Mirrors Kasm's
  * launch grid (a colour-coded app tile up top, metadata below, launch-on-hover)
- * while staying in the Asha anthracite + gold system. Click anywhere on an
+ * in the Asha violet system. The footer always carries a launch cue, so the
+ * action reads at a glance and on touch screens, where nothing hovers. Click anywhere on an
  * enabled card to launch; the star and any drag handle stop propagation.
  *
  * When a previous-session thumbnail exists for this workspace (stored by the
@@ -100,7 +101,7 @@ export function WorkspaceCard({
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 70% 80% at 50% 50%, transparent 20%, rgba(14,14,26,0.55) 100%)',
+                  'radial-gradient(ellipse 70% 80% at 50% 50%, transparent 20%, rgba(12,8,22,0.55) 100%)',
               }}
               aria-hidden
             />
@@ -199,31 +200,43 @@ export function WorkspaceCard({
             className={cn(
               'absolute end-2.5 top-2.5 z-10 flex size-8 items-center justify-center rounded-lg backdrop-blur transition-all duration-200 ring-gold-focus',
               favorite
-                ? 'bg-anthracite-950/30 text-gold-300 hover:text-gold-200'
-                : 'text-muted-foreground/60 opacity-0 hover:bg-anthracite-950/30 hover:text-gold-300 focus-visible:opacity-100 group-hover:opacity-100',
+                ? 'bg-anthracite-950/30 text-champagne-400 hover:text-champagne-300'
+                : 'text-muted-foreground/60 opacity-0 hover:bg-anthracite-950/30 hover:text-champagne-400 focus-visible:opacity-100 group-hover:opacity-100',
             )}
           >
             <Star
               className={cn(
                 'size-4 transition-all',
-                favorite && 'fill-gold-400 drop-shadow-[0_0_6px_rgb(var(--brand-rgb)/0.5)]',
+                favorite && 'fill-champagne-400 drop-shadow-[0_0_6px_rgba(216,182,106,0.5)]',
               )}
             />
           </button>
         )}
 
+        {/* Always-visible launch cue — the card itself is the button, this is only
+            its label, so it reads on touch screens where nothing hovers. */}
+        {enabled && (
+          <span
+            aria-hidden
+            className="absolute bottom-2.5 end-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-[0_6px_16px_-6px_rgb(var(--brand-rgb)/0.7)]"
+          >
+            <Play className="size-3 fill-current" />
+            {launching ? t('card.starting') : t('card.launch')}
+          </span>
+        )}
+
         {/* Launch-on-hover overlay (Kasm signature) */}
         {enabled ? (
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/50 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-            <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-anthracite-950 shadow-[0_8px_24px_-6px_rgb(var(--brand-rgb)/0.6)] transition-transform duration-200 group-hover:scale-105">
+            <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-primary-foreground shadow-[0_8px_24px_-6px_rgb(var(--brand-rgb)/0.6)] transition-transform duration-200 group-hover:scale-105">
               {launching ? (
                 <>
-                  <span className="size-4 animate-spin rounded-full border-2 border-anthracite-950/30 border-t-anthracite-950" />
+                  <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                   {t('card.starting')}
                 </>
               ) : (
                 <>
-                  <Play className="size-4 fill-anthracite-950" /> {t('card.launch')}
+                  <Play className="size-4 fill-current" /> {t('card.launch')}
                 </>
               )}
             </span>
@@ -240,7 +253,7 @@ export function WorkspaceCard({
       {/* ── Metadata ───────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 dir="auto" className="min-w-0 truncate font-display text-[15px] font-semibold leading-tight">
+          <h3 dir="auto" className="min-w-0 truncate font-display text-base font-semibold leading-tight">
             {workspace.friendlyName}
           </h3>
           <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">

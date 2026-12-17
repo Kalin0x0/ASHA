@@ -259,7 +259,7 @@ function SessionWindow({
             )}
           />
         ) : (
-          <span className="flex size-full items-center justify-center bg-[radial-gradient(120%_120%_at_50%_0%,#2e4348,#11262a)]">
+          <span className="flex size-full items-center justify-center bg-[radial-gradient(120%_120%_at_50%_0%,var(--color-slate-750),var(--color-slate-900))]">
             <AppIcon
               name={s.workspaceName}
               dockerImage={ws?.dockerImage}
@@ -284,8 +284,8 @@ function SessionWindow({
 
         {/* Hover hint */}
         <span className="absolute inset-0 flex items-center justify-center bg-anthracite-950/40 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-anthracite-950">
-            <Play className="size-3.5 fill-anthracite-950" aria-hidden /> {t('mySessions.resume')}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-primary-foreground">
+            <Play className="size-3.5 fill-current" aria-hidden /> {t('mySessions.resume')}
           </span>
         </span>
       </button>

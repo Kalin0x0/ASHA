@@ -39,8 +39,8 @@ export default function BrandingPage() {
     logoUrl: null,
     faviconUrl: null,
     loginBackgroundUrl: null,
-    primaryColor: '#103b3f',
-    accentColor: '#3dd6c6',
+    primaryColor: '#160f24',
+    accentColor: '#d8b66a',
     customCss: null,
   };
 
@@ -137,7 +137,7 @@ export default function BrandingPage() {
               value={b.customCss ?? ''}
               onChange={(e) => set({ customCss: e.target.value })}
               rows={6}
-              placeholder=":root { --brand: #3dd6c6; }"
+              placeholder=":root { --brand: #6d35d9; }"
               className="w-full rounded-md border border-border-subtle bg-[var(--surface-1)] p-2 font-mono text-xs"
             />
           </div>

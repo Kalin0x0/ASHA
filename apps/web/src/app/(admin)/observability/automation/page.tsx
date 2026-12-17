@@ -107,7 +107,7 @@ export default function AutomationPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border-subtle text-start text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="table-head">
                   <th className="px-5 py-3 text-start font-medium">{t('table.task')}</th>
                   <th className="hidden px-5 py-3 text-start font-medium md:table-cell">{t('table.schedule')}</th>
                   <th className="hidden px-5 py-3 text-start font-medium lg:table-cell">{t('table.lastRun')}</th>
@@ -196,7 +196,7 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
 
   return (
     <>
-      <tr className="border-b border-border-subtle/60 align-middle transition-colors last:border-0 hover:bg-secondary/40">
+      <tr className="table-row align-middle">
         <td className="px-5 py-3">
           <button
             type="button"

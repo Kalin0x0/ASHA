@@ -219,7 +219,7 @@ function SessionCard({
             className={cn('size-full object-cover transition-all duration-300 group-hover:scale-105', paused && 'brightness-50 grayscale')}
           />
         ) : (
-          <span className="flex size-full items-center justify-center bg-[radial-gradient(120%_120%_at_50%_0%,#2e4348,#11262a)]">
+          <span className="flex size-full items-center justify-center bg-[radial-gradient(120%_120%_at_50%_0%,var(--color-slate-750),var(--color-slate-900))]">
             <AppIcon
               name={s.workspaceName}
               dockerImage={ws?.dockerImage}
@@ -238,8 +238,8 @@ function SessionCard({
         </span>
         {/* Hover hint */}
         <span className="absolute inset-0 flex items-center justify-center bg-anthracite-950/40 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-anthracite-950">
-            <Play className="size-3.5 fill-anthracite-950" /> {t('mySessions.resume')}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-primary-foreground">
+            <Play className="size-3.5 fill-current" /> {t('mySessions.resume')}
           </span>
         </span>
       </button>
@@ -255,9 +255,9 @@ function SessionCard({
             onClick={() => onResume(s)}
             disabled={busy === 'delete'}
             aria-label={t('mySessions.resumeAria', { name: s.workspaceName })}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500/90 px-3 text-xs font-semibold text-anthracite-950 transition-colors hover:bg-gold-500 ring-gold-focus disabled:pointer-events-none disabled:opacity-50"
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gold-500/90 px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-gold-500 ring-gold-focus disabled:pointer-events-none disabled:opacity-50"
           >
-            <Play className="size-3.5 fill-anthracite-950" />
+            <Play className="size-3.5 fill-current" />
             {t('mySessions.resume')}
           </button>
           {running && (
