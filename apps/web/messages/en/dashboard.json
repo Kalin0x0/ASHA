@@ -1,11 +1,17 @@
 {
   "monitoring": {
     "title": "Monitoring",
-    "subtitle": "Sessions, agents and capacity across every zone.",
     "live": "Live",
+    "demoData": "Demo data",
     "stale": "Not refreshing",
     "updated": "updated {time}",
     "refresh": "Refresh now",
+    "filter": {
+      "zone": "Zone",
+      "agent": "Agent",
+      "allZones": "All zones",
+      "allAgents": "All agents"
+    },
     "range": {
       "label": "Time range: {range}",
       "24h": "Last 24 hours",
@@ -14,39 +20,41 @@
     },
     "kpi": {
       "active": "Active sessions",
-      "activeHint": "Peak {peak, number} at once in this range",
-      "launches": "Sessions launched",
-      "launchesHint": {
-        "24h": "In the last 24 hours",
-        "7d": "In the last 7 days",
-        "30d": "In the last 30 days"
-      },
-      "agents": "Agents online",
-      "agentsHint": "{free, plural, one {# free slot} other {# free slots}} right now",
+      "peak": "Peak concurrent",
+      "successful": "Successful launches",
       "failed": "Failed launches",
-      "failedHint": "{rate, number}% of all launches"
+      "agents": "Agents online",
+      "p95": "Launch p95"
     },
     "cards": {
       "activity": {
-        "title": "Session activity",
-        "subtitle": "Launches per interval, failures on top"
+        "title": {
+          "24h": "Launches by hour",
+          "7d": "Launches per 6 hours",
+          "30d": "Launches by day"
+        }
       },
       "resources": {
-        "title": "Resource trends",
-        "subtitle": "Average across online agents"
+        "title": "Resource trends"
       },
-      "protocols": {
-        "title": "Sessions by protocol",
-        "subtitle": "How people connected in this range"
+      "failures": {
+        "title": "Failure reasons",
+        "subtitle": "Why launches failed in this range"
+      },
+      "utilization": {
+        "title": "Agent utilization",
+        "subtitle": "CPU and RAM now, sessions in use",
+        "viewAll": "All agents"
       },
       "launch": {
-        "title": "Launch duration",
+        "title": "Launch latency",
         "subtitle": "From request to a running desktop, in seconds"
       },
-      "capacity": {
-        "title": "Agent capacity",
-        "subtitle": "Sessions in use per agent",
-        "viewAll": "All agents"
+      "protocols": {
+        "title": "Sessions by protocol"
+      },
+      "events": {
+        "title": "Recent events"
       },
       "concurrency": {
         "title": "Concurrent sessions",
@@ -60,28 +68,28 @@
       "targets": {
         "title": "Top workspaces and servers",
         "subtitle": "By sessions launched"
-      },
-      "events": {
-        "title": "Recent events",
-        "subtitle": "Launches, endings and agent changes"
       }
     },
     "legend": {
       "succeeded": "Succeeded",
       "failed": "Failed",
       "cpu": "CPU",
-      "memory": "Memory",
+      "memory": "RAM",
       "gpu": "GPU",
       "p50": "Median",
       "p95": "95th percentile",
       "sessions": "sessions",
-      "peak": "Peak"
+      "peak": "Peak",
+      "launches": "Launches",
+      "successfulCount": "Successful launches ({n, number})",
+      "failedCount": "Failed launches ({n, number})",
+      "p50Short": "p50",
+      "p95Short": "p95"
     },
     "capacity": {
       "slots": "{used, number} / {capacity, number}",
-      "aria": "Sessions in use on {host}",
-      "cpu": "CPU {value, number}%",
-      "mem": "Memory {value, number}%"
+      "cpuAria": "CPU use on {host}",
+      "memAria": "RAM use on {host}"
     },
     "agentStatus": {
       "online": "Online",
@@ -103,7 +111,8 @@
     "units": {
       "seconds": "{n, number} s",
       "minutes": "{n, number} min",
-      "hoursMinutes": "{h, number} h {m, number} min"
+      "hoursMinutes": "{h, number} h {m, number} min",
+      "secondsShort": "s"
     },
     "table": {
       "time": "Time",
@@ -130,7 +139,8 @@
       "concurrency": "No sessions were open in this range.",
       "endings": "No session ended in this range.",
       "agents": "No agents enrolled yet.",
-      "events": "Nothing happened in this range."
+      "events": "Nothing happened in this range.",
+      "failures": "No launch failed in this range."
     },
     "aria": {
       "activity": "Bar chart: {total, number} launches in this range, {failed, number} failed.",
@@ -147,6 +157,15 @@
       "title": "Monitoring data couldn't be loaded",
       "body": "The server didn't answer. Try again in a moment.",
       "retry": "Try again"
+    },
+    "failures": {
+      "timeout": "Timeout",
+      "no_agent": "No agent available",
+      "unavailable": "Service unavailable",
+      "authentication": "Authentication",
+      "image": "Image",
+      "network": "Network",
+      "other": "Other"
     }
   },
   "gauges": {

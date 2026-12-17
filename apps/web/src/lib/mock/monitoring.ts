@@ -1,5 +1,5 @@
 import type { ApiMonitoringReport, MonitoringRange } from '@/lib/api/endpoints';
-import type { Agent } from '@/lib/types';
+import type { Agent, Zone } from '@/lib/types';
 
 const SHAPE: Record<MonitoringRange, { bucketMinutes: number; buckets: number }> = {
   '24h': { bucketMinutes: 60, buckets: 24 },
@@ -31,10 +31,19 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function buildMockMonitoring(
   range: MonitoringRange,
-  agents: Agent[],
+  allAgents: Agent[],
   workspaces: string[],
   now: number,
+  opts: { zones?: Zone[]; zoneId?: string; agentId?: string } = {},
 ): ApiMonitoringReport {
+  const zones = opts.zones ?? [];
+  const zoneIdOf = (name: string) => zones.find((z) => z.name === name)?.id ?? name;
+  const agents = allAgents.filter(
+    (a) => (!opts.zoneId || zoneIdOf(a.zone) === opts.zoneId) && (!opts.agentId || a.id === opts.agentId),
+  );
+  // A narrowed view carries its agents' share of the fleet's traffic.
+  const allOnline = allAgents.filter((a) => a.status === 'ONLINE').length;
+  const share = allOnline ? agents.filter((a) => a.status === 'ONLINE').length / allOnline : 0;
   const { bucketMinutes, buckets } = SHAPE[range];
   const bucketMs = bucketMinutes * 60_000;
   const end = Math.floor(now / bucketMs) * bucketMs + bucketMs;
@@ -45,11 +54,13 @@ export function buildMockMonitoring(
   const stamps = Array.from({ length: buckets }, (_, i) => start + i * bucketMs);
   const activity = stamps.map((ts) => {
     const l = range === '24h' ? load(ts) : 0.55 + rand() * 0.35;
-    const ok = Math.round((6 + l * 22) * perHour * (0.85 + rand() * 0.3));
-    const failed = rand() < 0.22 ? Math.max(1, Math.round(ok * 0.04 * rand() * 3)) : 0;
+    const ok = Math.round((6 + l * 22) * perHour * (0.85 + rand() * 0.3) * share);
+    const failed = rand() < 0.22 && ok > 0 ? Math.max(1, Math.round(ok * 0.04 * rand() * 3)) : 0;
     return { ok, failed };
   });
-  const concurrency = stamps.map((ts) => Math.round(4 + (range === '24h' ? load(ts) : 0.7 + rand() * 0.25) * 26 + rand() * 3));
+  const concurrency = stamps.map((ts) =>
+    Math.round((4 + (range === '24h' ? load(ts) : 0.7 + rand() * 0.25) * 26 + rand() * 3) * share),
+  );
   const hasGpu = agents.some((a) => a.gpuPct !== null);
   const resources = stamps.map((ts) => {
     const l = range === '24h' ? load(ts) : 0.5 + rand() * 0.3;
@@ -74,6 +85,15 @@ export function buildMockMonitoring(
 
   const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
   const host = (i: number) => online[i % Math.max(1, online.length)]?.hostname ?? null;
+  const timeouts = Math.ceil(failedLaunches * 0.5);
+  const auth = Math.round(failedLaunches * 0.25);
+  const image = Math.round(failedLaunches * 0.15);
+  const failures = [
+    { reason: 'timeout', count: timeouts },
+    { reason: 'authentication', count: auth },
+    { reason: 'image', count: image },
+    { reason: 'network', count: Math.max(0, failedLaunches - timeouts - auth - image) },
+  ].filter((f) => f.count > 0);
   const ws = (i: number) => workspaces[i % Math.max(1, workspaces.length)] ?? null;
   const events: ApiMonitoringReport['events'] = [
     { id: 'e1', at: at(2), type: 'launched', severity: 'info', agent: host(0), ref: '4f2a91', protocol: 'KASMVNC', target: ws(0), durationSec: null, detail: null },
@@ -86,7 +106,7 @@ export function buildMockMonitoring(
     { id: 'e8', at: at(73), type: 'ended', severity: 'info', agent: host(1), ref: '5ac7d0', protocol: 'GUAC_RDP', target: ws(2), durationSec: 1810, detail: 'admin_terminate' },
   ];
   const offline = agents.find((a) => a.status !== 'ONLINE');
-  if (offline) {
+  if (offline && online.length) {
     events.splice(3, 0, {
       id: 'e-agent',
       at: at(15),
@@ -125,7 +145,7 @@ export function buildMockMonitoring(
       { protocol: 'GUAC_RDP', count: split(0.24) },
       { protocol: 'NEKO_WEBRTC', count: split(0.1) },
       { protocol: 'GUAC_SSH', count: launches - split(0.61) - split(0.24) - split(0.1) },
-    ],
+    ].filter((p) => p.count > 0),
     launchDuration: {
       series: durations,
       p50: sortedP50[Math.floor(sortedP50.length / 2)] ?? null,
@@ -138,7 +158,7 @@ export function buildMockMonitoring(
       { reason: 'admin_terminate', count: split(0.14) },
       { reason: 'failed', count: failedLaunches },
       { reason: 'launch_timeout', count: split(0.01) },
-    ],
+    ].filter((e) => e.count > 0),
     topTargets: workspaces.slice(0, 6).map((name, i) => ({ name, kind: 'workspace' as const, sessions: Math.round(launches * (0.3 / (i + 1))) })),
     agents: agents.map((a) => ({
       id: a.id,
@@ -151,6 +171,15 @@ export function buildMockMonitoring(
       lastHeartbeatAt: at(0.2),
     })),
     gpu: { total: hasGpu ? 4 : 0, inUse: hasGpu ? 2 : 0 },
-    events,
+    events: online.length ? events : events.filter((e) => e.type === 'agent_down'),
+    failures,
+    filters: {
+      zoneId: opts.zoneId ?? null,
+      agentId: opts.agentId ?? null,
+      zones: zones.map((z) => ({ id: z.id, name: z.name })),
+      agents: allAgents
+        .map((a) => ({ id: a.id, hostname: a.hostname, zoneId: zoneIdOf(a.zone) }))
+        .sort((a, b) => a.hostname.localeCompare(b.hostname)),
+    },
   };
 }

@@ -72,9 +72,10 @@ export function useReducedMotion(): boolean {
   );
 }
 
+// Axes use a 24-hour clock in every locale: "14:00" fits a tick where "02:00 PM" collides.
 const AXIS_FORMAT: Record<MonitoringRange, Intl.DateTimeFormatOptions> = {
-  '24h': { hour: '2-digit', minute: '2-digit' },
-  '7d': { weekday: 'short', hour: '2-digit' },
+  '24h': { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  '7d': { weekday: 'short', hour: '2-digit', hourCycle: 'h23' },
   '30d': { day: 'numeric', month: 'short' },
 };
 const TIP_FORMAT: Record<MonitoringRange, Intl.DateTimeFormatOptions> = {
@@ -139,6 +140,71 @@ export function LegendDot({ color, label, dashed }: { color: string; label: stri
   );
 }
 
+// ── KPI tile: label, value and a sparkline of the same measure over the range ──
+type Tone = keyof typeof SERIES;
+
+/** Inline SVG trend line; gaps (null) are skipped, a single value draws flat. */
+export function Sparkline({ values, tone = 'brand', className }: { values: Array<number | null>; tone?: Tone; className?: string }) {
+  const id = useId().replace(/:/g, '');
+  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] !== null);
+  if (pts.length === 0) return null;
+  const W = 120;
+  const H = 36;
+  const max = Math.max(...pts.map((p) => p[1]));
+  const min = Math.min(...pts.map((p) => p[1]));
+  const span = max - min || 1;
+  const last = Math.max(1, values.length - 1);
+  const xy = pts.map(([i, v]) => [(i / last) * W, max === min ? H / 2 : H - 3 - ((v - min) / span) * (H - 6)] as const);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const first = xy[0];
+  const end = xy[xy.length - 1];
+  const color = SERIES[tone];
+  return (
+    <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn('h-9 w-full overflow-visible', className)}>
+      <defs>
+        <linearGradient id={`sp-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      {first && end && <path d={`${line} L${end[0].toFixed(1)},${H} L${first[0].toFixed(1)},${H} Z`} fill={`url(#sp-${id})`} />}
+      <path d={line} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+export function KpiTile({
+  label,
+  value,
+  suffix,
+  tone = 'brand',
+  valueTone,
+  series,
+}: {
+  label: string;
+  value: string;
+  suffix?: string;
+  tone?: Tone;
+  /** Colours the number itself, e.g. red while failures are above zero. */
+  valueTone?: Tone;
+  series?: Array<number | null>;
+}) {
+  return (
+    <div className="glass-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5 animate-fade-up">
+      <p className="truncate text-[13px] font-medium text-muted-foreground">{label}</p>
+      <div className="flex items-end gap-3">
+        <p className="shrink-0 font-display text-[28px] font-semibold leading-none tnum" style={valueTone ? { color: SERIES[valueTone] } : undefined}>
+          <bdi>{value}</bdi>
+          {suffix && <span className="ms-1 text-base font-medium text-muted-foreground">{suffix}</span>}
+        </p>
+        <div className="min-w-0 flex-1 pb-0.5" dir="ltr">
+          {series && <Sparkline values={series} tone={tone} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* Ticks thin out on narrow ranges so labels never collide. */
 const tickGap = (n: number) => (n > 24 ? Math.ceil(n / 7) - 1 : n > 12 ? 3 : 1);
 
@@ -154,10 +220,18 @@ export function ActivityChart({ report, height = 232 }: { report: ApiMonitoringR
   return (
     <ChartFrame label={t('aria.activity', { total, failed: report.kpis.failedLaunches })} height={height}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 4, left: -18, bottom: 0 }} barCategoryGap="22%">
+        <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
           <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length)} />
-          <YAxis tickFormatter={num} tick={TICK} axisLine={false} tickLine={false} allowDecimals={false} width={40} />
+          <YAxis
+            tickFormatter={num}
+            tick={TICK}
+            axisLine={false}
+            tickLine={false}
+            allowDecimals={false}
+            width={48}
+            label={{ value: t('legend.launches'), angle: -90, position: 'insideLeft', offset: 18, style: { ...TICK, textAnchor: 'middle' } }}
+          />
           <Tooltip
             {...TOOLTIP}
             cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
@@ -200,14 +274,14 @@ export function ResourceChart({ report, height = 232 }: { report: ApiMonitoringR
           <defs>
             {lines.map(([k, color]) => (
               <linearGradient key={k} id={`res-${k}-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+                <stop offset="0%" stopColor={color} stopOpacity={0.14} />
                 <stop offset="100%" stopColor={color} stopOpacity={0} />
               </linearGradient>
             ))}
           </defs>
           <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
           <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length)} />
-          <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={pct} tick={TICK} axisLine={false} tickLine={false} width={42} />
+          <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={pct} tick={TICK} axisLine={false} tickLine={false} width={42} />
           <Tooltip
             {...TOOLTIP}
             cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
@@ -222,8 +296,9 @@ export function ResourceChart({ report, height = 232 }: { report: ApiMonitoringR
               stroke={color}
               strokeWidth={2}
               fill={`url(#res-${k}-${id})`}
-              dot={false}
-              activeDot={{ r: 3.5, fill: color, stroke: 'var(--card)', strokeWidth: 2 }}
+              dot={data.length <= 31 ? { r: 2.5, fill: color, strokeWidth: 0 } : false}
+              connectNulls
+              activeDot={{ r: 4, fill: color, stroke: 'var(--card)', strokeWidth: 2 }}
               isAnimationActive={!still}
               animationDuration={600}
             />
@@ -275,18 +350,18 @@ export function ProtocolDonut({ report, height = 196 }: { report: ApiMonitoringR
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-display text-2xl font-medium tnum text-foreground">{num(total)}</span>
+            <span className="font-display text-3xl font-semibold tnum text-foreground">{num(total)}</span>
             <span className="text-[11px] text-muted-foreground">{t('legend.sessions')}</span>
           </div>
         </div>
       </ChartFrame>
-      <ul className="w-full min-w-0 space-y-2.5 sm:max-w-[11rem]">
+      <ul className="w-full min-w-0 space-y-3 sm:max-w-[13rem]">
         {rows.map((r) => (
           <li key={r.protocol} className="flex items-center gap-2 text-[13px]">
             <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
             <span className="min-w-0 flex-1 truncate text-foreground/90">{r.label}</span>
-            <span className="tnum text-muted-foreground">{pct(r.pct)}</span>
-            <span className="w-10 text-end font-medium tnum text-foreground">{num(r.count)}</span>
+            <span className="font-medium tnum text-foreground">{num(r.count)}</span>
+            <span className="w-16 text-end tnum text-muted-foreground">({pct(r.pct)})</span>
           </li>
         ))}
       </ul>
@@ -294,7 +369,16 @@ export function ProtocolDonut({ report, height = 196 }: { report: ApiMonitoringR
   );
 }
 
-// ── Launch duration: median and p95 from request to a running desktop ────────
+// ── Launch latency: median and p95 from request to a running desktop ─────────
+function EndBadge({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div className="rounded-lg border px-2 py-1 text-center leading-tight" style={{ borderColor: color, background: 'color-mix(in oklab, var(--card) 80%, transparent)' }}>
+      <p className="text-[11px] font-medium" style={{ color }}>{label}</p>
+      <p className="text-[13px] font-semibold tnum text-foreground">{value}</p>
+    </div>
+  );
+}
+
 export function LaunchChart({ report, height = 196 }: { report: ApiMonitoringReport; height?: number }) {
   const t = useTranslations('dashboard.monitoring');
   const fmt = useBucketFormat(report.range);
@@ -303,34 +387,42 @@ export function LaunchChart({ report, height = 196 }: { report: ApiMonitoringRep
   const { launchDuration: ld } = report;
   if (ld.samples === 0) return <ChartEmpty height={height}>{t('empty.launch')}</ChartEmpty>;
   const data = report.buckets.map((b, i) => ({ t: b, p50: ld.series[i]?.p50 ?? null, p95: ld.series[i]?.p95 ?? null }));
+  const dot = (color: string) => (data.length <= 31 ? { r: 2.5, fill: color, strokeWidth: 0 } : false);
   return (
-    <ChartFrame label={t('aria.launch', { p50: ld.p50 ?? 0, p95: ld.p95 ?? 0 })} height={height}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-          <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length) + 1} />
-          <YAxis tickFormatter={num} tick={TICK} axisLine={false} tickLine={false} width={40} />
-          <Tooltip
-            {...TOOLTIP}
-            cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
-            labelFormatter={(v) => fmt.tip(String(v))}
-            formatter={(v, name) => [t('units.seconds', { n: Number(v) }), name === 'p50' ? t('legend.p50') : t('legend.p95')]}
-          />
-          <Line type="monotone" dataKey="p50" stroke={SERIES.brand} strokeWidth={2} dot={false} connectNulls isAnimationActive={!still} animationDuration={600} />
-          <Line
-            type="monotone"
-            dataKey="p95"
-            stroke={SERIES.warn}
-            strokeWidth={2}
-            strokeDasharray="5 4"
-            dot={false}
-            connectNulls
-            isAnimationActive={!still}
-            animationDuration={600}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </ChartFrame>
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <ChartFrame label={t('aria.launch', { p50: ld.p50 ?? 0, p95: ld.p95 ?? 0 })} height={height}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
+              <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length) + 1} />
+              <YAxis tickFormatter={num} tick={TICK} axisLine={false} tickLine={false} width={40} />
+              <Tooltip
+                {...TOOLTIP}
+                cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                labelFormatter={(v) => fmt.tip(String(v))}
+                formatter={(v, name) => [t('units.seconds', { n: Number(v) }), name === 'p50' ? t('legend.p50') : t('legend.p95')]}
+              />
+              <Line type="monotone" dataKey="p50" stroke={SERIES.brand} strokeWidth={2} dot={dot(SERIES.brand)} connectNulls isAnimationActive={!still} animationDuration={600} />
+              <Line
+                type="monotone"
+                dataKey="p95"
+                stroke={SERIES.info}
+                strokeWidth={2}
+                dot={dot(SERIES.info)}
+                connectNulls
+                isAnimationActive={!still}
+                animationDuration={600}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </ChartFrame>
+      </div>
+      <div className="flex w-16 shrink-0 flex-col gap-2">
+        {ld.p95 !== null && <EndBadge label={t('legend.p95Short')} value={t('units.seconds', { n: Math.round(ld.p95) })} color={SERIES.info} />}
+        {ld.p50 !== null && <EndBadge label={t('legend.p50Short')} value={t('units.seconds', { n: Math.round(ld.p50) })} color={SERIES.brand} />}
+      </div>
+    </div>
   );
 }
 
@@ -369,56 +461,93 @@ export function ConcurrencyChart({ report, height = 176 }: { report: ApiMonitori
   );
 }
 
-// ── Agent capacity: used vs. free slots per agent ────────────────────────────
-export function CapacityBars({ agents }: { agents: ApiMonitoringReport['agents'] }) {
-  const t = useTranslations('dashboard.monitoring');
-  if (agents.length === 0) return <ChartEmpty height={196}>{t('empty.agents')}</ChartEmpty>;
+// ── Agent utilization: CPU and RAM per agent, with its session slots ─────────
+export const UTILIZATION_SHOWN = 4;
+
+function Meter({ label, value, color }: { label: string; value: number; color: string }) {
+  const { pct } = useNumbers();
+  const v = Math.min(100, Math.max(0, value));
   return (
-    <ul className="flex flex-col gap-4">
-      {agents.slice(0, 6).map((a) => {
+    <div className="flex items-center gap-2">
+      <div
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(v)}
+        className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--muted)]"
+      >
+        <div
+          className="h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"
+          style={{ width: `${v}%`, background: color }}
+        />
+      </div>
+      <span className="w-10 shrink-0 text-end text-[11px] font-medium leading-none tnum text-foreground">{pct(Math.round(v))}</span>
+    </div>
+  );
+}
+
+export function UtilizationBars({ agents }: { agents: ApiMonitoringReport['agents'] }) {
+  const t = useTranslations('dashboard.monitoring');
+  if (agents.length === 0) return <ChartEmpty height={176}>{t('empty.agents')}</ChartEmpty>;
+  return (
+    <ul className="flex flex-col gap-3.5">
+      {agents.slice(0, UTILIZATION_SHOWN).map((a) => {
         const online = a.status === 'ONLINE';
-        const pct = a.capacity > 0 ? Math.min(100, (a.used / a.capacity) * 100) : 0;
-        const tone = pct >= 90 ? SERIES.error : pct >= 70 ? SERIES.warn : SERIES.brand;
         return (
-          <li key={a.id} className="min-w-0">
-            <div className="mb-1.5 flex items-center gap-2 text-[13px]">
-              <span
-                aria-hidden
-                className={cn('size-1.5 shrink-0 rounded-full', online ? 'bg-success' : 'bg-destructive')}
-              />
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground/90" dir="ltr">
-                {a.hostname}
-              </span>
-              <span className="tnum text-muted-foreground">
+          <li key={a.id} className="flex min-w-0 items-center gap-3">
+            <div className="w-40 min-w-0 shrink-0">
+              <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground/90">
+                <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', online ? 'bg-success' : 'bg-destructive')} />
+                <span className="truncate" dir="ltr">
+                  {a.hostname}
+                </span>
+              </p>
+              <p className="ps-3 text-[11px] tnum text-muted-foreground">
                 {online ? (
                   <bdi dir="ltr">{t('capacity.slots', { used: a.used, capacity: a.capacity })}</bdi>
                 ) : (
                   t(`agentStatus.${statusKey(a.status)}`)
                 )}
-              </span>
+              </p>
             </div>
-            <div
-              role="meter"
-              aria-label={t('capacity.aria', { host: a.hostname })}
-              aria-valuemin={0}
-              aria-valuemax={a.capacity}
-              aria-valuenow={a.used}
-              className="h-2 overflow-hidden rounded-full bg-[var(--muted)]"
-            >
-              <div
-                className="h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"
-                style={{ width: `${online ? pct : 0}%`, background: tone }}
-              />
-            </div>
-            {online && (a.cpuPct !== null || a.memPct !== null) && (
-              <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground tnum">
-                {a.cpuPct !== null && <span>{t('capacity.cpu', { value: Math.round(a.cpuPct) })}</span>}
-                {a.memPct !== null && <span>{t('capacity.mem', { value: Math.round(a.memPct) })}</span>}
+            {online && (a.cpuPct !== null || a.memPct !== null) ? (
+              <div className="min-w-0 flex-1 space-y-1">
+                {a.cpuPct !== null && <Meter label={t('capacity.cpuAria', { host: a.hostname })} value={a.cpuPct} color={SERIES.brand} />}
+                {a.memPct !== null && <Meter label={t('capacity.memAria', { host: a.hostname })} value={a.memPct} color={SERIES.info} />}
               </div>
+            ) : (
+              <div aria-hidden className="h-2.5 flex-1 rounded-full bg-[var(--muted)] opacity-50" />
             )}
           </li>
         );
       })}
+    </ul>
+  );
+}
+
+// ── Failure reasons: failed launches grouped by cause ────────────────────────
+export function FailureBars({ failures }: { failures: NonNullable<ApiMonitoringReport['failures']> }) {
+  const t = useTranslations('dashboard.monitoring');
+  const { num } = useNumbers();
+  if (failures.length === 0) return <ChartEmpty height={176}>{t('empty.failures')}</ChartEmpty>;
+  const max = Math.max(1, ...failures.map((f) => f.count));
+  return (
+    <ul className="flex flex-col gap-3.5">
+      {failures.slice(0, 6).map((f) => (
+        <li key={f.reason} className="flex items-center gap-3 text-[13px]">
+          <span className="w-32 shrink-0 truncate text-foreground/90">
+            {t.has(`failures.${f.reason}`) ? t(`failures.${f.reason}`) : f.reason}
+          </span>
+          <div className="h-3 flex-1 overflow-hidden rounded-sm bg-[var(--muted)]">
+            <div
+              className="h-full rounded-sm transition-[width] duration-500 ease-out motion-reduce:transition-none"
+              style={{ width: `${(f.count / max) * 100}%`, background: SERIES.error }}
+            />
+          </div>
+          <span className="w-8 shrink-0 text-end font-medium tnum text-foreground">{num(f.count)}</span>
+        </li>
+      ))}
     </ul>
   );
 }
