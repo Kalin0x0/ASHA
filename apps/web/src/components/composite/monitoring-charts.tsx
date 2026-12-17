@@ -144,7 +144,7 @@ export function LegendDot({ color, label, dashed }: { color: string; label: stri
 // ── KPI tile: label, value and a sparkline of the same measure over the range ──
 type Tone = keyof typeof SERIES;
 
-/** Inline SVG trend line; gaps (null) are skipped, a single value draws flat. */
+/** Inline SVG trend line; gaps (null) are skipped, a single value draws flat and an all-zero series is a muted baseline. */
 export function Sparkline({ values, tone = 'brand', className }: { values: Array<number | null>; tone?: Tone; className?: string }) {
   const id = useId().replace(/:/g, '');
   const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] !== null);
@@ -154,12 +154,13 @@ export function Sparkline({ values, tone = 'brand', className }: { values: Array
   const max = Math.max(...pts.map((p) => p[1]));
   const min = Math.min(...pts.map((p) => p[1]));
   const span = max - min || 1;
+  const idle = max === 0 && min === 0;
   const last = Math.max(1, values.length - 1);
-  const xy = pts.map(([i, v]) => [(i / last) * W, max === min ? H / 2 : H - 3 - ((v - min) / span) * (H - 6)] as const);
+  const xy = pts.map(([i, v]) => [(i / last) * W, idle ? H - 3 : max === min ? H / 2 : H - 3 - ((v - min) / span) * (H - 6)] as const);
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const first = xy[0];
   const end = xy[xy.length - 1];
-  const color = SERIES[tone];
+  const color = idle ? SERIES.neutral : SERIES[tone];
   return (
     <svg aria-hidden viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={cn('h-9 w-full overflow-visible', className)}>
       <defs>
@@ -168,7 +169,7 @@ export function Sparkline({ values, tone = 'brand', className }: { values: Array
           <stop offset="100%" stopColor={color} stopOpacity={0} />
         </linearGradient>
       </defs>
-      {first && end && <path d={`${line} L${end[0].toFixed(1)},${H} L${first[0].toFixed(1)},${H} Z`} fill={`url(#sp-${id})`} />}
+      {first && end && !idle && <path d={`${line} L${end[0].toFixed(1)},${H} L${first[0].toFixed(1)},${H} Z`} fill={`url(#sp-${id})`} />}
       <path d={line} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
