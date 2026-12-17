@@ -13,6 +13,9 @@ import { canAccessAdmin, canAccessRoute } from '@/lib/nav';
 import { useUIStore } from '@/lib/ui-store';
 import { cn } from '@/lib/utils';
 
+/** Dense data views that use the whole width of a large screen. */
+const WIDE_ROUTES = new Set(['/dashboard']);
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { sidebarCollapsed, mobileOpen, setMobileOpen } = useUIStore();
   const { user } = useAuth();
@@ -41,7 +44,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative flex h-screen overflow-hidden">
-      <AppBackground />
+      <AppBackground dim />
       <aside
         className={cn(
           'relative z-10 hidden shrink-0 border-e border-border-subtle transition-[width] duration-200 ease-out lg:block',
@@ -68,7 +71,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <main className="relative flex-1 overflow-y-auto">
           <div aria-hidden className="pointer-events-none absolute inset-0 z-0 bg-grid opacity-40 [mask-image:linear-gradient(to_bottom,black,transparent_60%)]" />
           {/* pb-24 keeps the last row clear of the floating feedback button. */}
-          <div className="relative z-10 mx-auto max-w-[1600px] px-4 pb-24 pt-6 lg:px-8">{children}</div>
+          <div
+            className={cn(
+              'relative z-10 mx-auto px-4 pb-24 pt-6 lg:px-8',
+              WIDE_ROUTES.has(pathname) ? 'max-w-[2560px]' : 'max-w-[1600px]',
+            )}
+          >
+            {children}
+          </div>
         </main>
       </div>
 

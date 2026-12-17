@@ -31,6 +31,8 @@ import {
   ProtocolDonut,
   ResourceChart,
   SERIES,
+  SlotBars,
+  TelemetryGaps,
   UTILIZATION_SHOWN,
   UtilizationBars,
   protocolLabel,
@@ -132,7 +134,7 @@ function useEventTime() {
   }, [locale]);
 }
 
-const EVENTS_SHOWN = 6;
+const EVENTS_SHOWN = 8;
 
 function EventsTable({ report }: { report: ApiMonitoringReport }) {
   const t = useTranslations('dashboard.monitoring');
@@ -172,7 +174,7 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
         <thead>
           <tr className="text-start text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
             <th scope="col" className="w-44 px-2 pb-2 text-start font-semibold">{t('table.time')}</th>
-            <th scope="col" className="w-40 px-2 pb-2 text-start font-semibold">{t('table.agent')}</th>
+            <th scope="col" className="w-56 px-2 pb-2 text-start font-semibold">{t('table.agent')}</th>
             <th scope="col" className="px-2 pb-2 text-start font-semibold">{t('table.event')}</th>
             <th scope="col" className="w-28 px-2 pb-2 text-end font-semibold">{t('table.severity')}</th>
           </tr>
@@ -187,7 +189,7 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
                   <time dateTime={e.at}>{hydrated ? time(e.at) : ' '}</time>
                 </td>
                 <td className="border-t border-border-subtle px-2 py-2.5 text-foreground/90">
-                  <span className="block max-w-[10rem] truncate" dir="ltr">
+                  <span className="block max-w-[13rem] truncate" dir="ltr">
                     {e.agent ?? '—'}
                   </span>
                 </td>
@@ -259,11 +261,11 @@ function LoadingGrid() {
         ))}
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Skeleton className="h-[19rem] rounded-2xl" />
-        <Skeleton className="h-[19rem] rounded-2xl" />
+        <Skeleton className="h-[22rem] rounded-2xl" />
+        <Skeleton className="h-[22rem] rounded-2xl" />
       </div>
-      <div className="grid gap-5 lg:grid-cols-3">
-        {[0, 1, 2].map((i) => (
+      <div className="grid gap-5 md:grid-cols-2 min-[112.5rem]:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-[17rem] rounded-2xl" />
         ))}
       </div>
@@ -421,7 +423,7 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* Launches + resources */}
+        {/* The two large charts: launches over time and fleet resources */}
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel
             title={t(`cards.activity.title.${range}`)}
@@ -432,7 +434,7 @@ export default function DashboardPage() {
               </>
             }
           >
-            <ActivityChart report={data} />
+            <ActivityChart report={data} height={272} />
           </Panel>
           <Panel
             title={t('cards.resources.title')}
@@ -444,12 +446,13 @@ export default function DashboardPage() {
               </>
             }
           >
-            <ResourceChart report={data} />
+            <ResourceChart report={data} height={272} />
+            <TelemetryGaps report={data} />
           </Panel>
         </div>
 
-        {/* Failures, utilization, latency */}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {/* Fleet health: why launches fail, how loaded each agent is, room left, launch speed */}
+        <div className="grid gap-5 md:grid-cols-2 min-[112.5rem]:grid-cols-4">
           <Panel title={t('cards.failures.title')} subtitle={t('cards.failures.subtitle')}>
             <FailureBars failures={data.failures ?? []} />
           </Panel>
@@ -470,10 +473,12 @@ export default function DashboardPage() {
               </Button>
             )}
           </Panel>
+          <Panel title={t('cards.slots.title')} subtitle={t('cards.slots.subtitle')}>
+            <SlotBars agents={data.agents} />
+          </Panel>
           <Panel
             title={t('cards.launch.title')}
             subtitle={t('cards.launch.subtitle')}
-            className="md:col-span-2 xl:col-span-1"
             aside={
               ld.samples > 0 && (
                 <>
@@ -487,18 +492,11 @@ export default function DashboardPage() {
           </Panel>
         </div>
 
-        {/* Protocols + recent events */}
-        <div className="grid gap-5 xl:grid-cols-3">
+        {/* Sessions: protocols, how many ran at once, how they ended, where they went */}
+        <div className="grid gap-5 md:grid-cols-2 min-[112.5rem]:grid-cols-4">
           <Panel title={t('cards.protocols.title')} center>
             <ProtocolDonut report={data} />
           </Panel>
-          <Panel title={t('cards.events.title')} className="xl:col-span-2">
-            <EventsTable report={data} />
-          </Panel>
-        </div>
-
-        {/* Concurrency, endings, top targets */}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           <Panel
             title={t('cards.concurrency.title')}
             subtitle={t('cards.concurrency.subtitle')}
@@ -513,14 +511,15 @@ export default function DashboardPage() {
           <Panel title={t('cards.endings.title')} subtitle={t('cards.endings.subtitle')}>
             <EndingBars endings={data.endings} />
           </Panel>
-          <Panel
-            title={t('cards.targets.title')}
-            subtitle={t('cards.targets.subtitle')}
-            className="md:col-span-2 xl:col-span-1"
-          >
+          <Panel title={t('cards.targets.title')} subtitle={t('cards.targets.subtitle')}>
             <BarRank items={data.topTargets} />
           </Panel>
         </div>
+
+        {/* Event log across the full width, so messages are not squeezed */}
+        <Panel title={t('cards.events.title')}>
+          <EventsTable report={data} />
+        </Panel>
       </div>
     );
   }
