@@ -105,7 +105,7 @@ export function Dock({
           active={launchpadOpen}
           onClick={onOpenLaunchpad}
         >
-          <span className="flex size-full items-center justify-center rounded-xl border border-gold-500/25 bg-[radial-gradient(120%_120%_at_50%_0%,#384e52,#11262a)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+          <span className="flex size-full items-center justify-center rounded-xl border border-gold-500/25 bg-[radial-gradient(120%_120%_at_50%_0%,var(--color-slate-700),var(--color-slate-900))] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
             <LayoutGrid className="size-[46%] text-gold-300" aria-hidden />
           </span>
         </DockItem>

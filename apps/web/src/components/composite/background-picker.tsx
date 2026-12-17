@@ -220,7 +220,7 @@ export function BackgroundPicker() {
               type="button"
               onClick={applyCustom}
               disabled={!url.trim()}
-              className="h-8 shrink-0 rounded-md bg-gold-500/90 px-3 text-xs font-medium text-anthracite-950 ring-gold-focus transition-colors hover:bg-gold-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-8 shrink-0 rounded-md bg-gold-500/90 px-3 text-xs font-medium text-primary-foreground ring-gold-focus transition-colors hover:bg-gold-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t('appearance.apply')}
             </button>

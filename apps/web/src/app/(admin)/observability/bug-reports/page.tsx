@@ -93,7 +93,7 @@ export default function BugReportsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border-subtle text-start text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="table-head">
                   <th className="px-5 py-3 text-start font-medium">{t('table.severity')}</th>
                   <th className="px-5 py-3 text-start font-medium">{t('table.report')}</th>
                   <th className="px-5 py-3 text-start font-medium">{t('table.status')}</th>
@@ -106,7 +106,7 @@ export default function BugReportsPage() {
                   <tr
                     key={b.id}
                     onClick={() => setSelectedId(b.id)}
-                    className="cursor-pointer border-b border-border-subtle/60 transition-colors last:border-0 hover:bg-secondary/40"
+                    className="cursor-pointer table-row"
                   >
                     <td className="px-5 py-3">
                       <Badge variant={severityVariant[b.severity]}>{tSeverity(b.severity)}</Badge>

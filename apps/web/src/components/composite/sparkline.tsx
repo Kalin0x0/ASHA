@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 export function Sparkline({
   data,
   className,
-  stroke = 'var(--color-gold-500)',
+  stroke = 'var(--tone-brand-bright)',
   area = true,
   strokeWidth = 1.5,
   height = 40,

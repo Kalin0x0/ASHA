@@ -92,7 +92,7 @@ export default function RequestAccessPage() {
             <li key={key}>
               <span className="relative inline-flex size-9 items-center justify-center rounded-[10px] border border-gold-500/30 bg-gold-500/[0.12] text-gold-300">
                 <Icon className="size-[18px]" aria-hidden />
-                <span className="absolute -end-1.5 -top-1.5 flex size-[18px] items-center justify-center rounded-full bg-gold-500 text-[10px] font-bold text-anthracite-950">
+                <span className="absolute -end-1.5 -top-1.5 flex size-[18px] items-center justify-center rounded-full bg-gold-500 text-[10px] font-bold text-primary-foreground">
                   {i + 1}
                 </span>
               </span>

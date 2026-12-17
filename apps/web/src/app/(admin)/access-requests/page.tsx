@@ -334,7 +334,7 @@ export default function AccessRequestsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border bg-[color-mix(in_srgb,var(--surface-2)_45%,transparent)] text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                <tr className="table-head">
                   <th className="px-4 py-3 text-start">{t('table.requester')}</th>
                   <th className="px-4 py-3 text-start">{t('table.reason')}</th>
                   <th className="px-4 py-3 text-start">{t('table.requested')}</th>
@@ -363,7 +363,7 @@ export default function AccessRequestsPage() {
                   rows.map((r) => (
                     <tr
                       key={r.id}
-                      className="border-b border-border-subtle/60 transition-colors last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]"
+                      className="table-row"
                     >
                       <td className="px-4 py-3">
                         <p className="font-medium text-foreground">{r.displayName || r.username}</p>

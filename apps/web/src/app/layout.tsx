@@ -51,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#11262a',
+  themeColor: '#160f24',
   // Draw under the notch and the home indicator: without viewport-fit=cover the
   // safe-area insets the viewer's key bar relies on all report zero.
   viewportFit: 'cover',

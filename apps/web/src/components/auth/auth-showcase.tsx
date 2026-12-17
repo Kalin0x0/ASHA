@@ -35,17 +35,17 @@ export function AuthShowcase({
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(70% 55% at 70% 30%, rgb(var(--brand-rgb)/0.18), transparent 65%), radial-gradient(60% 50% at 0% 100%, rgb(var(--brand-rgb)/0.10), transparent 70%), linear-gradient(160deg, var(--color-slate-900), var(--color-slate-950) 70%)',
+            'radial-gradient(70% 55% at 70% 30%, rgba(109,53,217,0.34), transparent 65%), radial-gradient(60% 50% at 0% 100%, rgb(var(--brand-rgb)/0.16), transparent 70%), radial-gradient(40% 30% at 12% 8%, rgba(216,182,106,0.08), transparent 70%), linear-gradient(160deg, var(--color-slate-900), var(--color-slate-950) 70%)',
         }}
       />
       <div
         aria-hidden
         className="absolute inset-y-0 end-0 hidden w-px lg:block"
-        style={{ background: 'linear-gradient(180deg, transparent, rgb(var(--brand-rgb)/0.45), transparent)' }}
+        style={{ background: 'linear-gradient(180deg, transparent, rgba(216,182,106,0.5), transparent)' }}
       />
 
       <div className="relative hidden items-center gap-3 lg:flex">
-        <AshaMark className="size-11 rounded-xl shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)]" />
+        <AshaMark className="size-11 rounded-xl shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)] ring-1 ring-champagne-500/40" />
         <span className="font-display text-xl font-semibold tracking-[0.08em] text-white">ASHA</span>
       </div>
 
@@ -56,7 +56,7 @@ export function AuthShowcase({
       </div>
 
       <div className="relative mx-auto w-full max-w-[640px]">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-300">{eyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-champagne-400">{eyebrow}</p>
         <h2
           id={id}
           className="mt-3 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-white text-balance"

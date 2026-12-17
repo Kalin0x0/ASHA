@@ -49,7 +49,7 @@ export default function RolesPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-[color-mix(in_srgb,var(--surface-2)_45%,transparent)] text-start text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('roles.table.permission')}</th>
                 {ROLES.map((r) => (
                   <th key={r.name} className="px-4 py-3 text-center font-medium">
@@ -70,7 +70,7 @@ export default function RolesPage() {
                     </td>
                   </tr>
                   {PERMISSION_CATALOG.filter((p) => p.category === cat).map((p) => (
-                    <tr key={p.key} className="border-b border-border-subtle/50 transition-all duration-150 last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+                    <tr key={p.key} className="table-row">
                       <td className="px-5 py-2.5">
                         <p className="font-medium">{t(`roles.permissions.${p.key}`)}</p>
                         <p className="font-mono text-[11px] text-muted-foreground">{p.key}</p>

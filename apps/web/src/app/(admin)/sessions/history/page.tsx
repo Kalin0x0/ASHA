@@ -87,7 +87,7 @@ export default function HistoryPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-[color-mix(in_srgb,var(--surface-2)_45%,transparent)] text-start text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('history.columns.workspace')}</th>
                 <th className="px-5 py-3 font-medium">{t('history.columns.user')}</th>
                 <th className="px-5 py-3 font-medium">{t('history.columns.zone')}</th>
@@ -101,7 +101,7 @@ export default function HistoryPage() {
               {filtered.map((h) => (
                 <tr
                   key={h.id}
-                  className="group border-b border-border-subtle/60 transition-all duration-150 last:border-0 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]"
+                  className="group table-row"
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-3">

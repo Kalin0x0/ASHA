@@ -6,43 +6,56 @@
    LAYER 1 — PRIMITIVES  (raw scales → become Tailwind utilities)
    ============================================================================ */
 @theme {
-  /* Slate — cool, teal-leaning neutral base. Anchored on Night Slate at 900 and
-     Cloud Ivory at 50; the 500 and 200 steps are pinned so the middle of the ramp
-     keeps its cool cast instead of drifting olive on the way to the faintly green
-     ivory. Interpolated through OKLab, so the steps are perceptually even. */
-  --color-slate-950: #0a181b;
-  --color-slate-900: #11262a; /* Night Slate — dark theme background */
-  --color-slate-850: #1b2f34;
-  --color-slate-800: #24393e;
-  --color-slate-750: #2e4348;
-  --color-slate-700: #384e52;
-  --color-slate-600: #4d6368;
-  --color-slate-500: #63797e;
-  --color-slate-400: #829599;
-  --color-slate-300: #a3b1b5;
-  --color-slate-200: #c4cfd1;
-  --color-slate-100: #e4eae8;
-  --color-slate-50: #f5f7f4; /* Cloud Ivory — light surfaces, and text on dark */
+  /* Slate — the neutral ramp, aubergine-tinted. Anchored on Aubergine Black at
+     900 and Warm Ivory at 50, with 800, 700, 500 and 200 pinned so the middle of
+     the ramp keeps its violet cast. Interpolated through OKLab, so the steps are
+     perceptually even. The name stays: it is the neutral role, not a hue. */
+  --color-slate-950: #0c0816;
+  --color-slate-900: #160f24; /* Aubergine Black — dark theme background */
+  --color-slate-850: #1c142e;
+  --color-slate-800: #231a38;
+  --color-slate-750: #2b2143;
+  --color-slate-700: #33284e;
+  --color-slate-650: #3d325a; /* raised surface — lavender text still 4.82:1 */
+  --color-slate-600: #483d67;
+  --color-slate-500: #5f5480;
+  --color-slate-400: #81779d;
+  --color-slate-300: #a49cba;
+  --color-slate-200: #c9c2d7; /* muted text on dark — 9.54:1 on the card */
+  --color-slate-100: #e9e4e7;
+  --color-slate-50: #faf6ef; /* Warm Ivory — light background, and text on dark */
 
-  /* Brand — one teal ramp carrying both brand colours: Aurora Mint at 500 for
-     actions on dark, Deep Teal at 800 for the primary on light. */
-  --color-brand-950: #05191b;
-  --color-brand-900: #082426;
-  --color-brand-800: #103b3f; /* Deep Teal — primary on light */
-  --color-brand-700: #1e6b69;
-  --color-brand-600: #2d9f96;
-  --color-brand-500: #3dd6c6; /* Aurora Mint — action on dark */
-  --color-brand-400: #74dfd1;
-  --color-brand-300: #9be7dc; /* AA text on dark — 11.13:1 on Night Slate */
-  --color-brand-200: #bdefe7;
-  --color-brand-100: #ddf7f2;
-  --color-brand-50: #edfbf8;
+  /* Ivory — the warm neutrals of the light theme (chips, hairlines, inputs), so
+     light surfaces stay warm instead of borrowing the violet-grey dark ramp. */
+  --color-ivory-50: #faf6ef;
+  --color-ivory-100: #f2ebdf;
+  --color-ivory-200: #e6dccd;
+  --color-ivory-300: #d3c5b2;
+  --color-ivory-400: #8f8170; /* input outline — 3.79:1 on white */
 
-  /* Champagne Gold — sparing accent only. The brand value clears AA on dark
-     (6.64:1 on Night Slate) but reaches 2.20:1 on Cloud Ivory, which misses even the
-     3:1 floor for non-text controls, so light surfaces take the darker twin. */
-  --color-champagne-500: #c6a45a;
-  --color-champagne-700: #8a6b28; /* 4.63:1 on Cloud Ivory */
+  /* Brand — one violet ramp. Royal Violet at 500 is the action colour in both
+     themes (white on it: 6.64:1). Luminous Lavender at 300 is the dark theme's
+     accent for active navigation, focus and the highlighted data series. */
+  --color-brand-950: #140a30;
+  --color-brand-900: #1e0e44;
+  --color-brand-800: #33176f;
+  --color-brand-700: #462191;
+  --color-brand-600: #592bb4; /* accent text on light — 8.02:1 on ivory */
+  --color-brand-500: #6d35d9; /* Royal Violet — primary */
+  --color-brand-400: #9068ed;
+  --color-brand-300: #b794ff; /* Luminous Lavender — 7.56:1 on Aubergine Black */
+  --color-brand-200: #d0baff;
+  --color-brand-100: #eae0ff;
+  --color-brand-50: #f7f2ff;
+
+  /* Champagne Gold — the emblem and a few brand details, nothing else. Never a
+     status colour (warning owns amber). 9.59:1 on Aubergine Black, but too pale on
+     ivory, so light surfaces take the 700 step (5.52:1). */
+  --color-champagne-300: #e7d3a3;
+  --color-champagne-400: #dfc487;
+  --color-champagne-500: #d8b66a;
+  --color-champagne-600: #b8954a;
+  --color-champagne-700: #7d5f1f; /* 5.52:1 on Warm Ivory */
 
   /* Legacy scale names. Around 580 call sites still say gold-* / anthracite-*;
      keeping them as aliases recolours the whole interface from this block rather
@@ -75,7 +88,7 @@
   --color-gold-50: var(--color-brand-50);
 
   /* Semantic hues — deliberately off the brand ramp, so success, warning and error
-     never read as a teal action. */
+     never read as a violet action. Info sits on cyan-blue, well clear of lavender. */
   --color-success-600: #4aa37c;
   --color-success-500: #5fb88f;
   --color-success-400: #7fcaa6;
@@ -85,18 +98,18 @@
   --color-error-600: #bd564d;
   --color-error-500: #d2685f;
   --color-error-400: #e08980;
-  --color-info-600: #587bb0;
-  --color-info-500: #6a8fc4;
-  --color-info-400: #8aa8d6;
+  --color-info-600: #3f8fc6;
+  --color-info-500: #5aa6dc;
+  --color-info-400: #86c0e8;
 
   /* Chart palette (brand-anchored). Currently unread — charts.tsx carries its own
      TONE ramp; kept in step so a future consumer does not inherit the old brand. */
-  --color-chart-1: #3dd6c6;
-  --color-chart-2: #6a8fc4;
+  --color-chart-1: #b794ff;
+  --color-chart-2: #5aa6dc;
   --color-chart-3: #5fb88f;
-  --color-chart-4: #b07fc4;
+  --color-chart-4: #3dc6b8;
   --color-chart-5: #e0a84a;
-  --color-chart-6: #c4708f;
+  --color-chart-6: #d97aa6;
 
   /* Radii */
   --radius-xs: 5px;
@@ -149,17 +162,18 @@
 
   --surface-1: var(--color-slate-800);
   --surface-2: var(--color-slate-700);
-  --surface-3: var(--color-slate-600);
+  --surface-3: var(--color-slate-650);
 
   --card: var(--color-slate-800);
   --card-foreground: var(--color-slate-50);
   --popover: var(--color-slate-700);
   --popover-foreground: var(--color-slate-50);
 
-  /* Aurora Mint carries actions on dark, and always with dark text on top:
-     ivory on mint is 1.81:1, slate-950 on mint is 15.1:1. */
+  /* Royal Violet carries actions in both themes, always with white on top
+     (6.64:1). As a fill it sits 2.8:1 off the page, so it is never used as text
+     on dark: text accents there take Lavender (--accent-foreground). */
   --primary: var(--color-brand-500);
-  --primary-foreground: var(--color-slate-950);
+  --primary-foreground: #ffffff;
   /* One step above the .elev-1 card (slate-700): secondary buttons, default
      badges and hover fills used to be drawn in the card's own colour. */
   --secondary: var(--color-slate-600);
@@ -178,27 +192,28 @@
   --border: var(--color-slate-500);
   /* A tint, not a slate step: slate-700 was exactly the .elev-1 card surface,
      so every hairline inside a card (row dividers, header rules, chip outlines,
-     gauge tracks) vanished. 10% Cloud Ivory reads on every dark surface. */
-  --border-subtle: rgb(245 247 244 / 0.1);
+     gauge tracks) vanished. 10% Warm Ivory reads on every dark surface. */
+  --border-subtle: rgb(250 246 239 / 0.1);
   --input: var(--color-slate-600);
-  --ring: var(--color-brand-500);
+  /* Lavender focus ring — 7.56:1 on the page, 6.81:1 on a card. */
+  --ring: var(--color-brand-300);
 
   --highlight-top: rgba(255, 255, 255, 0.06);
   /* Focus/emphasis glow. --gold-glow is the legacy name the utilities still read.
      --brand-rgb holds the brand as channels, so the glows and washes further down
      keep their exact alpha and still change with the theme. */
-  --brand-rgb: 61 214 198;
-  --brand-glow: 0 0 0 1px rgba(61, 214, 198, 0.3), 0 0 28px -6px rgba(61, 214, 198, 0.45);
+  --brand-rgb: 144 104 237;
+  --brand-glow: 0 0 0 1px rgba(183, 148, 255, 0.4), 0 0 28px -6px rgba(109, 53, 217, 0.6);
   --gold-glow: var(--brand-glow);
 
   /* Chart tones — the two gradient ends of gauge arcs and series strokes. They are
      theme-scoped because a ramp tuned for a dark surface is unreadable on a light
-     one: Aurora Mint carries 8.72:1 on Night Slate and 1.68:1 on white. Every step
+     one: Lavender carries 6.81:1 on the dark card and 2.42:1 on white. Every step
      clears 3:1 against both this theme's page and its card surface, the floor WCAG
      2.2 sets for graphical objects (1.4.11). Error and info take their -500 step as
      the deep end; -600 measured 2.66:1 and 2.82:1 on a card and was already short. */
   --tone-brand-bright: var(--color-brand-300);
-  --tone-brand-deep: var(--color-brand-500);
+  --tone-brand-deep: var(--color-brand-400);
   --tone-success-bright: var(--color-success-400);
   --tone-success-deep: var(--color-success-600);
   --tone-warn-bright: var(--color-warn-400);
@@ -229,8 +244,8 @@
 
 .light {
   color-scheme: light;
-  --background: var(--color-slate-50); /* Cloud Ivory */
-  --foreground: var(--color-slate-900); /* Night Slate on ivory — 14.61:1 */
+  --background: var(--color-ivory-50); /* Warm Ivory */
+  --foreground: var(--color-slate-900); /* Aubergine Black on ivory — 17.28:1 */
 
   --surface-1: #ffffff;
   --surface-2: #ffffff;
@@ -241,15 +256,15 @@
   --popover: #ffffff;
   --popover-foreground: var(--color-slate-900);
 
-  /* Deep Teal carries the primary on light, with ivory on top — 11.34:1. */
-  --primary: var(--color-brand-800);
-  --primary-foreground: var(--color-slate-50);
-  --secondary: var(--color-slate-100);
+  /* Royal Violet is the primary here too — 6.17:1 against ivory as a fill. */
+  --primary: var(--color-brand-500);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-ivory-100);
   --secondary-foreground: var(--color-slate-900);
-  --muted: var(--color-slate-100);
-  --muted-foreground: var(--color-slate-600); /* 5.91:1 on ivory */
+  --muted: var(--color-ivory-100);
+  --muted-foreground: var(--color-slate-500); /* 6.36:1 on ivory */
   --accent: var(--color-brand-100);
-  --accent-foreground: var(--color-brand-800);
+  --accent-foreground: var(--color-brand-700);
 
   /* Saturated status hues must go deeper on white to clear AA as text
      (the -500/-600 ramp is tuned for dark surfaces). */
@@ -257,39 +272,36 @@
   --warning: #936a15;
   --destructive: #b23b30;
   --destructive-foreground: #ffffff;
-  --info: #3f63a0;
+  --info: #1d6a9c;
 
-  --border: var(--color-slate-300);
-  --border-subtle: var(--color-slate-200);
-  --input: var(--color-slate-400);
-  /* brand-600 measures 2.99:1 on ivory and would miss the 3:1 floor for non-text
-     controls (WCAG 2.2, 1.4.11), so the light focus ring goes a step darker. */
-  --ring: var(--color-brand-700); /* 5.80:1 on ivory */
+  --border: var(--color-ivory-300);
+  --border-subtle: var(--color-ivory-200);
+  --input: var(--color-ivory-400);
+  --ring: var(--color-brand-500); /* 6.17:1 on ivory */
 
   --highlight-top: rgba(255, 255, 255, 0.9);
 
-  /* Chart tones, light twin. Measured against both Cloud Ivory and the white card:
-     brand 4.40/4.73, success 3.95/4.26, warning 3.56/3.84, error 4.66/5.02,
-     info 4.86/5.24 at the bright end, and higher at the deep end. */
-  --tone-brand-bright: #238079;
-  --tone-brand-deep: var(--color-brand-800);
+  /* Chart tones, light twin. Measured against both Warm Ivory and the white card;
+     every step clears the 3:1 floor for graphics (see the contrast note above). */
+  --tone-brand-bright: var(--color-brand-500);
+  --tone-brand-deep: var(--color-brand-700);
   --tone-success-bright: #2f8a62;
   --tone-success-deep: #1f7a52;
   --tone-warn-bright: #a87a24;
   --tone-warn-deep: #936a15;
   --tone-error-bright: #c0463c;
   --tone-error-deep: #b23b30;
-  --tone-info-bright: #4a6da3;
-  --tone-info-deep: #3f63a0;
+  --tone-info-bright: #2f7db3;
+  --tone-info-deep: #1d6a9c;
 
-  --brand-rgb: 16 59 63;
-  --brand-glow: 0 0 0 1px rgba(30, 107, 105, 0.35), 0 0 22px -8px rgba(16, 59, 63, 0.35);
+  --brand-rgb: 109 53 217;
+  --brand-glow: 0 0 0 1px rgba(109, 53, 217, 0.4), 0 0 22px -8px rgba(109, 53, 217, 0.4);
   --gold-glow: var(--brand-glow);
   /* Soft, airy shadows on light — layered but low-opacity so cards float. */
-  --shadow-ambient: 0 1px 2px rgba(16, 16, 30, 0.05), 0 6px 16px -8px rgba(16, 16, 30, 0.1),
-    0 16px 40px -20px rgba(16, 16, 30, 0.12);
-  --shadow-lifted: 0 2px 6px rgba(16, 16, 30, 0.07), 0 14px 32px -12px rgba(16, 16, 30, 0.14),
-    0 30px 64px -26px rgba(16, 16, 30, 0.2);
+  --shadow-ambient: 0 1px 2px rgba(22, 15, 36, 0.05), 0 6px 16px -8px rgba(22, 15, 36, 0.1),
+    0 16px 40px -20px rgba(22, 15, 36, 0.12);
+  --shadow-lifted: 0 2px 6px rgba(22, 15, 36, 0.07), 0 14px 32px -12px rgba(22, 15, 36, 0.14),
+    0 30px 64px -26px rgba(22, 15, 36, 0.2);
   --grain-opacity: 0;
 
   /* Liquid-glass surfaces — brighter frost + crisper rim on light. */
@@ -299,7 +311,7 @@
     inset 1.5px 1.5px 1px -1px rgba(255, 255, 255, 0.95),
     inset -1.5px -1.5px 1px -1px rgba(255, 255, 255, 0.6),
     inset 0 0 0 1px rgba(255, 255, 255, 0.55);
-  --glass-shadow: 0 8px 26px -10px rgba(16, 16, 30, 0.28), 0 2px 8px rgba(16, 16, 30, 0.12);
+  --glass-shadow: 0 8px 26px -10px rgba(22, 15, 36, 0.28), 0 2px 8px rgba(22, 15, 36, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.55);
 }
 
@@ -516,7 +528,9 @@
   }
 
   .text-gradient-gold {
-    background: linear-gradient(135deg, var(--color-gold-300), var(--color-gold-500) 55%, var(--color-gold-700));
+    /* Stays inside the lavender range: the deep violet steps are too dark to read
+       as text on aubergine (brand-400 is the floor, 4.78:1). */
+    background: linear-gradient(135deg, var(--color-brand-200), var(--color-brand-300) 50%, var(--color-brand-400));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -537,7 +551,7 @@
     border-radius: var(--radius-md);
     border: 1px solid var(--input);
     background-color: var(--surface-1);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23829599' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2381779d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     background-size: 1rem;
@@ -557,6 +571,45 @@
   .native-select:disabled {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+
+  /* Admin data tables — one header and one row treatment for every list: a
+     violet-tinted header band, hairline rows, and a hover that tints the row and
+     marks its leading edge with the focus colour. */
+  .table-head {
+    border-bottom: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--primary) 9%, var(--surface-1));
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .table-row {
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 150ms, box-shadow 150ms;
+  }
+  .table-row:last-child {
+    border-bottom: 0;
+  }
+  .table-row:hover {
+    background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+    box-shadow: inset 2px 0 0 var(--ring);
+  }
+  [dir='rtl'] .table-row:hover {
+    box-shadow: inset -2px 0 0 var(--ring);
+  }
+
+  /* Active navigation entry: a violet wash, a hairline in the focus colour and a
+     solid bar on the leading edge — Lavender on dark, Royal Violet on light. */
+  .nav-active {
+    background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 26%, transparent);
+    color: var(--foreground);
+  }
+  .nav-active-bar {
+    background-color: var(--ring);
+    box-shadow: 0 0 10px rgb(var(--brand-rgb) / 0.55);
   }
 
   .code-chip {
@@ -708,14 +761,15 @@
    UTILITIES — backgrounds, grain, animations
    ============================================================================ */
 @layer utilities {
-  /* Animated aurora mesh — anthracite base with deep-gold + steel blooms */
+  /* Animated aurora mesh — aubergine base with violet blooms and one faint
+     champagne glow low on the right. */
   .bg-aurora {
     background-color: var(--color-anthracite-950);
     background-image:
-      radial-gradient(60% 55% at 18% 20%, rgb(var(--brand-rgb) / 0.18), transparent 60%),
-      radial-gradient(55% 50% at 82% 26%, rgba(106, 143, 196, 0.14), transparent 62%),
-      radial-gradient(50% 48% at 72% 78%, rgba(176, 127, 196, 0.12), transparent 64%),
-      radial-gradient(72% 62% at 38% 108%, rgb(var(--brand-rgb) / 0.1), transparent 72%);
+      radial-gradient(60% 55% at 18% 20%, rgb(var(--brand-rgb) / 0.2), transparent 60%),
+      radial-gradient(55% 50% at 82% 26%, rgba(109, 53, 217, 0.16), transparent 62%),
+      radial-gradient(50% 48% at 72% 78%, rgba(216, 182, 106, 0.06), transparent 64%),
+      radial-gradient(72% 62% at 38% 108%, rgb(var(--brand-rgb) / 0.12), transparent 72%);
     background-size: 200% 200%;
     animation: aurora-drift 32s var(--ease-in-out-soft) infinite alternate;
   }
@@ -741,6 +795,18 @@
       color-mix(in srgb, var(--background) 46%, transparent) 76%,
       color-mix(in srgb, var(--background) 84%, transparent)
     );
+  }
+  /* Admin: data sits on top of the wallpaper, so the photo is pushed further
+     back — a heavier, even blanket plus a touch less colour. */
+  .wallpaper-scrim-strong {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--background) 90%, transparent),
+      color-mix(in srgb, var(--background) 78%, transparent) 30%,
+      color-mix(in srgb, var(--background) 82%, transparent) 70%,
+      color-mix(in srgb, var(--background) 94%, transparent)
+    );
+    backdrop-filter: saturate(70%);
   }
   .wallpaper-vignette {
     background: radial-gradient(
@@ -994,15 +1060,15 @@
    Several surfaces/accents use raw dark-tuned primitives (the aurora base and
    pale `text-gold-2/3/400`) that are illegible on a light background. These are
    UNLAYERED so they win over the Tailwind utility classes, and scoped to
-   `.light` so dark mode is untouched. They map onto the same deep gold the light
-   theme already uses for its accent foreground (gold-800), keeping AA contrast.
+   `.light` so dark mode is untouched. They map onto the deep violet the light
+   theme uses for accent text (brand-600, 8.02:1 on ivory).
    ============================================================================ */
 .light .bg-aurora {
   background-color: var(--background);
   background-image:
     radial-gradient(60% 55% at 18% 20%, rgb(var(--brand-rgb) / 0.1), transparent 60%),
-    radial-gradient(55% 50% at 82% 26%, rgba(106, 143, 196, 0.1), transparent 62%),
-    radial-gradient(50% 48% at 72% 78%, rgba(176, 127, 196, 0.08), transparent 64%),
+    radial-gradient(55% 50% at 82% 26%, rgba(183, 148, 255, 0.12), transparent 62%),
+    radial-gradient(50% 48% at 72% 78%, rgba(216, 182, 106, 0.1), transparent 64%),
     radial-gradient(72% 62% at 38% 108%, rgb(var(--brand-rgb) / 0.07), transparent 72%);
 }
 
@@ -1012,7 +1078,7 @@
   background-color: var(--background);
 }
 
-/* Pale gold as TEXT is unreadable on light surfaces → use the deep accent gold.
+/* Lavender as TEXT is unreadable on light surfaces → use the deep violet.
    (Gold used as a background/fill keeps its own utility; this only retargets
    the text-color utilities.) */
 .light .text-gold-200,
@@ -1020,17 +1086,24 @@
 .light .text-gold-400,
 .light .text-gold-500,
 .light .text-gold-600 {
-  color: var(--color-gold-800);
+  color: var(--color-brand-600);
 }
 
-/* The gold gradient text (KPIs, hero) — its light end (gold-300) vanishes on
-   white; shift the whole ramp deeper for light mode. */
+/* Champagne the same way: the 700 step is the only one that reads on ivory. */
+.light .text-champagne-300,
+.light .text-champagne-400,
+.light .text-champagne-500 {
+  color: var(--color-champagne-700);
+}
+
+/* The brand gradient text (KPIs, hero) — its lavender end vanishes on white;
+   shift the whole ramp deeper for light mode. */
 .light .text-gradient-gold {
   background-image: linear-gradient(
     135deg,
-    var(--color-gold-600),
-    var(--color-gold-700) 55%,
-    var(--color-gold-800)
+    var(--color-brand-500),
+    var(--color-brand-600) 55%,
+    var(--color-brand-700)
   );
 }
 
@@ -1044,7 +1117,7 @@
 .light .text-error-300,
 .light .text-error-400 { color: #b23b30; }
 .light .text-info-300,
-.light .text-info-400 { color: #3f63a0; }
+.light .text-info-400 { color: #1d6a9c; }
 
 /* RingGauge centre value is inline-coloured with the pale ramp end (great on
    dark, illegible on white) — force the neutral foreground on light. */
@@ -1063,15 +1136,30 @@
 .light .on-dark.text-gold-400 {
   color: var(--color-gold-300);
 }
+.light .on-dark .text-champagne-300,
+.light .on-dark .text-champagne-400,
+.light .on-dark .text-champagne-500 {
+  color: var(--color-champagne-400);
+}
+
+/* Status text on those dark islands keeps its bright dark-theme hue too. */
+.light .on-dark .text-success-300,
+.light .on-dark .text-success-400 { color: var(--color-success-400); }
+.light .on-dark .text-warn-300,
+.light .on-dark .text-warn-400 { color: var(--color-warn-400); }
+.light .on-dark .text-error-300,
+.light .on-dark .text-error-400 { color: var(--color-error-400); }
+.light .on-dark .text-info-300,
+.light .on-dark .text-info-400 { color: var(--color-info-400); }
 
 /* The gradient headline needs the same escape hatch. Without it the deep ramp
-   above paints Deep Teal onto a dark photograph and the accent word disappears —
+   above paints deep violet onto a dark photograph and the accent word disappears —
    which is exactly what happened on the sign-in page in light mode. */
 .light .on-dark .text-gradient-gold {
   background-image: linear-gradient(
     135deg,
-    var(--color-gold-300),
-    var(--color-gold-500) 55%,
-    var(--color-gold-700)
+    var(--color-brand-200),
+    var(--color-brand-300) 50%,
+    var(--color-brand-400)
   );
 }

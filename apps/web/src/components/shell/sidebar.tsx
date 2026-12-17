@@ -121,7 +121,7 @@ export function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; 
             <Link
               href="/developer/updates"
               onClick={onNavigate}
-              className="font-medium text-muted-foreground/50 transition-colors hover:text-gold-300 ring-gold-focus rounded"
+              className="font-medium text-muted-foreground/70 transition-colors hover:text-champagne-400 ring-gold-focus rounded"
               dir="ltr"
             >
               v{CURRENT_VERSION}
@@ -174,13 +174,13 @@ function ExpandedGroup({
         <GroupIcon
           className={cn(
             'size-[18px] shrink-0 transition-colors',
-            groupActive ? 'text-gold-300' : 'text-muted-foreground/70 group-hover/h:text-muted-foreground',
+            groupActive ? 'text-accent-foreground' : 'text-muted-foreground/70 group-hover/h:text-muted-foreground',
           )}
         />
         <span className="flex-1 truncate text-sm font-medium">{tNav(`groups.${group.key}`)}</span>
         {/* Gold dot when the current page lives inside a collapsed category */}
         {groupActive && !open && (
-          <span className="size-1.5 rounded-full bg-gold-400 shadow-[0_0_6px_rgb(var(--brand-rgb)/0.6)]" />
+          <span className="nav-active-bar size-1.5 rounded-full" />
         )}
         <ChevronDown
           className={cn(
@@ -236,20 +236,18 @@ function ItemLink({
       className={cn(
         'group/i relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ring-gold-focus',
         active
-          ? 'bg-gold-500/[0.1] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+          ? 'nav-active font-medium'
           : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground hover:translate-x-0.5',
       )}
     >
-      {active && (
-        <span className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-gradient-to-b from-gold-300 to-gold-600 shadow-[0_0_10px_rgb(var(--brand-rgb)/0.5)]" />
-      )}
+      {active && <span aria-hidden className="nav-active-bar absolute inset-y-1.5 start-0 w-[3px] rounded-full" />}
       <Icon
         className={cn(
           'size-4 shrink-0 transition-colors',
-          active ? 'text-gold-300' : 'text-muted-foreground/70 group-hover/i:text-muted-foreground',
+          active ? 'text-accent-foreground' : 'text-muted-foreground/70 group-hover/i:text-muted-foreground',
         )}
       />
-      <span className={cn('truncate', active && 'font-medium')}>{label}</span>
+      <span className={cn('truncate', active && 'font-semibold')}>{label}</span>
     </Link>
   );
 }
@@ -273,10 +271,10 @@ function CollapsedGroup({
   const railClass = (isActive: boolean) =>
     cn(
       'relative flex w-full items-center justify-center rounded-lg py-2.5 transition-colors ring-gold-focus',
-      isActive ? 'bg-gold-500/[0.1] text-gold-300' : 'text-muted-foreground/70 hover:bg-secondary/60 hover:text-foreground',
+      isActive ? 'nav-active text-accent-foreground' : 'text-muted-foreground/70 hover:bg-secondary/60 hover:text-foreground',
     );
   const activeRail = (
-    <span className="absolute inset-y-1.5 start-0 w-[3px] rounded-full bg-gradient-to-b from-gold-300 to-gold-600 shadow-[0_0_10px_rgb(var(--brand-rgb)/0.5)]" />
+    <span aria-hidden className="nav-active-bar absolute inset-y-1.5 start-0 w-[3px] rounded-full" />
   );
 
   // Single-page category → a direct icon link.

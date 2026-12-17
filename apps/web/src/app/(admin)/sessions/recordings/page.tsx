@@ -46,7 +46,7 @@ export default function RecordingsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border-subtle text-start text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="table-head">
                   <th className="px-5 py-3 font-medium">{t('recordings.columns.workspace')}</th>
                   <th className="px-5 py-3 font-medium">{t('recordings.columns.user')}</th>
                   <th className="px-5 py-3 font-medium">{t('recordings.columns.protocol')}</th>
@@ -59,7 +59,7 @@ export default function RecordingsPage() {
                 {recordings.map((r) => (
                   <tr
                     key={r.id}
-                    className="border-b border-border-subtle/60 transition-colors last:border-0 hover:bg-secondary/40"
+                    className="table-row"
                   >
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
