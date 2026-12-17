@@ -1,11 +1,17 @@
 {
   "monitoring": {
     "title": "Monitoring",
-    "subtitle": "Sitzungen, Agents und Kapazität über alle Zonen.",
     "live": "Live",
+    "demoData": "Demodaten",
     "stale": "Aktualisierung gestört",
     "updated": "aktualisiert {time}",
     "refresh": "Jetzt aktualisieren",
+    "filter": {
+      "zone": "Zone",
+      "agent": "Agent",
+      "allZones": "Alle Zonen",
+      "allAgents": "Alle Agents"
+    },
     "range": {
       "label": "Zeitraum: {range}",
       "24h": "Letzte 24 Stunden",
@@ -14,39 +20,41 @@
     },
     "kpi": {
       "active": "Aktive Sitzungen",
-      "activeHint": "Spitze: {peak, number} gleichzeitig im Zeitraum",
-      "launches": "Gestartete Sitzungen",
-      "launchesHint": {
-        "24h": "In den letzten 24 Stunden",
-        "7d": "In den letzten 7 Tagen",
-        "30d": "In den letzten 30 Tagen"
-      },
-      "agents": "Agents online",
-      "agentsHint": "{free, plural, one {# freier Platz} other {# freie Plätze}} gerade",
+      "peak": "Spitze gleichzeitig",
+      "successful": "Erfolgreiche Starts",
       "failed": "Fehlgeschlagene Starts",
-      "failedHint": "{rate, number} % aller Starts"
+      "agents": "Agents online",
+      "p95": "Startzeit p95"
     },
     "cards": {
       "activity": {
-        "title": "Sitzungsaktivität",
-        "subtitle": "Starts je Intervall, Fehler obenauf"
+        "title": {
+          "24h": "Starts pro Stunde",
+          "7d": "Starts je 6 Stunden",
+          "30d": "Starts pro Tag"
+        }
       },
       "resources": {
-        "title": "Ressourcenverlauf",
-        "subtitle": "Durchschnitt der Agents, die online sind"
+        "title": "Ressourcenverlauf"
       },
-      "protocols": {
-        "title": "Sitzungen nach Protokoll",
-        "subtitle": "Wie im Zeitraum verbunden wurde"
+      "failures": {
+        "title": "Fehlergründe",
+        "subtitle": "Warum Starts im Zeitraum fehlschlugen"
+      },
+      "utilization": {
+        "title": "Agent-Auslastung",
+        "subtitle": "CPU und RAM jetzt, belegte Sitzungen",
+        "viewAll": "Alle Agents"
       },
       "launch": {
-        "title": "Startdauer",
+        "title": "Startlatenz",
         "subtitle": "Von der Anfrage bis zum laufenden Desktop, in Sekunden"
       },
-      "capacity": {
-        "title": "Agent-Kapazität",
-        "subtitle": "Belegte Sitzungsplätze je Agent",
-        "viewAll": "Alle Agents"
+      "protocols": {
+        "title": "Sitzungen nach Protokoll"
+      },
+      "events": {
+        "title": "Letzte Ereignisse"
       },
       "concurrency": {
         "title": "Gleichzeitige Sitzungen",
@@ -60,28 +68,28 @@
       "targets": {
         "title": "Top-Workspaces und -Server",
         "subtitle": "Nach gestarteten Sitzungen"
-      },
-      "events": {
-        "title": "Letzte Ereignisse",
-        "subtitle": "Starts, Enden und Agent-Änderungen"
       }
     },
     "legend": {
       "succeeded": "Erfolgreich",
       "failed": "Fehlgeschlagen",
       "cpu": "CPU",
-      "memory": "Arbeitsspeicher",
+      "memory": "RAM",
       "gpu": "GPU",
       "p50": "Median",
       "p95": "95. Perzentil",
       "sessions": "Sitzungen",
-      "peak": "Spitze"
+      "peak": "Spitze",
+      "launches": "Starts",
+      "successfulCount": "Erfolgreiche Starts ({n, number})",
+      "failedCount": "Fehlgeschlagene Starts ({n, number})",
+      "p50Short": "p50",
+      "p95Short": "p95"
     },
     "capacity": {
       "slots": "{used, number} / {capacity, number}",
-      "aria": "Belegte Sitzungsplätze auf {host}",
-      "cpu": "CPU {value, number} %",
-      "mem": "RAM {value, number} %"
+      "cpuAria": "CPU-Auslastung auf {host}",
+      "memAria": "RAM-Auslastung auf {host}"
     },
     "agentStatus": {
       "online": "Online",
@@ -103,7 +111,8 @@
     "units": {
       "seconds": "{n, number} s",
       "minutes": "{n, number} Min.",
-      "hoursMinutes": "{h, number} Std. {m, number} Min."
+      "hoursMinutes": "{h, number} Std. {m, number} Min.",
+      "secondsShort": "s"
     },
     "table": {
       "time": "Zeit",
@@ -130,7 +139,8 @@
       "concurrency": "In diesem Zeitraum war keine Sitzung offen.",
       "endings": "In diesem Zeitraum wurde keine Sitzung beendet.",
       "agents": "Noch keine Agents registriert.",
-      "events": "In diesem Zeitraum ist nichts passiert."
+      "events": "In diesem Zeitraum ist nichts passiert.",
+      "failures": "Im Zeitraum ist kein Start fehlgeschlagen."
     },
     "aria": {
       "activity": "Balkendiagramm: {total, number} Starts im Zeitraum, davon {failed, number} fehlgeschlagen.",
@@ -147,6 +157,15 @@
       "title": "Monitoring-Daten konnten nicht geladen werden",
       "body": "Der Server hat nicht geantwortet. Versuchen Sie es gleich noch einmal.",
       "retry": "Erneut versuchen"
+    },
+    "failures": {
+      "timeout": "Zeitüberschreitung",
+      "no_agent": "Kein Agent verfügbar",
+      "unavailable": "Dienst nicht verfügbar",
+      "authentication": "Anmeldung",
+      "image": "Image",
+      "network": "Netzwerk",
+      "other": "Sonstiges"
     }
   },
   "gauges": {

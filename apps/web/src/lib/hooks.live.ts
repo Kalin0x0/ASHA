@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import * as api from '@/lib/api/endpoints';
-import type { ApiGroup, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
+import type { ApiGroup, MonitoringFilter, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { getAuth, setUser } from '@/lib/api/auth-store';
 import { deriveDashboard, mapAgent, mapSession, mapUser, mapWorkspace, toMap } from '@/lib/api/map';
@@ -621,10 +621,11 @@ export function useDashboard() {
   return useMemo(() => deriveDashboard(sessions, agents), [sessions, agents]);
 }
 
-export function useMonitoring(range: MonitoringRange): MonitoringState {
+export function useMonitoring(range: MonitoringRange, filter: MonitoringFilter = {}): MonitoringState {
+  const { zoneId, agentId } = filter;
   const q = useQuery({
-    queryKey: ['monitoring', range],
-    queryFn: () => api.getMonitoring(range),
+    queryKey: ['monitoring', range, zoneId ?? null, agentId ?? null],
+    queryFn: () => api.getMonitoring(range, { zoneId, agentId }),
     refetchInterval: 30_000,
     placeholderData: keepPreviousData,
     retry: (count, err) => !(err instanceof ApiError && err.status === 403) && count < 1,

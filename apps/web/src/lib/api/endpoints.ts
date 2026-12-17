@@ -1065,6 +1065,11 @@ export interface ApiAuditEntry {
 
 export type MonitoringRange = '24h' | '7d' | '30d';
 export type MonitoringEventType = 'launched' | 'ended' | 'failed' | 'agent_down';
+/** Narrows the monitoring view to one zone and/or one agent; omitted means the whole org. */
+export interface MonitoringFilter {
+  zoneId?: string;
+  agentId?: string;
+}
 export interface ApiMonitoringReport {
   range: MonitoringRange;
   generatedAt: string;
@@ -1092,6 +1097,8 @@ export interface ApiMonitoringReport {
     samples: number;
   };
   endings: Array<{ reason: string; count: number }>;
+  /** Failed launches grouped by cause: timeout, no_agent, unavailable, authentication, image, network, other. */
+  failures?: Array<{ reason: string; count: number }>;
   topTargets: Array<{ name: string; kind: 'workspace' | 'server'; sessions: number }>;
   agents: Array<{
     id: string;
@@ -1116,6 +1123,13 @@ export interface ApiMonitoringReport {
     durationSec: number | null;
     detail: string | null;
   }>;
+  /** What the zone and agent pickers offer, always the whole org. */
+  filters?: {
+    zoneId: string | null;
+    agentId: string | null;
+    zones: Array<{ id: string; name: string }>;
+    agents: Array<{ id: string; hostname: string; zoneId: string }>;
+  };
 }
 
 /** What the monitoring hook hands the dashboard, the same shape in mock and live mode. */
@@ -1131,8 +1145,12 @@ export interface MonitoringState {
 }
 
 export const getReportSummary = () => apiFetch<ApiReportSummary>('/reporting/summary');
-export const getMonitoring = (range: MonitoringRange) =>
-  apiFetch<ApiMonitoringReport>(`/reporting/monitoring?range=${range}`);
+export const getMonitoring = (range: MonitoringRange, filter: MonitoringFilter = {}) => {
+  const q = new URLSearchParams({ range });
+  if (filter.zoneId) q.set('zone', filter.zoneId);
+  if (filter.agentId) q.set('agent', filter.agentId);
+  return apiFetch<ApiMonitoringReport>(`/reporting/monitoring?${q}`);
+};
 export const getSessionsOverTime = (days = 30) =>
   apiFetch<ApiSessionsOverTime>(`/reporting/sessions-over-time?days=${days}`);
 export const getTopWorkspaces = (days = 30, limit = 10) =>

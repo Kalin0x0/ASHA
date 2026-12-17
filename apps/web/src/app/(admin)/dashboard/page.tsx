@@ -5,11 +5,11 @@ import {
   Check,
   ChevronDown,
   CircleStop,
-  MonitorPlay,
+  Layers,
+  type LucideIcon,
+  MapPin,
   Play,
   RefreshCw,
-  Rocket,
-  Server,
   ServerCrash,
   ShieldAlert,
   TriangleAlert,
@@ -22,19 +22,22 @@ import { BarRank } from '@/components/composite/charts';
 import { EmptyState } from '@/components/composite/empty-state';
 import {
   ActivityChart,
-  CapacityBars,
   ConcurrencyChart,
   EndingBars,
+  FailureBars,
+  KpiTile,
   LaunchChart,
   LegendDot,
   ProtocolDonut,
   ResourceChart,
   SERIES,
+  UTILIZATION_SHOWN,
+  UtilizationBars,
   protocolLabel,
   useEndingLabel,
+  useNumbers,
 } from '@/components/composite/monitoring-charts';
 import { PageHeader } from '@/components/composite/page-header';
-import { StatCard } from '@/components/composite/stat-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,7 +48,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { ApiMonitoringReport, MonitoringRange } from '@/lib/api/endpoints';
+import type { ApiMonitoringReport, MonitoringFilter, MonitoringRange } from '@/lib/api/endpoints';
+import { API_MODE } from '@/lib/api/mode';
 import { useMonitoring } from '@/lib/hooks';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
@@ -110,22 +114,32 @@ const EVENT_ICON = {
 } as const;
 const SEVERITY_BADGE = { info: 'info', warning: 'warning', error: 'destructive' } as const;
 
+/** "Today, 22:16:41" for the last two days, a short date before that. */
+function useEventTime() {
+  const locale = useLocale();
+  return useMemo(() => {
+    const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    const dated = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const rel = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    return (iso: string) => {
+      const d = new Date(iso);
+      const days = Math.round((dayStart(d) - dayStart(new Date())) / 86_400_000);
+      if (days < -1) return dated.format(d);
+      const word = rel.format(days, 'day');
+      return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)}, ${clock.format(d)}`;
+    };
+  }, [locale]);
+}
+
+const EVENTS_SHOWN = 6;
+
 function EventsTable({ report }: { report: ApiMonitoringReport }) {
   const t = useTranslations('dashboard.monitoring');
-  const locale = useLocale();
   const hydrated = useHydrated();
   const duration = useDuration();
   const ending = useEndingLabel();
-  const time = useMemo(
-    () =>
-      new Intl.DateTimeFormat(
-        locale,
-        report.range === '24h'
-          ? { hour: '2-digit', minute: '2-digit' }
-          : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
-      ),
-    [locale, report.range],
-  );
+  const time = useEventTime();
 
   if (report.events.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{t('empty.events')}</p>;
@@ -157,20 +171,20 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
         <caption className="sr-only">{t('cards.events.title')}</caption>
         <thead>
           <tr className="text-start text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-            <th scope="col" className="w-28 px-2 pb-2 text-start font-semibold">{t('table.time')}</th>
+            <th scope="col" className="w-44 px-2 pb-2 text-start font-semibold">{t('table.time')}</th>
             <th scope="col" className="w-40 px-2 pb-2 text-start font-semibold">{t('table.agent')}</th>
             <th scope="col" className="px-2 pb-2 text-start font-semibold">{t('table.event')}</th>
             <th scope="col" className="w-28 px-2 pb-2 text-end font-semibold">{t('table.severity')}</th>
           </tr>
         </thead>
         <tbody>
-          {report.events.map((e) => {
+          {report.events.slice(0, EVENTS_SHOWN).map((e) => {
             const { icon: Icon, className } = EVENT_ICON[e.type] ?? EVENT_ICON.ended;
             const { text, detail } = describe(e);
             return (
               <tr key={e.id} className="align-top transition-colors hover:bg-[var(--muted)]/40">
-                <td className="border-t border-border-subtle px-2 py-2.5 tnum text-muted-foreground">
-                  <time dateTime={e.at}>{hydrated ? time.format(new Date(e.at)) : ' '}</time>
+                <td className="whitespace-nowrap border-t border-border-subtle px-2 py-2.5 tnum text-muted-foreground">
+                  <time dateTime={e.at}>{hydrated ? time(e.at) : ' '}</time>
                 </td>
                 <td className="border-t border-border-subtle px-2 py-2.5 text-foreground/90">
                   <span className="block max-w-[10rem] truncate" dir="ltr">
@@ -180,10 +194,10 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
                 <td className="border-t border-border-subtle px-2 py-2.5">
                   <div className="flex items-start gap-2">
                     <Icon aria-hidden className={cn('mt-0.5 size-3.5 shrink-0', className)} />
-                    <div className="min-w-0">
-                      <p className="text-foreground">{text}</p>
-                      {detail && <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">{detail}</p>}
-                    </div>
+                    <p className="min-w-0 text-foreground">
+                      {text}
+                      {detail && <span className="text-muted-foreground"> – {detail}</span>}
+                    </p>
                   </div>
                 </td>
                 <td className="border-t border-border-subtle px-2 py-2.5 text-end">
@@ -198,12 +212,50 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
   );
 }
 
+function FilterMenu({
+  icon: Icon,
+  label,
+  value,
+  allLabel,
+  options,
+  onChange,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string | undefined;
+  allLabel: string;
+  options: Array<{ id: string; label: string }>;
+  onChange: (id: string | undefined) => void;
+}) {
+  const current = options.find((o) => o.id === value)?.label ?? allLabel;
+  const items = [{ id: undefined, label: allLabel }, ...options];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary" size="sm" className="max-w-[13rem] gap-2" aria-label={`${label}: ${current}`}>
+          <Icon className="size-4 shrink-0" />
+          <span className="truncate">{current}</span>
+          <ChevronDown className="size-3.5 shrink-0 opacity-70" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+        {items.map((o) => (
+          <DropdownMenuItem key={o.id ?? 'all'} onClick={() => onChange(o.id)} aria-current={o.id === value ? 'true' : undefined}>
+            <Check className={cn('size-4', o.id === value ? 'opacity-100' : 'opacity-0')} />
+            <span className="truncate">{o.label}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function LoadingGrid() {
   return (
     <div aria-hidden className="space-y-5">
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[9.5rem] rounded-2xl" />
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Skeleton key={i} className="h-[5.75rem] rounded-2xl" />
         ))}
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
@@ -224,8 +276,12 @@ export default function DashboardPage() {
   const locale = useLocale();
   const hydrated = useHydrated();
   const [range, setRange] = useState<MonitoringRange>('24h');
-  const { data, isLoading, isFetching, isError, forbidden, updatedAt, refetch } = useMonitoring(range);
+  const [filter, setFilter] = useState<MonitoringFilter>({});
+  const { data, isLoading, isFetching, isError, forbidden, updatedAt, refetch } = useMonitoring(range, filter);
   const duration = useDuration();
+  const { num } = useNumbers();
+  const zones = data?.filters?.zones ?? [];
+  const agentOptions = (data?.filters?.agents ?? []).filter((a) => !filter.zoneId || a.zoneId === filter.zoneId);
 
   const updated = useMemo(
     () =>
@@ -235,22 +291,54 @@ export default function DashboardPage() {
     [hydrated, locale, updatedAt],
   );
 
-  const actions = (
+  const badges = !forbidden && (
     <>
-      {!forbidden && (
-        <span
-          className={cn(
-            'hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex',
-            isError
-              ? 'border-warning/25 bg-warning/10 text-warning'
-              : 'border-success/20 bg-success/10 text-success',
-          )}
-          role="status"
-        >
-          <span className={cn('size-1.5 rounded-full', isError ? 'bg-warning' : 'bg-success animate-pulse-ring')} />
-          {isError ? t('stale') : t('live')}
-          {updated && <span className="font-normal text-muted-foreground">· {t('updated', { time: updated })}</span>}
+      <span
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+          isError ? 'border-warning/25 bg-warning/10 text-warning' : 'border-success/20 bg-success/10 text-success',
+        )}
+        role="status"
+      >
+        <span className={cn('size-1.5 rounded-full', isError ? 'bg-warning' : 'bg-success animate-pulse-ring')} />
+        {isError ? t('stale') : t('live')}
+        {updated && <span className="font-normal text-muted-foreground">· {t('updated', { time: updated })}</span>}
+      </span>
+      {API_MODE === 'mock' && (
+        <span className="inline-flex items-center rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+          {t('demoData')}
         </span>
+      )}
+    </>
+  );
+
+  const actions = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {zones.length > 1 && (
+        <FilterMenu
+          icon={MapPin}
+          label={t('filter.zone')}
+          value={filter.zoneId}
+          allLabel={t('filter.allZones')}
+          options={zones.map((z) => ({ id: z.id, label: z.name }))}
+          onChange={(zoneId) =>
+            setFilter((f) => ({
+              zoneId,
+              // Keep the agent only while it still sits in the chosen zone.
+              agentId: zoneId && data?.filters?.agents.find((a) => a.id === f.agentId)?.zoneId !== zoneId ? undefined : f.agentId,
+            }))
+          }
+        />
+      )}
+      {(data?.filters?.agents.length ?? 0) > 1 && (
+        <FilterMenu
+          icon={Layers}
+          label={t('filter.agent')}
+          value={filter.agentId}
+          allLabel={t('filter.allAgents')}
+          options={agentOptions.map((a) => ({ id: a.id, label: a.hostname }))}
+          onChange={(agentId) => setFilter((f) => ({ ...f, agentId }))}
+        />
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -272,7 +360,7 @@ export default function DashboardPage() {
       <Button variant="secondary" size="icon" onClick={refetch} disabled={isFetching} aria-label={t('refresh')}>
         <RefreshCw className={cn('size-4', isFetching && 'animate-spin motion-reduce:animate-none')} />
       </Button>
-    </>
+    </div>
   );
 
   let body: ReactNode;
@@ -301,61 +389,46 @@ export default function DashboardPage() {
     body = <LoadingGrid />;
   } else {
     const k = data.kpis;
-    const online = data.agents.filter((a) => a.status === 'ONLINE');
-    const freeSlots = online.reduce((n, a) => n + Math.max(0, a.capacity - a.used), 0);
-    const failRate = k.launches ? Math.round((k.failedLaunches / k.launches) * 1000) / 10 : 0;
-    // A flat line says nothing, so the agents card only draws one when the count moved.
-    const agentsSeries = data.agentsOnlineSeries.filter((v): v is number => v !== null);
-    const agentsMoved = agentsSeries.some((v) => v !== agentsSeries[0]);
+    const ld = data.launchDuration;
+    const ok = k.launches - k.failedLaunches;
     body = (
       <div className={cn('space-y-5 transition-opacity duration-200', isFetching && 'opacity-80')}>
         {/* KPIs */}
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <StatCard
-            label={t('kpi.active')}
-            value={k.activeSessions}
-            icon={MonitorPlay}
-            primary
-            tone="gold"
-            series={data.concurrency}
-            hint={t('kpi.activeHint', { peak: k.peakConcurrent })}
-          />
-          <StatCard
-            label={t('kpi.launches')}
-            value={k.launches}
-            icon={Rocket}
-            tone="info"
-            series={data.activity.map((b) => b.ok + b.failed)}
-            hint={t(`kpi.launchesHint.${range}`)}
-          />
-          <StatCard
-            label={t('kpi.agents')}
-            value={k.agentsOnline}
-            suffix={`/ ${new Intl.NumberFormat(locale).format(k.agentsTotal)}`}
-            icon={Server}
-            tone={k.agentsOnline < k.agentsTotal ? 'warning' : 'success'}
-            series={agentsMoved ? agentsSeries : undefined}
-            hint={t('kpi.agentsHint', { free: freeSlots })}
-          />
-          <StatCard
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+          <KpiTile label={t('kpi.active')} value={num(k.activeSessions)} valueTone="brand" series={data.concurrency} />
+          <KpiTile label={t('kpi.peak')} value={num(k.peakConcurrent)} tone="info" series={data.concurrency} />
+          <KpiTile label={t('kpi.successful')} value={num(ok)} tone="success" series={data.activity.map((b) => b.ok)} />
+          <KpiTile
             label={t('kpi.failed')}
-            value={k.failedLaunches}
-            icon={TriangleAlert}
-            tone={k.failedLaunches > 0 ? 'error' : 'success'}
+            value={num(k.failedLaunches)}
+            tone="error"
+            valueTone={k.failedLaunches > 0 ? 'error' : undefined}
             series={data.activity.map((b) => b.failed)}
-            hint={t('kpi.failedHint', { rate: failRate })}
+          />
+          <KpiTile
+            label={t('kpi.agents')}
+            value={num(k.agentsOnline)}
+            suffix={`/ ${num(k.agentsTotal)}`}
+            valueTone={k.agentsOnline < k.agentsTotal ? 'warn' : undefined}
+            series={data.agentsOnlineSeries}
+          />
+          <KpiTile
+            label={t('kpi.p95')}
+            value={ld.p95 === null ? '—' : num(Math.round(ld.p95))}
+            suffix={ld.p95 === null ? undefined : t('units.secondsShort')}
+            tone="info"
+            series={ld.series.map((b) => b.p95)}
           />
         </div>
 
-        {/* Activity + resources */}
+        {/* Launches + resources */}
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel
-            title={t('cards.activity.title')}
-            subtitle={t('cards.activity.subtitle')}
+            title={t(`cards.activity.title.${range}`)}
             aside={
               <>
-                <LegendDot color={SERIES.brand} label={t('legend.succeeded')} />
-                <LegendDot color={SERIES.error} label={t('legend.failed')} />
+                <LegendDot color={SERIES.brand} label={t('legend.successfulCount', { n: ok })} />
+                <LegendDot color={SERIES.error} label={t('legend.failedCount', { n: k.failedLaunches })} />
               </>
             }
           >
@@ -363,7 +436,6 @@ export default function DashboardPage() {
           </Panel>
           <Panel
             title={t('cards.resources.title')}
-            subtitle={t('cards.resources.subtitle')}
             aside={
               <>
                 <LegendDot color={SERIES.brand} label={t('legend.cpu')} />
@@ -376,42 +448,52 @@ export default function DashboardPage() {
           </Panel>
         </div>
 
-        {/* Protocols, launch time, capacity */}
+        {/* Failures, utilization, latency */}
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          <Panel title={t('cards.protocols.title')} subtitle={t('cards.protocols.subtitle')} center>
-            <ProtocolDonut report={data} />
+          <Panel title={t('cards.failures.title')} subtitle={t('cards.failures.subtitle')}>
+            <FailureBars failures={data.failures ?? []} />
+          </Panel>
+          <Panel
+            title={t('cards.utilization.title')}
+            subtitle={t('cards.utilization.subtitle')}
+            aside={
+              <>
+                <LegendDot color={SERIES.brand} label={t('legend.cpu')} />
+                <LegendDot color={SERIES.info} label={t('legend.memory')} />
+              </>
+            }
+          >
+            <UtilizationBars agents={data.agents} />
+            {data.agents.length > UTILIZATION_SHOWN && (
+              <Button asChild variant="ghost" size="sm" className="mt-3">
+                <Link href="/infrastructure/agents">{t('cards.utilization.viewAll')}</Link>
+              </Button>
+            )}
           </Panel>
           <Panel
             title={t('cards.launch.title')}
             subtitle={t('cards.launch.subtitle')}
+            className="md:col-span-2 xl:col-span-1"
             aside={
-              data.launchDuration.samples > 0 && (
+              ld.samples > 0 && (
                 <>
-                  <LegendDot color={SERIES.brand} label={t('legend.p50')} />
-                  <LegendDot color={SERIES.warn} label={t('legend.p95')} dashed />
+                  <LegendDot color={SERIES.brand} label={t('legend.p50Short')} />
+                  <LegendDot color={SERIES.info} label={t('legend.p95Short')} />
                 </>
               )
             }
           >
-            {data.launchDuration.samples > 0 && (
-              <div className="mb-3 flex gap-4">
-                <Figure label={t('legend.p50')} value={duration(data.launchDuration.p50 ?? 0)} />
-                <Figure label={t('legend.p95')} value={duration(data.launchDuration.p95 ?? 0)} />
-              </div>
-            )}
             <LaunchChart report={data} />
           </Panel>
-          <Panel
-            title={t('cards.capacity.title')}
-            subtitle={t('cards.capacity.subtitle')}
-            className="md:col-span-2 xl:col-span-1"
-            aside={
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/infrastructure/agents">{t('cards.capacity.viewAll')}</Link>
-              </Button>
-            }
-          >
-            <CapacityBars agents={data.agents} />
+        </div>
+
+        {/* Protocols + recent events */}
+        <div className="grid gap-5 xl:grid-cols-3">
+          <Panel title={t('cards.protocols.title')} center>
+            <ProtocolDonut report={data} />
+          </Panel>
+          <Panel title={t('cards.events.title')} className="xl:col-span-2">
+            <EventsTable report={data} />
           </Panel>
         </div>
 
@@ -439,18 +521,13 @@ export default function DashboardPage() {
             <BarRank items={data.topTargets} />
           </Panel>
         </div>
-
-        {/* Recent events */}
-        <Panel title={t('cards.events.title')} subtitle={t('cards.events.subtitle')}>
-          <EventsTable report={data} />
-        </Panel>
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t('title')} description={t('subtitle')} actions={actions} />
+      <PageHeader title={t('title')} titleAside={badges} actions={actions} />
       {body}
     </div>
   );
