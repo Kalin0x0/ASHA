@@ -38,6 +38,44 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.15',
+    date: '2026-12-17',
+    title: {
+      en: 'Monitoring filters and failure reasons',
+      de: 'Monitoring-Filter und Fehlergründe',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'The monitoring page has a new layout: six compact figures with trend lines at the top, then launches per hour, resource trends, failure reasons, agent utilization, launch latency, protocols and recent events.',
+          de: 'Die Monitoring-Seite hat ein neues Layout: oben sechs kompakte Kennzahlen mit Verlaufslinie, darunter Starts pro Stunde, Ressourcenverlauf, Fehlergründe, Agent-Auslastung, Startlatenz, Protokolle und die letzten Ereignisse.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'You can narrow the monitoring page to one zone or one agent.',
+          de: 'Die Monitoring-Seite lässt sich auf eine Zone oder einen Agent eingrenzen.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Failed launches are grouped by cause, such as a timeout, no available agent or a sign-in problem.',
+          de: 'Fehlgeschlagene Starts werden nach Ursache gruppiert, etwa Zeitüberschreitung, kein verfügbarer Agent oder ein Anmeldeproblem.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Failed launches are counted again once their session has been cleaned up. Before, the count stayed at zero.',
+          de: 'Fehlgeschlagene Starts werden auch dann gezählt, wenn ihre Sitzung schon aufgeräumt wurde. Vorher blieb die Zahl bei null.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.14',
     date: '2026-12-16',
     title: {
