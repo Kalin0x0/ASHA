@@ -68,6 +68,11 @@
       "targets": {
         "title": "Top-Workspaces und -Server",
         "subtitle": "Nach gestarteten Sitzungen"
+      },
+      "slots": {
+        "title": "Freie Sitzungsplätze",
+        "subtitle": "Platz für neue Sitzungen je Agent (online)",
+        "total": "{free, number} von {capacity, number} frei"
       }
     },
     "legend": {
@@ -140,7 +145,8 @@
       "endings": "In diesem Zeitraum wurde keine Sitzung beendet.",
       "agents": "Noch keine Agents registriert.",
       "events": "In diesem Zeitraum ist nichts passiert.",
-      "failures": "Im Zeitraum ist kein Start fehlgeschlagen."
+      "failures": "Im Zeitraum ist kein Start fehlgeschlagen.",
+      "slots": "Kein Agent online, der seine Sitzungskapazität meldet."
     },
     "aria": {
       "activity": "Balkendiagramm: {total, number} Starts im Zeitraum, davon {failed, number} fehlgeschlagen.",
@@ -166,6 +172,16 @@
       "image": "Image",
       "network": "Netzwerk",
       "other": "Sonstiges"
+    },
+    "slots": {
+      "free": "{free, number} frei",
+      "full": "Voll",
+      "aria": "{host}: {free, number} von {capacity, number} Sitzungsplätzen frei"
+    },
+    "telemetry": {
+      "label": "Nicht gemeldet",
+      "gpu": "GPU: keine GPU-Werte in diesem Zeitraum",
+      "storage": "Speicher: Agents melden noch keine Plattenbelegung"
     }
   },
   "gauges": {

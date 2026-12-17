@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleDashed } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useId, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -546,6 +547,71 @@ export function FailureBars({ failures }: { failures: NonNullable<ApiMonitoringR
             />
           </div>
           <span className="w-8 shrink-0 text-end font-medium tnum text-foreground">{num(f.count)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ── Free session slots: headroom for new sessions on each online agent ───────
+export function SlotBars({ agents }: { agents: ApiMonitoringReport['agents'] }) {
+  const t = useTranslations('dashboard.monitoring');
+  const rows = agents
+    .filter((a) => a.status === 'ONLINE' && a.capacity > 0)
+    .map((a) => ({ id: a.id, hostname: a.hostname, capacity: a.capacity, free: Math.max(0, a.capacity - a.used) }))
+    .sort((x, y) => y.free - x.free);
+  if (rows.length === 0) return <ChartEmpty height={176}>{t('empty.slots')}</ChartEmpty>;
+  const free = rows.reduce((n, r) => n + r.free, 0);
+  const capacity = rows.reduce((n, r) => n + r.capacity, 0);
+  return (
+    <div className="flex flex-col gap-3.5">
+      <p className="text-[13px] font-medium tnum text-foreground">{t('cards.slots.total', { free, capacity })}</p>
+      <ul className="flex flex-col gap-3">
+        {rows.slice(0, 6).map((r) => {
+          // Little headroom reads as a warning; a full agent names it outright.
+          const tight = r.free / r.capacity <= 0.2;
+          return (
+            <li key={r.id} className="flex items-center gap-3 text-[13px]">
+              <span className="w-32 shrink-0 truncate text-foreground/90" dir="ltr">
+                {r.hostname}
+              </span>
+              <div
+                role="meter"
+                aria-label={t('slots.aria', { host: r.hostname, free: r.free, capacity: r.capacity })}
+                aria-valuemin={0}
+                aria-valuemax={r.capacity}
+                aria-valuenow={r.free}
+                className="h-3 flex-1 overflow-hidden rounded-sm bg-[var(--muted)]"
+              >
+                <div
+                  className="h-full rounded-sm transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                  style={{ width: `${(r.free / r.capacity) * 100}%`, background: tight ? SERIES.warn : SERIES.success }}
+                />
+              </div>
+              <span className={cn('w-16 shrink-0 text-end font-medium tnum', r.free === 0 ? 'text-warning' : 'text-foreground')}>
+                {r.free === 0 ? t('slots.full') : t('slots.free', { free: r.free })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Resource series this deployment cannot draw yet — named, not silently missing. */
+export function TelemetryGaps({ report }: { report: ApiMonitoringReport }) {
+  const t = useTranslations('dashboard.monitoring');
+  const gaps = [...(report.resources.some((r) => r.gpu !== null) ? [] : [t('telemetry.gpu')]), t('telemetry.storage')];
+  return (
+    <ul aria-label={t('telemetry.label')} className="mt-3 flex flex-wrap gap-2">
+      {gaps.map((g) => (
+        <li
+          key={g}
+          className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-border px-2.5 py-1 text-[11px] text-muted-foreground"
+        >
+          <CircleDashed aria-hidden className="size-3 shrink-0" />
+          {g}
         </li>
       ))}
     </ul>

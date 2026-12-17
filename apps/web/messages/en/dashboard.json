@@ -68,6 +68,11 @@
       "targets": {
         "title": "Top workspaces and servers",
         "subtitle": "By sessions launched"
+      },
+      "slots": {
+        "title": "Free session slots",
+        "subtitle": "Room for new sessions on each online agent",
+        "total": "{free, number} of {capacity, number} free"
       }
     },
     "legend": {
@@ -140,7 +145,8 @@
       "endings": "No session ended in this range.",
       "agents": "No agents enrolled yet.",
       "events": "Nothing happened in this range.",
-      "failures": "No launch failed in this range."
+      "failures": "No launch failed in this range.",
+      "slots": "No online agent reports its session capacity."
     },
     "aria": {
       "activity": "Bar chart: {total, number} launches in this range, {failed, number} failed.",
@@ -166,6 +172,16 @@
       "image": "Image",
       "network": "Network",
       "other": "Other"
+    },
+    "slots": {
+      "free": "{free, number} free",
+      "full": "Full",
+      "aria": "{host}: {free, number} of {capacity, number} session slots free"
+    },
+    "telemetry": {
+      "label": "Not reported",
+      "gpu": "GPU: no GPU values in this range",
+      "storage": "Storage: agents do not report disk usage yet"
     }
   },
   "gauges": {
