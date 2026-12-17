@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { prisma } from '@asha/db';
-import { ACTIVE_STATUSES, type MonitoringRange, aggregate, windowFor } from './monitoring';
+import { ACTIVE_STATUSES, type MonitoringFilter, type MonitoringRange, aggregate, fleetSamples, windowFor } from './monitoring';
 
 // Upper bound on rows a monitoring view loads; 30 days of a busy org stays well below it.
 const MONITORING_SESSION_CAP = 20_000;
@@ -205,15 +205,46 @@ export class ReportingService {
     };
   }
 
-  /** Everything the monitoring dashboard draws, bucketed over one range. */
-  async monitoring(orgId: string, range: MonitoringRange) {
+  /**
+   * Everything the monitoring dashboard draws, bucketed over one range. A zone
+   * or agent narrows sessions, agents and resource samples alike; ids that don't
+   * belong to the org simply match nothing.
+   */
+  async monitoring(orgId: string, range: MonitoringRange, filter: MonitoringFilter = {}) {
     const now = Date.now();
     const since = new Date(windowFor(range, now).start);
+    const narrowed = Boolean(filter.zoneId || filter.agentId);
 
-    const [sessions, agents, samples, gpus] = await Promise.all([
+    const [allAgents, zones] = await Promise.all([
+      prisma.agent.findMany({
+        where: { orgId },
+        select: {
+          id: true,
+          zoneId: true,
+          hostname: true,
+          status: true,
+          maxSessions: true,
+          currentSessions: true,
+          loadPercent: true,
+          memTotalMb: true,
+          memFreeMb: true,
+          lastHeartbeatAt: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.deploymentZone.findMany({ where: { orgId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    ]);
+    const agents = allAgents.filter(
+      (a) => (!filter.zoneId || a.zoneId === filter.zoneId) && (!filter.agentId || a.id === filter.agentId),
+    );
+    const agentIds = agents.map((a) => a.id);
+
+    const [sessions, samples, gpus] = await Promise.all([
       prisma.session.findMany({
         where: {
           orgId,
+          ...(filter.zoneId && { zoneId: filter.zoneId }),
+          ...(filter.agentId && { agentId: filter.agentId }),
           OR: [
             { createdAt: { gte: since } },
             { destroyedAt: { gte: since } },
@@ -238,26 +269,18 @@ export class ReportingService {
         orderBy: { createdAt: 'desc' },
         take: MONITORING_SESSION_CAP,
       }),
-      prisma.agent.findMany({
-        where: { orgId },
-        select: {
-          id: true,
-          hostname: true,
-          status: true,
-          maxSessions: true,
-          currentSessions: true,
-          loadPercent: true,
-          memTotalMb: true,
-          memFreeMb: true,
-          lastHeartbeatAt: true,
-          updatedAt: true,
-        },
-      }),
-      prisma.metricSample.findMany({
-        where: { orgId, scope: 'system', sampledAt: { gte: since } },
-        select: { metric: true, value: true, sampledAt: true },
-      }),
-      prisma.gpuDevice.findMany({ where: { agent: { orgId } }, select: { inUse: true } }),
+      narrowed
+        ? prisma.metricSample
+            .findMany({
+              where: { orgId, scope: 'agent', refId: { in: agentIds }, sampledAt: { gte: since } },
+              select: { metric: true, value: true, sampledAt: true, refId: true },
+            })
+            .then(fleetSamples)
+        : prisma.metricSample.findMany({
+            where: { orgId, scope: 'system', sampledAt: { gte: since } },
+            select: { metric: true, value: true, sampledAt: true },
+          }),
+      prisma.gpuDevice.findMany({ where: { agent: { orgId }, agentId: { in: agentIds } }, select: { inUse: true } }),
     ]);
 
     const serverIds = [...new Set(sessions.map((s) => s.serverId).filter(Boolean))] as string[];
@@ -265,15 +288,25 @@ export class ReportingService {
       ? await prisma.server.findMany({ where: { orgId, id: { in: serverIds } }, select: { id: true, hostname: true } })
       : [];
 
-    return aggregate({
-      range,
-      now,
-      sessions,
-      agents,
-      samples,
-      serverNames: new Map(servers.map((s) => [s.id, s.hostname])),
-      gpu: { total: gpus.length, inUse: gpus.filter((g) => g.inUse).length },
-    });
+    return {
+      ...aggregate({
+        range,
+        now,
+        sessions,
+        agents,
+        samples,
+        serverNames: new Map(servers.map((s) => [s.id, s.hostname])),
+        gpu: { total: gpus.length, inUse: gpus.filter((g) => g.inUse).length },
+      }),
+      filters: {
+        zoneId: filter.zoneId ?? null,
+        agentId: filter.agentId ?? null,
+        zones,
+        agents: allAgents
+          .map((a) => ({ id: a.id, hostname: a.hostname, zoneId: a.zoneId }))
+          .sort((a, b) => a.hostname.localeCompare(b.hostname)),
+      },
+    };
   }
 
   /** Recent audit-log entries (most recent first) with faceted filters. */

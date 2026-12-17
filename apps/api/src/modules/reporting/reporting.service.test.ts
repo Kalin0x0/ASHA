@@ -10,6 +10,7 @@ const { prismaMock } = vi.hoisted(() => ({
     metricSample: { findMany: vi.fn() },
     gpuDevice: { findMany: vi.fn() },
     server: { findMany: vi.fn() },
+    deploymentZone: { findMany: vi.fn() },
   },
 }));
 
@@ -102,15 +103,48 @@ describe('ReportingService', () => {
     prismaMock.metricSample.findMany.mockResolvedValue([]);
     prismaMock.gpuDevice.findMany.mockResolvedValue([]);
     prismaMock.server.findMany.mockResolvedValue([{ id: 'srv1', hostname: 'win-ops' }]);
+    prismaMock.deploymentZone.findMany.mockResolvedValue([{ id: 'z1', name: 'Frankfurt' }]);
 
     const res = await svc.monitoring('org1', '7d');
     expect(prismaMock.session.findMany.mock.calls[0][0].where.orgId).toBe('org1');
     expect(prismaMock.agent.findMany.mock.calls[0][0].where).toEqual({ orgId: 'org1' });
     expect(prismaMock.metricSample.findMany.mock.calls[0][0].where).toMatchObject({ orgId: 'org1', scope: 'system' });
-    expect(prismaMock.gpuDevice.findMany.mock.calls[0][0].where).toEqual({ agent: { orgId: 'org1' } });
+    expect(prismaMock.deploymentZone.findMany.mock.calls[0][0].where).toEqual({ orgId: 'org1' });
+    expect(prismaMock.gpuDevice.findMany.mock.calls[0][0].where).toEqual({ agent: { orgId: 'org1' }, agentId: { in: [] } });
     expect(prismaMock.server.findMany.mock.calls[0][0].where).toEqual({ orgId: 'org1', id: { in: ['srv1'] } });
     expect(res.buckets).toHaveLength(28);
     expect(res.kpis.activeSessions).toBe(1);
     expect(res.topTargets).toEqual([{ name: 'win-ops', kind: 'server', sessions: 1 }]);
+    expect(res.filters).toEqual({ zoneId: null, agentId: null, zones: [{ id: 'z1', name: 'Frankfurt' }], agents: [] });
+  });
+
+  it('narrows the monitoring report to one zone and reads per-agent samples', async () => {
+    const seen = new Date();
+    prismaMock.session.findMany.mockResolvedValue([]);
+    prismaMock.agent.findMany.mockResolvedValue([
+      { id: 'a1', zoneId: 'z1', hostname: 'fra-1', status: 'ONLINE', maxSessions: 4, currentSessions: 1, loadPercent: 30, memTotalMb: 100, memFreeMb: 50, lastHeartbeatAt: seen, updatedAt: seen },
+      { id: 'a2', zoneId: 'z2', hostname: 'nyc-1', status: 'ONLINE', maxSessions: 4, currentSessions: 0, loadPercent: 10, memTotalMb: 100, memFreeMb: 90, lastHeartbeatAt: seen, updatedAt: seen },
+    ]);
+    prismaMock.deploymentZone.findMany.mockResolvedValue([]);
+    prismaMock.metricSample.findMany.mockResolvedValue([
+      { metric: 'cpu', value: 30, sampledAt: seen, refId: 'a1' },
+    ]);
+    prismaMock.gpuDevice.findMany.mockResolvedValue([]);
+    prismaMock.server.findMany.mockResolvedValue([]);
+
+    const res = await svc.monitoring('org1', '24h', { zoneId: 'z1' });
+    const sessionWhere = prismaMock.session.findMany.mock.calls[0][0].where;
+    expect(sessionWhere).toMatchObject({ orgId: 'org1', zoneId: 'z1' });
+    expect(sessionWhere.agentId).toBeUndefined();
+    expect(prismaMock.metricSample.findMany.mock.calls[0][0].where).toMatchObject({
+      orgId: 'org1',
+      scope: 'agent',
+      refId: { in: ['a1'] },
+    });
+    expect(res.agents.map((a) => a.hostname)).toEqual(['fra-1']);
+    expect(res.kpis.agentsTotal).toBe(1);
+    expect(res.agentsOnlineSeries.filter((v) => v !== null)).toEqual([1]);
+    expect(res.filters.agents.map((a) => a.hostname)).toEqual(['fra-1', 'nyc-1']);
+    expect(res.filters.zoneId).toBe('z1');
   });
 });
