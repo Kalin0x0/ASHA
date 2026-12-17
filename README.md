@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.17** — KPI tiles with no activity in the range show a grey baseline instead of a coloured line halfway up.
 - **1.3.16** — New colour scheme in royal violet with aubergine black (dark) and warm ivory (light); clearer active menu entry and tables, dimmed admin wallpaper, always-visible Launch button on workspace cards, and a full-width monitoring page with free session slots per agent.
 - **1.3.15** — Monitoring page in the new layout with zone and agent filters, failure reasons, agent utilization and launch latency; failed launches are counted correctly again.
 - **1.3.14** — Monitoring dashboard: KPIs, session activity, resource trends, protocols, launch time, agent capacity, concurrency, session endings, top targets and recent events over 24 h / 7 d / 30 d; fleet metrics sampled every five minutes.

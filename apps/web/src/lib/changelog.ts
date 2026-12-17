@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.17',
+    date: '2026-12-17',
+    title: {
+      en: 'Clearer KPI tiles',
+      de: 'Klarere KPI-Kacheln',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'A KPI tile with no activity in the selected range, such as Failed launches at zero, now shows a grey line along the bottom instead of a coloured line halfway up that looked like a steady failure rate.',
+          de: 'Eine KPI-Kachel ohne Aktivität im gewählten Zeitraum, etwa „Fehlgeschlagene Starts“ bei null, zeigt jetzt eine graue Linie am unteren Rand statt einer farbigen Linie auf halber Höhe, die wie eine dauerhafte Fehlerrate aussah.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.16',
     date: '2026-12-17',
     title: {
