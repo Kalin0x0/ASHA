@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { type AuthUser, CurrentUser, RequirePermissions } from '../../common/decorators';
-import { parseRange } from './monitoring';
+import { parseId, parseRange } from './monitoring';
 import { ReportingService } from './reporting.service';
 
 /** Parse an optional integer query param; non-numeric → undefined (service default applies). */
@@ -72,8 +72,13 @@ export class ReportingController {
   /** Monitoring dashboard: KPIs, bucketed series, agent capacity and recent events. */
   @RequirePermissions('REPORTING_VIEW')
   @Get('monitoring')
-  monitoring(@CurrentUser() user: AuthUser, @Query('range') range?: string) {
-    return this.reporting.monitoring(user.orgId, parseRange(range));
+  monitoring(
+    @CurrentUser() user: AuthUser,
+    @Query('range') range?: string,
+    @Query('zone') zone?: string,
+    @Query('agent') agent?: string,
+  ) {
+    return this.reporting.monitoring(user.orgId, parseRange(range), { zoneId: parseId(zone), agentId: parseId(agent) });
   }
 
   @RequirePermissions('AUDIT_VIEW')

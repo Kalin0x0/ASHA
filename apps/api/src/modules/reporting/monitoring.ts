@@ -17,6 +17,16 @@ export function parseRange(v?: string): MonitoringRange {
   return v === '7d' || v === '30d' ? v : '24h';
 }
 
+export interface MonitoringFilter {
+  zoneId?: string;
+  agentId?: string;
+}
+
+/** Ids are cuids; anything else is dropped rather than passed on to a query. */
+export function parseId(v?: string): string | undefined {
+  return v && /^[a-z0-9]{8,40}$/i.test(v) ? v : undefined;
+}
+
 export const ACTIVE_STATUSES = ACTIVE_SESSION_STATUSES;
 
 export interface Window {
@@ -81,6 +91,37 @@ export interface SampleRow {
   sampledAt: Date;
 }
 
+/** A per-agent sample (scope `agent`), written alongside the fleet-wide one. */
+export interface AgentSampleRow extends SampleRow {
+  refId: string | null;
+}
+
+/**
+ * Folds per-agent samples into one fleet sample per tick, so a view narrowed to
+ * a zone or an agent draws the same series as the unfiltered one: cpu/mem/gpu
+ * averaged over the agents sampled at that tick, plus how many agents reported.
+ */
+export function fleetSamples(rows: AgentSampleRow[]): SampleRow[] {
+  const ticks = new Map<number, { agents: Set<string>; sums: Map<string, { sum: number; n: number }> }>();
+  for (const r of rows) {
+    const key = r.sampledAt.getTime();
+    const tick = ticks.get(key) ?? { agents: new Set<string>(), sums: new Map() };
+    if (r.refId) tick.agents.add(r.refId);
+    const acc = tick.sums.get(r.metric) ?? { sum: 0, n: 0 };
+    acc.sum += r.value;
+    acc.n += 1;
+    tick.sums.set(r.metric, acc);
+    ticks.set(key, tick);
+  }
+  const out: SampleRow[] = [];
+  for (const [key, tick] of ticks) {
+    const sampledAt = new Date(key);
+    out.push({ metric: 'agents_online', value: tick.agents.size, sampledAt });
+    for (const [metric, acc] of tick.sums) out.push({ metric, value: acc.sum / acc.n, sampledAt });
+  }
+  return out;
+}
+
 export type EventType = 'launched' | 'ended' | 'failed' | 'agent_down';
 export type Severity = 'info' | 'warning' | 'error';
 
@@ -98,6 +139,35 @@ export interface MonitoringEvent {
 }
 
 const isActive = (status: string) => (ACTIVE_STATUSES as readonly string[]).includes(status);
+
+/**
+ * A launch failed when the session errored, or when it was torn down without
+ * ever running and left an error behind. The reaper moves ERROR sessions on to
+ * DESTROYED, so the status alone misses most failures.
+ */
+export function isFailedLaunch(s: SessionRow): boolean {
+  if (s.status === 'ERROR') return true;
+  if (s.startedAt || isActive(s.status)) return false;
+  return s.errorMessage !== null || s.terminationReason === 'launch_timeout';
+}
+
+export type FailureReason = 'timeout' | 'no_agent' | 'unavailable' | 'authentication' | 'image' | 'network' | 'other';
+
+const FAILURE_PATTERNS: Array<[FailureReason, RegExp]> = [
+  ['no_agent', /\bno (?:deployment |online |healthy )?agent|without (?:an? )?agent/i],
+  ['timeout', /timed? ?out|timeout|deadline/i],
+  ['unavailable', /temporarily unavailable|message bus|service unavailable/i],
+  ['authentication', /auth|credential|password|log ?in|logon|access denied|permission denied|unauthori[sz]ed|forbidden/i],
+  ['image', /\bimage\b|\bpull|manifest|registry/i],
+  ['network', /connect|refused|unreachable|network|\bdns\b|resolve|econn|ehost|socket/i],
+];
+
+/** Groups free-text launch errors into a handful of reasons a chart can rank. */
+export function failureReason(s: Pick<SessionRow, 'errorMessage' | 'terminationReason'>): FailureReason {
+  if (s.terminationReason === 'launch_timeout') return 'timeout';
+  const msg = s.errorMessage ?? '';
+  return FAILURE_PATTERNS.find(([, re]) => re.test(msg))?.[0] ?? 'other';
+}
 
 /** When the session stopped holding a desktop, or `now` while it still does. */
 function endOf(s: SessionRow, now: number): number {
@@ -157,7 +227,7 @@ export function aggregate(input: {
     if (i < 0) continue;
     const slot = activity[i];
     if (!slot) continue;
-    if (s.status === 'ERROR') slot.failed += 1;
+    if (isFailedLaunch(s)) slot.failed += 1;
     else slot.ok += 1;
   }
 
@@ -187,9 +257,14 @@ export function aggregate(input: {
 
   const endings = new Map<string, number>();
   const lengths: number[] = [];
+  const failures = new Map<FailureReason, number>();
   for (const s of sessions) {
-    if (s.status === 'ERROR' && inWindow(s.createdAt)) {
-      endings.set('failed', (endings.get('failed') ?? 0) + 1);
+    if (isFailedLaunch(s)) {
+      if (inWindow(s.createdAt)) {
+        endings.set('failed', (endings.get('failed') ?? 0) + 1);
+        const reason = failureReason(s);
+        failures.set(reason, (failures.get(reason) ?? 0) + 1);
+      }
       continue;
     }
     if (!inWindow(s.destroyedAt)) continue;
@@ -241,7 +316,7 @@ export function aggregate(input: {
       target: targetName(s),
     };
     if (inWindow(s.createdAt)) {
-      const failed = s.status === 'ERROR';
+      const failed = isFailedLaunch(s);
       events.push({
         ...base,
         id: `${s.id}:start`,
@@ -252,7 +327,7 @@ export function aggregate(input: {
         detail: failed ? s.errorMessage?.slice(0, 160) ?? null : null,
       });
     }
-    if (s.status !== 'ERROR' && inWindow(s.destroyedAt) && s.destroyedAt) {
+    if (!isFailedLaunch(s) && inWindow(s.destroyedAt) && s.destroyedAt) {
       const from = (s.startedAt ?? s.createdAt).getTime();
       events.push({
         ...base,
@@ -283,7 +358,7 @@ export function aggregate(input: {
   events.sort((a, b) => b.at.localeCompare(a.at));
 
   const online = agents.filter((a) => a.status === 'ONLINE');
-  const failedLaunches = launched.filter((s) => s.status === 'ERROR').length;
+  const failedLaunches = launched.filter(isFailedLaunch).length;
 
   return {
     range,
@@ -314,6 +389,7 @@ export function aggregate(input: {
       samples: allDurations.length,
     },
     endings: [...endings.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+    failures: [...failures.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
     topTargets: [...targets.values()].sort((a, b) => b.sessions - a.sessions).slice(0, 6),
     agents: agents
       .map((a) => ({
