@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../apps/web/public/asha-logo.svg" alt="ASHA" width="120" height="120" />
+<img src="brand/asha-logo.png" alt="ASHA" width="120" />
 
 # Installing Asha
 
