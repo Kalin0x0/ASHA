@@ -45,7 +45,7 @@ export function AuthShowcase({
       />
 
       <div className="relative hidden items-center gap-3 lg:flex">
-        <AshaMark className="size-11 rounded-xl shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)] ring-1 ring-champagne-500/40" />
+        <AshaMark className="size-11 drop-shadow-[0_6px_14px_rgb(var(--brand-rgb)/0.45)]" />
         <span className="font-display text-xl font-semibold tracking-[0.08em] text-white">ASHA</span>
       </div>
 

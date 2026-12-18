@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { ASHA_MARK_SRC } from '@/components/brand/logo';
 import { Card } from '@/components/ui/card';
 
 export function ComingSoon({
@@ -25,10 +26,10 @@ export function ComingSoon({
         {/* Icon stack */}
         <div className="relative flex items-end justify-center animate-float">
           <Image
-            src="/asha-logo.png"
+            src={ASHA_MARK_SRC}
             alt=""
-            width={512}
-            height={512}
+            width={320}
+            height={320}
             unoptimized
             className="size-[60px] opacity-20"
           />

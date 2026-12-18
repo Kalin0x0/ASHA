@@ -27,25 +27,25 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [
-        { url: '/favicon.ico', sizes: '48x48' },
-        { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
-        { url: '/icon-512.png', type: 'image/png', sizes: '512x512' },
+        { url: '/favicon.ico?v=2', sizes: '48x48' },
+        { url: '/icon-192.png?v=2', type: 'image/png', sizes: '192x192' },
+        { url: '/icon-512.png?v=2', type: 'image/png', sizes: '512x512' },
       ],
-      apple: '/apple-touch-icon.png',
-      shortcut: '/favicon.ico',
+      apple: '/apple-touch-icon.png?v=2',
+      shortcut: '/favicon.ico?v=2',
     },
     openGraph: {
       title: 'Asha — Container Streaming Platform',
       description: t('description'),
       siteName: 'Asha',
-      images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Asha' }],
+      images: [{ url: '/og-image.png?v=2', width: 1200, height: 630, alt: 'Asha' }],
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
       title: 'Asha — Container Streaming Platform',
       description: t('description'),
-      images: ['/og-image.png'],
+      images: ['/og-image.png?v=2'],
     },
   };
 }
