@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.20',
+    date: '2026-12-19',
+    title: {
+      en: 'Logo with wordmark',
+      de: 'Logo mit Schriftzug',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'The logo now shows the emblem and the ASHA wordmark as one piece: in the sidebar, on the sign-in page, in the desktop menu bar and on the offline page. The wordmark is white in dark mode and aubergine in light mode. Link previews use the same logo.',
+          de: 'Das Logo zeigt Emblem und ASHA-Schriftzug jetzt als ein Stück: in der Seitenleiste, auf der Anmeldeseite, in der Menüleiste des Desktop-Modus und auf der Offline-Seite. Der Schriftzug ist im dunklen Modus weiß, im hellen aubergine. Link-Vorschauen nutzen dasselbe Logo.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.19',
     date: '2026-12-18',
     title: {
