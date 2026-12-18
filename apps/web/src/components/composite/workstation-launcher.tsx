@@ -169,7 +169,7 @@ export function WorkstationLauncher() {
           aria-hidden
         />
 
-        <div className="relative mx-auto max-w-[1500px] px-4 pb-6 pt-7 lg:px-8 lg:pt-8">
+        <div className="relative px-4 pb-6 pt-7 lg:px-8 lg:pt-8">
           {/* Identity + search share one tight baseline: headline on the start,
               the search command surface on the end — search IS the hero action. */}
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
@@ -223,7 +223,7 @@ export function WorkstationLauncher() {
       </div>
 
       {/* ── Body: open-sessions rail + category rail + content ─────────── */}
-      <div className="mx-auto max-w-[1500px] px-4 py-8 lg:px-8">
+      <div className="px-4 py-8 lg:px-8">
         <div className="flex gap-8">
           {/* Kasm-style left rail: the user's OPEN desktops (live preview +
               resume / stop / remove) sit at the top, the category navigator
@@ -299,7 +299,7 @@ export function WorkstationLauncher() {
                         {activeCategory ?? t('launcher.allWorkspacesHeading')}
                       </h2>
                     )}
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    <div className="grid-fill gap-5 [--grid-min:16rem]">
                       {others.map(renderCard)}
                     </div>
                   </section>

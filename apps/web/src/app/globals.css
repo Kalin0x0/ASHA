@@ -761,6 +761,13 @@
    UTILITIES — backgrounds, grain, animations
    ============================================================================ */
 @layer utilities {
+  /* Card collections fill the row: as many columns as fit, none narrower than
+     --grid-min, so wider screens add columns instead of stretching cards. */
+  .grid-fill {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--grid-min, 20rem)), 1fr));
+  }
+
   /* Animated aurora mesh — aubergine base with violet blooms and one faint
      champagne glow low on the right. */
   .bg-aurora {

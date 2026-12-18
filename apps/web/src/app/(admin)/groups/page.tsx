@@ -36,7 +36,7 @@ export default function GroupsPage() {
         <StatCard label={t('groups.stats.memberships')} value={assignments} icon={UsersIcon} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid-fill gap-4">
         {groups.map((g) => (
           <Card key={g.name} elevation={1}>
             <CardContent className="flex items-center justify-between gap-3 p-5">
