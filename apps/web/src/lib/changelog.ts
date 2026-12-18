@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.19',
+    date: '2026-12-18',
+    title: {
+      en: 'New logo',
+      de: 'Neues Logo',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'Asha has a new logo: a violet cypress with golden circuit branches and roots. It replaces the old emblem in the sidebar, on the sign-in page, in the browser tab, on the installed app icon and in link previews.',
+          de: 'Asha hat ein neues Logo: eine violette Zypresse mit goldenen Leiterbahn-Ästen und Wurzeln. Es ersetzt das alte Emblem in der Seitenleiste, auf der Anmeldeseite, im Browser-Tab, im Icon der installierten App und in Link-Vorschauen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.18',
     date: '2026-12-18',
     title: {
