@@ -57,7 +57,7 @@ export default function AgentsPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid-fill gap-4">
         {agents.map((agent) => (
           <AgentHealthCard key={agent.id} agent={agent} />
         ))}

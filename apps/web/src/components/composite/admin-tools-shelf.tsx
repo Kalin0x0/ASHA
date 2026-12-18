@@ -109,7 +109,7 @@ export function AdminToolsShelf() {
                         {tNav(`groups.${group.key}`)}
                       </h3>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+                    <div className="grid-fill gap-2 [--grid-min:6.5rem]">
                       {group.items.map((item) => {
                         const Icon = item.icon;
                         return (
