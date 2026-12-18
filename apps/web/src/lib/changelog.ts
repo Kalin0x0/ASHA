@@ -38,6 +38,30 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.18',
+    date: '2026-12-18',
+    title: {
+      en: 'Full width on every screen',
+      de: 'Volle Breite auf jedem Bildschirm',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'Asha now uses the full width of every screen. The workstation and the admin pages no longer sit in a centred column on wide and ultrawide monitors.',
+          de: 'Asha nutzt jetzt die volle Breite jedes Bildschirms. Die Workstation und die Admin-Seiten stehen auf breiten und ultrabreiten Monitoren nicht mehr in einer mittigen Spalte.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Workspace, agent, image, session and group cards and the admin tools add columns as the screen gets wider instead of growing larger.',
+          de: 'Karten für Workspaces, Agents, Images, Sitzungen und Gruppen sowie die Admin-Werkzeuge bekommen auf breiteren Bildschirmen mehr Spalten, statt größer zu werden.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.17',
     date: '2026-12-17',
     title: {
