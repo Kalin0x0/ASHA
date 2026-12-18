@@ -38,14 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
       title: 'Asha — Container Streaming Platform',
       description: t('description'),
       siteName: 'Asha',
-      images: [{ url: '/og-image.png?v=2', width: 1200, height: 630, alt: 'Asha' }],
+      images: [{ url: '/og-image.png?v=3', width: 1200, height: 630, alt: 'Asha' }],
       type: 'website',
     },
     twitter: {
       card: 'summary_large_image',
       title: 'Asha — Container Streaming Platform',
       description: t('description'),
-      images: ['/og-image.png?v=2'],
+      images: ['/og-image.png?v=3'],
     },
   };
 }

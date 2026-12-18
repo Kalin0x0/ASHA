@@ -1,4 +1,4 @@
-import { AshaMark } from '@/components/brand/logo';
+import { AshaLockup } from '@/components/brand/logo';
 import { WorkspaceStage } from '@/components/auth/workspace-stage';
 
 /**
@@ -44,9 +44,8 @@ export function AuthShowcase({
         style={{ background: 'linear-gradient(180deg, transparent, rgba(216,182,106,0.5), transparent)' }}
       />
 
-      <div className="relative hidden items-center gap-3 lg:flex">
-        <AshaMark className="size-11 drop-shadow-[0_6px_14px_rgb(var(--brand-rgb)/0.45)]" />
-        <span className="font-display text-xl font-semibold tracking-[0.08em] text-white">ASHA</span>
+      <div className="relative hidden items-center lg:flex">
+        <AshaLockup onDark className="h-12 drop-shadow-[0_6px_14px_rgb(var(--brand-rgb)/0.45)]" />
       </div>
 
       {/* Sized by the viewport's height too, so on a laptop the pitch below

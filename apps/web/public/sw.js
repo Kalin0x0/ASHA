@@ -15,7 +15,7 @@ const VERSION = 'asha-v43';
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 const OFFLINE_URL = '/offline';
-const PRECACHE = [OFFLINE_URL, '/manifest.webmanifest', '/asha-logo.png?v=2', '/icon-maskable.png?v=2', '/favicon.ico?v=2'];
+const PRECACHE = [OFFLINE_URL, '/manifest.webmanifest', '/asha-logo.png?v=2', '/asha-lockup.png', '/asha-lockup-ink.png', '/icon-maskable.png?v=2', '/favicon.ico?v=2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="brand/asha-logo.png" alt="ASHA" width="96" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/asha-lockup.png" />
+  <img src="brand/asha-lockup-ink.png" alt="ASHA" width="240" />
+</picture>
 
 # Sponsoring Asha
 
