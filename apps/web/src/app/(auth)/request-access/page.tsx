@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { AuthShowcase } from '@/components/auth/auth-showcase';
-import { AshaMark } from '@/components/brand/logo';
+import { AshaLockup } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { getAccountRequestConfig, submitAccountRequest } from '@/lib/api/endpoints';
@@ -105,9 +105,8 @@ export default function RequestAccessPage() {
 
       {/* ── Request panel ──────────────────────────────────────────────── */}
       <main className="bg-aurora relative order-1 flex min-h-dvh flex-col px-6 pb-6 pt-6 sm:px-10 lg:order-2">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <AshaMark className="size-9 rounded-lg" />
-          <span className="font-display text-lg font-semibold tracking-[0.08em]">ASHA</span>
+        <div className="flex items-center lg:hidden">
+          <AshaLockup className="h-9" />
         </div>
         <div className="mx-auto flex w-full max-w-[400px] flex-1 animate-fade-up flex-col justify-center py-10">
           {done ? (

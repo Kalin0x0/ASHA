@@ -4,7 +4,7 @@ import { LayoutDashboard, LogOut, ShieldCheck, UserCircle2 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { AshaMark } from '@/components/brand/logo';
+import { AshaLockup, AshaMark } from '@/components/brand/logo';
 import { BackgroundPicker } from '@/components/composite/background-picker';
 import { InstallButton } from '@/components/composite/install-button';
 import { LanguageSwitcher } from '@/components/composite/language-switcher';
@@ -61,8 +61,10 @@ export function MenuBar() {
             aria-label={t('desktop.menubar.systemMenu')}
             className="flex h-7 items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-secondary/70 ring-gold-focus"
           >
-            <AshaMark className="size-5" />
-            <span className="hidden font-display text-[13px] font-semibold tracking-tight sm:inline">Asha</span>
+            <AshaMark className="size-5 sm:hidden" />
+            <span className="hidden sm:inline-flex">
+              <AshaLockup className="h-5" />
+            </span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">

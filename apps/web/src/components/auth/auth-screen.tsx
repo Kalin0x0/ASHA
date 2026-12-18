@@ -1,4 +1,4 @@
-import { AshaMark } from '@/components/brand/logo';
+import { AshaLockup } from '@/components/brand/logo';
 import { AuthShowcase } from './auth-showcase';
 
 /**
@@ -18,9 +18,8 @@ export function AuthScreen({
     <div className="grid min-h-dvh w-full bg-anthracite-950 lg:grid-cols-[minmax(0,1.15fr)_minmax(440px,0.85fr)]">
       <AuthShowcase {...showcase} />
       <main className="bg-aurora relative order-1 flex min-h-dvh flex-col px-6 pb-6 pt-6 sm:px-10 lg:order-2">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <AshaMark className="size-9 rounded-lg" />
-          <span className="font-display text-lg font-semibold tracking-[0.06em]">ASHA</span>
+        <div className="flex items-center lg:hidden">
+          <AshaLockup className="h-9" />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[400px]">{children}</div>
