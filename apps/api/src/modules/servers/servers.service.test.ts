@@ -1,14 +1,26 @@
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prismaMock } = vi.hoisted(() => ({
-  prismaMock: {
-    server: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
-    deploymentZone: { findFirst: vi.fn() },
-  },
-}));
+const { prismaMock, PrismaMock } = vi.hoisted(() => {
+  // Stand-in for the real Prisma error class so `instanceof` in the service
+  // resolves against the same constructor the tests throw.
+  class PrismaClientKnownRequestError extends Error {
+    code: string;
+    constructor(message: string, opts: { code: string }) {
+      super(message);
+      this.code = opts.code;
+    }
+  }
+  return {
+    PrismaMock: { PrismaClientKnownRequestError },
+    prismaMock: {
+      server: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
+      deploymentZone: { findFirst: vi.fn() },
+    },
+  };
+});
 
-vi.mock('@asha/db', () => ({ prisma: prismaMock }));
+vi.mock('@asha/db', () => ({ prisma: prismaMock, Prisma: PrismaMock }));
 
 import { ServersService } from './servers.service';
 
@@ -61,6 +73,41 @@ describe('ServersService', () => {
     expect(prismaMock.server.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ orgId: 'org1', zoneId: 'z1' }) }),
     );
+  });
+
+  it('answers a duplicate hostname with 409 instead of a 500', async () => {
+    prismaMock.deploymentZone.findFirst.mockResolvedValue({ id: 'z1', orgId: 'org1' });
+    prismaMock.server.create.mockRejectedValue(
+      new PrismaMock.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002' }),
+    );
+    await expect(
+      svc.create('org1', 'u1', {
+        zoneId: 'z1',
+        hostname: 'srv1',
+        address: '10.0.0.1',
+        connectionType: 'RDP',
+        authMode: 'PASSWORD',
+        continuity: 'NONE',
+        maxSessions: 1,
+      }),
+    ).rejects.toMatchObject({ status: 409, message: expect.stringContaining('srv1') });
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('does not swallow other create failures', async () => {
+    prismaMock.deploymentZone.findFirst.mockResolvedValue({ id: 'z1', orgId: 'org1' });
+    prismaMock.server.create.mockRejectedValue(new Error('connection lost'));
+    await expect(
+      svc.create('org1', 'u1', {
+        zoneId: 'z1',
+        hostname: 'srv1',
+        address: '10.0.0.1',
+        connectionType: 'RDP',
+        authMode: 'PASSWORD',
+        continuity: 'NONE',
+        maxSessions: 1,
+      }),
+    ).rejects.toThrow('connection lost');
   });
 
   it('throws 404 updating a server in another org', async () => {
