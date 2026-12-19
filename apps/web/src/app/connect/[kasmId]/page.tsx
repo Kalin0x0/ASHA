@@ -64,7 +64,7 @@ import {
   type StreamCloseReason,
 } from '@/lib/observation';
 import { createWindowId } from '@/lib/observation-windows';
-import { credentialValues } from '@/lib/rdp-credentials';
+import { credentialValues, signInIsStale } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, remoteKeysym } from '@/lib/remote-keys';
@@ -151,6 +151,18 @@ type ViewState = 'connecting' | 'credentials' | 'connected' | 'disconnected' | '
 /** guacd's status for a logon the remote host refused (CLIENT_UNAUTHORIZED). */
 const GUAC_STATUS_UNAUTHORIZED = 0x0301;
 
+/**
+ * Answer guacd's `required`: one `argv` stream per parameter it asked for.
+ * The values go straight down the tunnel to guacd — Asha keeps no copy.
+ */
+function sendCredentials(client: GuacClient, requiredArgs: readonly string[], account: string, password: string) {
+  for (const [name, value] of credentialValues(requiredArgs, account, password)) {
+    const writer = new Guacamole.StringWriter(client.createArgumentValueStream('text/plain', name));
+    writer.sendText(value);
+    writer.sendEnd();
+  }
+}
+
 /** Full-viewport Guacamole (RDP/VNC/SSH) remote-desktop viewer. The proxy drives
  *  the guacd handshake server-side; here we just stream + relay input. */
 export default function ConnectPage() {
@@ -215,6 +227,12 @@ export default function ConnectPage() {
   const [requiredArgs, setRequiredArgs] = useState<string[] | null>(null);
   const credentialPromptRef = useRef(false);
   const connectedDuringPromptRef = useRef(false);
+  // When the form appeared, and the credentials a form answered too late are
+  // carried in to the fresh connection that replaces it (see submitCredentials).
+  const promptShownAtRef = useRef(0);
+  const pendingSignInRef = useRef<{ account: string; password: string } | null>(null);
+  // Hands the focus back to the paste sink once the form is gone.
+  const focusSinkRef = useRef<(() => void) | null>(null);
   // Performance mode = the "Windows optimization": wallpaper/effects OFF to save
   // bandwidth. Persisted; toggling it reconnects with the new RDP experience.
   const [perfMode, setPerfMode] = useState(
@@ -743,13 +761,15 @@ export default function ConnectPage() {
 
     credentialPromptRef.current = false;
     connectedDuringPromptRef.current = false;
+    promptShownAtRef.current = 0;
     setRequiredArgs(null);
 
     client.onstatechange = (s) => {
       if (s === 3) {
         // The sign-in form stays up until it is answered; submitting it picks
-        // the state up from here.
-        if (credentialPromptRef.current) {
+        // the state up from here. Same while carried-over credentials still
+        // wait for this connection to ask for them.
+        if (credentialPromptRef.current || pendingSignInRef.current) {
           connectedDuringPromptRef.current = true;
           return;
         }
@@ -769,10 +789,29 @@ export default function ConnectPage() {
     // and asks the person in front of the screen. Answered by submitCredentials.
     client.onrequired = (parameters) => {
       if (monitor) return;
-      credentialPromptRef.current = true;
       // A copy: Guacamole's parser empties and reuses this array for the next
       // instruction, so the reference alone renders a form with no fields.
-      setRequiredArgs([...parameters]);
+      const args = [...parameters];
+      // This connection replaces one whose form was answered too late: it gets
+      // the credentials already typed instead of a second, empty form.
+      const pending = pendingSignInRef.current;
+      if (pending) {
+        pendingSignInRef.current = null;
+        try {
+          sendCredentials(client, args, pending.account, pending.password);
+          setState(connectedDuringPromptRef.current ? 'connected' : 'connecting');
+          return;
+        } catch {
+          /* tunnel gone — fall back to the form */
+        }
+      }
+      credentialPromptRef.current = true;
+      promptShownAtRef.current = Date.now();
+      // The paste sink takes the focus back a tick after every blur, so the
+      // form's fields lost it to the sink and typing went nowhere. focusSink
+      // leaves the sink alone while the form is up; let go of it now.
+      sinkRef.current?.blur();
+      setRequiredArgs(args);
       setState('credentials');
     };
     client.onerror = (status) => {
@@ -780,6 +819,7 @@ export default function ConnectPage() {
       // host. Not auto-retried — it is shown with a manual "Try again" so a truly
       // dead host does not spin forever.
       errorRetryableRef.current = false;
+      pendingSignInRef.current = null;
       credentialPromptRef.current = false;
       setRequiredArgs(null);
       setErrMsg(
@@ -944,6 +984,7 @@ export default function ConnectPage() {
       textEntry = attachTextEntry({
         sink: sinkRef.current,
         tap: (keysym) => {
+          if (credentialPromptRef.current) return;
           safeKey(1, keysym);
           safeKey(0, keysym);
         },
@@ -1050,7 +1091,8 @@ export default function ConnectPage() {
     // stays bound to `document`, so this does not affect typing/AltGr — the sink
     // only absorbs the paste. Skipped in view-only monitor mode.
     const focusSink = () => {
-      if (monitor) return;
+      // The sign-in form owns the keyboard while it is up.
+      if (monitor || credentialPromptRef.current) return;
       // On a touch device the sink is focused only while the on-screen keyboard
       // is open. Without this, "hide keyboard" blurred the sink and the blur
       // handler below refocused it a tick later, so the keyboard never closed.
@@ -1073,6 +1115,7 @@ export default function ConnectPage() {
       screen.addEventListener('mousedown', focusSink);
       focusSink();
     }
+    focusSinkRef.current = focusSink;
 
     setState('connecting');
     setErrMsg('');
@@ -1097,6 +1140,7 @@ export default function ConnectPage() {
       clearInterval(clipPoll);
       sinkRef.current?.removeEventListener('blur', onSinkBlur);
       screen.removeEventListener('mousedown', focusSink);
+      focusSinkRef.current = null;
       if (refocusTimer) clearTimeout(refocusTimer);
       if (pendingPasteV) clearTimeout(pendingPasteV);
       detachTouch?.();
@@ -1156,6 +1200,7 @@ export default function ConnectPage() {
     if (state !== 'connected') return;
     setAutoAttempts(0);
     remintsRef.current = 0;
+    pendingSignInRef.current = null;
   }, [state]);
 
   // Auto-reconnect. Fires on a clean mid-session drop ('disconnected') AND on a
@@ -1197,20 +1242,23 @@ export default function ConnectPage() {
     return () => clearTimeout(timer);
   }, [recovering, autoAttempts, online, pageVisible, reconnect]);
 
-  /**
-   * Answer guacd's `required`: one `argv` stream per parameter it asked for.
-   * The values go straight down the tunnel to guacd — Asha keeps no copy.
-   */
+  /** The sign-in form was answered: pass the credentials on to guacd. */
   const submitCredentials = useCallback(
     (account: string, password: string) => {
       const client = clientRef.current;
       if (!client || !requiredArgs) return;
+      // Windows drops a logon left half-finished for 90 seconds, and the
+      // connection FreeRDP 2 then dials on its own dies right after sign-in.
+      // A form that waited too long is answered on a fresh connection instead.
+      if (signInIsStale(promptShownAtRef.current, Date.now())) {
+        pendingSignInRef.current = { account, password };
+        credentialPromptRef.current = false;
+        setRequiredArgs(null);
+        reconnect();
+        return;
+      }
       try {
-        for (const [name, value] of credentialValues(requiredArgs, account, password)) {
-          const writer = new Guacamole.StringWriter(client.createArgumentValueStream('text/plain', name));
-          writer.sendText(value);
-          writer.sendEnd();
-        }
+        sendCredentials(client, requiredArgs, account, password);
       } catch {
         errorRetryableRef.current = false;
         credentialPromptRef.current = false;
@@ -1222,8 +1270,9 @@ export default function ConnectPage() {
       credentialPromptRef.current = false;
       setRequiredArgs(null);
       setState(connectedDuringPromptRef.current ? 'connected' : 'connecting');
+      focusSinkRef.current?.();
     },
-    [requiredArgs, t],
+    [requiredArgs, reconnect, t],
   );
 
   // Connect watchdog: a 'connecting' state that never reaches 'connected' (the

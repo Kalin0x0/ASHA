@@ -214,7 +214,7 @@
       "title": "ورود به ویندوز",
       "description": "برای این دسکتاپ اطلاعات ورود ذخیره نشده است. با حساب ویندوز خودتان وارد شوید.",
       "account": "نام کاربری",
-      "accountHint": "مثلاً DOMAIN\name یا name@company.local",
+      "accountHint": "مثلاً DOMAIN\\name یا name@company.local",
       "password": "رمز عبور",
       "submit": "ورود",
       "cancel": "انصراف",

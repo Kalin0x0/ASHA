@@ -214,7 +214,7 @@
       "title": "Sign in to Windows",
       "description": "No sign-in is saved for this desktop. Use your own Windows account.",
       "account": "User name",
-      "accountHint": "For example DOMAIN\name or name@company.local",
+      "accountHint": "For example DOMAIN\\name or name@company.local",
       "password": "Password",
       "submit": "Sign in",
       "cancel": "Cancel",
