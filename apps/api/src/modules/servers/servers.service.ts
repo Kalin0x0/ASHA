@@ -12,6 +12,7 @@ import { Prisma, prisma } from '@asha/db';
 import { sessionConnectionUrl } from '@asha/proxy-labels';
 import { AuditService } from '../../common/audit.service';
 import { mergeSealedConfig, sealConfig, unsealConfig } from '../../common/config-seal';
+import { fileTransferFromDlp } from '../../common/file-transfer';
 import type { AuthUser } from '../../common/decorators';
 import { ENV } from '../../common/env.module';
 import { RedisService } from '../../common/redis.service';
@@ -151,7 +152,7 @@ export class ServersService {
    * reaches the host with the sealed creds), and return the connection URL.
    * No agent / container is involved.
    */
-  async connect(user: AuthUser, id: string) {
+  async connect(user: AuthUser, id: string, opts: { dlp?: unknown } = {}) {
     const server = await prisma.server.findFirst({ where: { id, orgId: user.orgId }, include: { zone: true } });
     if (!server) throw new NotFoundException('Server not found');
 
@@ -237,6 +238,9 @@ export class ServersService {
         // installation-wide default to fall back on, and one default cannot
         // be right for hosts that are configured differently.
         ...(server.keyboardLayout ? { keyboardLayout: server.keyboardLayout } : {}),
+        // Which way files may move through the ASHA drive: the launching
+        // workspace's DLP switches, or both ways for a direct server connect.
+        fileTransfer: fileTransferFromDlp(opts.dlp),
       },
       3600,
     );

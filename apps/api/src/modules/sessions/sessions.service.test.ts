@@ -104,12 +104,15 @@ describe('SessionsService.create', () => {
       type: 'SERVER',
       serverId: 'srv1',
       image: null,
+      dlp: { uploads: false },
     });
     prismaMock.session.findUnique.mockResolvedValue({ id: 'srv-sess', kasmId: 'k2', connectionType: 'GUAC_RDP' });
 
     const result = await svc.create(USER, { workspaceId: 'ws-win' });
 
-    expect(serversMock.connect).toHaveBeenCalledWith(USER, 'srv1');
+    // The workspace's switches travel with it, so its upload/download policy
+    // reaches the drive of a server desktop too.
+    expect(serversMock.connect).toHaveBeenCalledWith(USER, 'srv1', { dlp: { uploads: false } });
     expect(scheduler.pickAgent).not.toHaveBeenCalled(); // never scheduled as a container
     expect(result).toMatchObject({ id: 'srv-sess' });
   });
