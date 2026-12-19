@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.21',
+    date: '2026-12-19',
+    title: {
+      en: 'Windows sign-in that holds',
+      de: 'Windows-Anmeldung, die hält',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Signing in to a Windows server that asks for your own account no longer drops the desktop right after the password is accepted when the sign-in form was open for more than 90 seconds. Asha now opens a fresh connection for a form that has waited that long.',
+          de: 'Die Anmeldung an einem Windows-Server, der nach dem eigenen Konto fragt, bricht nicht mehr direkt nach dem akzeptierten Passwort ab, wenn das Anmeldeformular länger als 90 Sekunden offen war. Asha baut für ein so lange wartendes Formular eine frische Verbindung auf.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'The Windows sign-in form takes keyboard input again: the desktop no longer pulls the focus away from the user name and password fields.',
+          de: 'Das Windows-Anmeldeformular nimmt wieder Tastatureingaben an: Der Desktop zieht den Fokus nicht mehr aus den Feldern für Benutzername und Passwort.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'The hint under the user name field shows DOMAIN\\name correctly instead of breaking the line in the middle.',
+          de: 'Der Hinweis unter dem Feld Benutzername zeigt DOMAIN\\name richtig an, statt die Zeile mittendrin umzubrechen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.20',
     date: '2026-12-19',
     title: {
