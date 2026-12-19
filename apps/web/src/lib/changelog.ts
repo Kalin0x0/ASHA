@@ -38,6 +38,44 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.24',
+    date: '2026-12-19',
+    title: {
+      en: 'Files between your computer and your desktop',
+      de: 'Dateien zwischen Rechner und Desktop',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'A Windows desktop has a drive called ASHA. Upload files from the control panel, or drop them onto the desktop, and they appear on that drive under This PC. A file copied into ASHA › Download on the desktop is saved on your computer.',
+          de: 'Ein Windows-Desktop hat ein Laufwerk namens ASHA. Dateien über das Bedienfeld hochladen oder auf den Desktop ziehen, dann liegen sie in diesem Laufwerk unter „Dieser PC“. Eine Datei, die auf dem Desktop nach ASHA › Download kopiert wird, landet auf deinem Rechner.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Each workspace can switch uploads and downloads off. Every transfer, refused ones included, is in the audit log with file name, size and user.',
+          de: 'Jeder Workspace kann Hochladen und Herunterladen abschalten. Jede Übertragung steht mit Dateiname, Größe und Nutzer im Audit-Log, auch abgelehnte.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Each connection has its own drive, so people on the same Windows server never see each other\'s files. A drive is deleted two hours after the last connection to it. Uploads larger than 1 GB, or while the server is short on disk space, are refused.',
+          de: 'Jede Verbindung hat ihr eigenes Laufwerk, deshalb sehen Nutzer auf demselben Windows-Server die Dateien der anderen nie. Ein Laufwerk wird zwei Stunden nach der letzten Verbindung gelöscht. Uploads über 1 GB oder bei knappem Speicherplatz auf dem Server werden abgelehnt.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Container desktops no longer show an upload button and drop zone that reported files as queued but never transferred them.',
+          de: 'Container-Desktops zeigen keinen Upload-Knopf und keine Ablagefläche mehr, die Dateien als eingereiht meldeten, aber nie übertrugen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.23',
     date: '2026-12-19',
     title: {
