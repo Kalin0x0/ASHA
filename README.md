@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.21** — Windows sign-in that holds: a sign-in form left open for more than 90 seconds no longer ends in a dropped desktop, the form takes keyboard input again, and the user name hint reads DOMAIN\\name.
 - **1.3.20** — The logo shows the emblem and the ASHA wordmark as one piece in the sidebar, on the sign-in page and in the desktop menu bar; white wordmark in dark mode, aubergine in light mode.
 - **1.3.19** — New logo: a violet cypress with golden circuit branches replaces the old emblem in the app, the browser tab, the installed app icon and link previews.
 - **1.3.18** — Full width on every screen: the workstation and admin pages no longer sit in a centred column on wide monitors, and card grids add columns as the screen gets wider.
