@@ -39,8 +39,18 @@ import { StringDecoder } from 'node:string_decoder';
 import { createLogger } from '@asha/logger';
 import type WebSocket from 'ws';
 import type { StreamMode } from '../auth.js';
+import type { FileTransferEvent } from '@asha/events';
 import type { GuacUuidStore, SessionRecord } from '../session-store.js';
-import { encodeInstruction, GuacamoleParser, MAX_PENDING } from './guac-protocol.js';
+import {
+  driveConfig,
+  driveParam,
+  drivePolicy,
+  freeBytes,
+  removeAbandonedUpload,
+  touchDrive,
+  TransferMonitor,
+} from './file-transfer.js';
+import { encodeInstruction, GuacamoleParser, MAX_PENDING, valueEnd } from './guac-protocol.js';
 import { GUACD_POOL, guacdTargetFor } from './guacd-pool.js';
 import { isRdpServerLayout } from './server-layouts.js';
 
@@ -164,8 +174,9 @@ export function resolveParam(name: string, session: SessionRecord, mode: StreamM
     // lets someone type into a colleague's desktop.
     case 'read-only':
       return mode === 'view' ? 'true' : 'false';
+    // The ASHA drive (enable-drive, drive-path, disable-upload, …) — see file-transfer.ts.
     default:
-      return '';
+      return driveParam(name, session) ?? '';
   }
 }
 
@@ -180,8 +191,12 @@ export function resolveParam(name: string, session: SessionRecord, mode: StreamM
  * large desktop `img`/`blob` instructions (which span several TCP segments) get
  * split mid-instruction across frames and the browser silently drops them →
  * black desktop, cursor-only. So we only ever emit on instruction boundaries.
+ *
+ * LENGTH counts code points. A downloaded file named with an emoji is the first
+ * thing guacd sends that has characters outside the BMP, and counted in UTF-16
+ * units its instruction never completed — the stream stopped right there.
  */
-function completeInstructionsLength(s: string): number {
+export function completeInstructionsLength(s: string): number {
   let consumed = 0;
   let i = 0;
   while (i < s.length) {
@@ -192,10 +207,10 @@ function completeInstructionsLength(s: string): number {
       if (dot === -1) break; // length prefix not fully here yet
       const len = Number(s.slice(j, dot));
       if (!Number.isFinite(len)) break;
-      const valueEnd = dot + 1 + len;
-      if (s.length < valueEnd + 1) break; // value + separator not fully here yet
-      const sep = s[valueEnd];
-      j = valueEnd + 1;
+      const end = valueEnd(s, dot + 1, len);
+      if (end === -1 || end >= s.length) break; // value + separator not fully here yet
+      const sep = s[end];
+      j = end + 1;
       if (sep === ';') {
         complete = true;
         break;
@@ -232,12 +247,15 @@ export function filterViewInstructions(instructions: string[][]): string {
   return out;
 }
 
+/** How often a live connection marks its drive as in use for the sweeper. */
+const DRIVE_TOUCH_MS = 60_000;
+
 export async function handleGuacamole(
   ws: WebSocket,
   req: IncomingMessage,
   session: SessionRecord,
   mode: StreamMode = 'control',
-  store?: GuacUuidStore,
+  store?: GuacUuidStore & { recordTransfer?: (event: FileTransferEvent) => void },
   /**
    * A watch token (an observer, or an admin granted control), as opposed to the
    * session's owner. It decides who JOINS the live connection and who logs in —
@@ -245,8 +263,30 @@ export async function handleGuacamole(
    * control grant JOINS read-write; it never opens a second logon on the target.
    */
   isWatch = false,
+  /** The token's subject, named in the audit entry of every file it moves. */
+  actorUserId: string | null = null,
 ): Promise<void> {
   const protocol = session.protocol === 'RDP' ? 'rdp' : 'vnc';
+
+  // The ASHA drive. Only a connection that can type can move files: an observer
+  // is filtered down to acknowledgements further down and never gets a monitor.
+  const policy = drivePolicy(session);
+  const driveCfg = driveConfig();
+  const transfers =
+    policy.enabled && driveCfg && mode === 'control'
+      ? new TransferMonitor({
+          session,
+          actorUserId,
+          policy,
+          config: driveCfg,
+          sink: store?.recordTransfer ? { recordTransfer: (e) => store.recordTransfer?.(e) } : undefined,
+          freeBytes: () => freeBytes(driveCfg.root),
+          onAbandonedUpload: (name) => {
+            if (policy.path) void removeAbandonedUpload(policy.path, name);
+          },
+        })
+      : null;
+  let driveTimer: ReturnType<typeof setInterval> | undefined;
   // Desktop size requested by the browser (its viewport `?w=&h=`) so the remote
   // fills the window with no letterbox bars. Clamped; falls back to defaults.
   const reqDims = (() => {
@@ -373,6 +413,10 @@ export async function handleGuacamole(
       clearInterval(drainTimer);
       drainTimer = undefined;
     }
+    if (driveTimer) {
+      clearInterval(driveTimer);
+      driveTimer = undefined;
+    }
   };
 
   /** Open and drive the guacd connection: a join for an observer, else a logon. */
@@ -415,7 +459,7 @@ export async function handleGuacamole(
         pendingOut += text;
         const n = completeInstructionsLength(pendingOut);
         if (n > 0) {
-          const frame = pendingOut.slice(0, n);
+          let frame = pendingOut.slice(0, n);
           pendingOut = pendingOut.slice(n);
           if (!readyScanned) {
             readyScanned = true;
@@ -441,7 +485,12 @@ export async function handleGuacamole(
               );
             }
           }
-          if (ws.readyState === ws.OPEN) {
+          if (transfers) {
+            const routed = transfers.fromGuacd(frame);
+            frame = routed.forward;
+            if (routed.reply && sock.writable) sock.write(routed.reply);
+          }
+          if (frame && ws.readyState === ws.OPEN) {
             ws.send(frame);
             applyBackpressure();
           }
@@ -522,6 +571,12 @@ export async function handleGuacamole(
             clearTimeout(handshakeTimer);
             handshakeTimer = undefined;
           }
+          // The owner's connection keeps its drive from being swept for as long
+          // as it is open; guacd creates the folder on connect.
+          const drivePath = policy.path;
+          if (transfers && !isWatch && drivePath && !driveTimer) {
+            driveTimer = setInterval(() => void touchDrive(drivePath), DRIVE_TOUCH_MS);
+          }
           log.info(
             { sessionId: session.sessionId, protocol, params: paramNames.length, mode, joined: joinId !== null },
             'guacd handshake complete — bridging',
@@ -587,6 +642,12 @@ export async function handleGuacamole(
       if (allowed) guacd.write(allowed);
       return;
     }
+    if (transfers) {
+      const routed = transfers.fromBrowser(buf.toString('utf8'));
+      if (routed.forward) guacd.write(routed.forward);
+      if (routed.reply && ws.readyState === ws.OPEN) ws.send(routed.reply);
+      return;
+    }
     guacd.write(buf);
   });
 
@@ -598,12 +659,14 @@ export async function handleGuacamole(
   ws.on('close', () => {
     clearTimers();
     releaseUuid();
+    transfers?.close();
     if (guacd && !guacd.destroyed) guacd.destroy();
   });
 
   ws.on('error', () => {
     clearTimers();
     releaseUuid();
+    transfers?.close();
     if (guacd && !guacd.destroyed) guacd.destroy();
   });
 

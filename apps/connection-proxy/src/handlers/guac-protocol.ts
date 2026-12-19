@@ -110,3 +110,74 @@ export class GuacamoleParser {
     throw new GuacamoleProtocolError(reason);
   }
 }
+
+/**
+ * Values up to this many characters are counted in code points, as the protocol
+ * defines LENGTH. Longer ones are image and file data in base64, which is ASCII,
+ * so a UTF-16 index is already exact and walking them would only cost time.
+ */
+const EXACT_VALUE_LIMIT = 1024;
+
+/**
+ * Index just past a value of `len` code points starting at `start`, or -1 when
+ * the text ends first. A file name with an emoji is one code point per emoji in
+ * guacd's count and two UTF-16 units in JavaScript's.
+ */
+export function valueEnd(s: string, start: number, len: number): number {
+  if (len > EXACT_VALUE_LIMIT) {
+    const end = start + len;
+    return end <= s.length ? end : -1;
+  }
+  let i = start;
+  for (let n = 0; n < len; n++) {
+    if (i >= s.length) return -1;
+    const c = s.charCodeAt(i);
+    const next = s.charCodeAt(i + 1);
+    i += c >= 0xd800 && c <= 0xdbff && next >= 0xdc00 && next <= 0xdfff ? 2 : 1;
+  }
+  return i <= s.length ? i : -1;
+}
+
+/** An instruction located in a string, its elements as [start, end) offsets. */
+export interface ScannedInstruction {
+  start: number;
+  /** Just past the terminating ';'. */
+  end: number;
+  /** [start, end) of every element; the first is the opcode. */
+  parts: Array<[number, number]>;
+}
+
+/**
+ * Locate the whole instructions at the front of `s` without copying them, so a
+ * frame carrying a megabyte of image data can be looked through for the few
+ * instructions that matter. `consumed` is where the first incomplete one starts.
+ * Throws GuacamoleProtocolError on text that can never become an instruction.
+ */
+export function scanInstructions(s: string, from = 0): { instructions: ScannedInstruction[]; consumed: number } {
+  const instructions: ScannedInstruction[] = [];
+  let consumed = from;
+  let i = from;
+  outer: while (i < s.length) {
+    const parts: Array<[number, number]> = [];
+    let j = i;
+    for (;;) {
+      const dot = s.indexOf('.', j);
+      if (dot === -1) break outer;
+      const raw = s.slice(j, dot);
+      if (!/^\d+$/.test(raw)) throw new GuacamoleProtocolError(`length prefix is not a number: ${JSON.stringify(raw.slice(0, 32))}`);
+      const len = Number(raw);
+      if (len > MAX_PENDING) throw new GuacamoleProtocolError(`element of ${len} characters is past the ceiling`);
+      const end = valueEnd(s, dot + 1, len);
+      if (end === -1 || end >= s.length) break outer;
+      parts.push([dot + 1, end]);
+      const sep = s[end];
+      j = end + 1;
+      if (sep === ';') break;
+      if (sep !== ',') throw new GuacamoleProtocolError(`expected ',' or ';' after an element, got ${JSON.stringify(sep)}`);
+    }
+    instructions.push({ start: i, end: j, parts });
+    consumed = j;
+    i = j;
+  }
+  return { instructions, consumed };
+}

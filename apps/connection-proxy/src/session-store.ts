@@ -1,3 +1,4 @@
+import { FILE_TRANSFER_AUDIT_KEY, type FileTransferEvent } from '@asha/events';
 import { createLogger } from '@asha/logger';
 import Redis from 'ioredis';
 import type { StreamMode } from './auth.js';
@@ -43,6 +44,12 @@ export interface SessionRecord {
   remoteApp?: string;
   remoteAppDir?: string;
   remoteAppArgs?: string;
+  /**
+   * The workspace's file-transfer switches for the ASHA drive. Absent on a
+   * direct server connection and on records written before the field existed:
+   * both mean allowed, which is the default a workspace starts with.
+   */
+  fileTransfer?: { upload?: boolean; download?: boolean };
 }
 
 const REDIS_KEY = (kasmId: string) => `asha:proxy:session:${kasmId}`;
@@ -63,6 +70,9 @@ const WATCH_KEY = (kasmId: string) => `asha:obs:watch:${kasmId}`;
  * while an observer is still watching, so the two are revoked independently.
  */
 const CONTROL_KEY = (kasmId: string) => `asha:obs:control:${kasmId}`;
+
+/** Most transfer entries kept waiting for the API; older ones are dropped. */
+const TRANSFER_AUDIT_CAP = 10_000;
 
 /**
  * The part of the store the guacd bridge needs: the connection uuid guacd hands
@@ -217,6 +227,20 @@ export class SessionStore implements GuacUuidStore, WatchRecordStore {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Hand a file transfer to the API's audit log. Fire and forget: a Redis outage
+   * costs the entry, never the transfer or the desktop. The list is capped so an
+   * API that stopped draining it cannot grow it without bound.
+   */
+  recordTransfer(event: FileTransferEvent): void {
+    this.redis
+      .multi()
+      .lpush(FILE_TRANSFER_AUDIT_KEY, JSON.stringify(event))
+      .ltrim(FILE_TRANSFER_AUDIT_KEY, 0, TRANSFER_AUDIT_CAP - 1)
+      .exec()
+      .catch((e: Error) => log.warn({ err: e.message, kasmId: event.kasmId }, 'file transfer not audited'));
   }
 
   quit(): void {

@@ -224,7 +224,7 @@ export async function handleUpgrade(
       // isWatch tells the handler to JOIN the owner's live connection rather than
       // log in a second time (a non-owner must never open its own logon), and to
       // leave the uuid publish to the owner. read-only/input still follow `mode`.
-      await handleGuacamole(ws, req, session, mode, store, tokenPayload.typ === 'watch');
+      await handleGuacamole(ws, req, session, mode, store, tokenPayload.typ === 'watch', tokenPayload.sub);
       break;
     case 'SSH':
       handleSSH(ws, req, session, mode);

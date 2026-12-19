@@ -2,10 +2,14 @@ import http from 'node:http';
 import { createLogger } from '@asha/logger';
 import { WebSocketServer } from 'ws';
 import { assertProductionSecrets, proxyEnv } from './env.js';
+import { driveConfig, sweepDrives } from './handlers/file-transfer.js';
 import { handleUpgrade } from './proxy.js';
 import { SessionStore } from './session-store.js';
 
 const log = createLogger('proxy');
+
+/** How often the idle ASHA drives are looked for. */
+const DRIVE_SWEEP_MS = 10 * 60_000;
 
 async function main(): Promise<void> {
   // Before anything listens: never guard session streams with a published key.
@@ -72,8 +76,23 @@ async function main(): Promise<void> {
   await new Promise<void>((resolve) => httpServer.listen(proxyEnv.port, resolve));
   log.info({ port: proxyEnv.port }, 'Listening');
 
+  // ASHA drives nobody has used for a while go; a live connection keeps its own
+  // fresh (see touchDrive), so this never takes files from someone still there.
+  const drives = driveConfig();
+  let sweepTimer: ReturnType<typeof setInterval> | undefined;
+  if (drives) {
+    const sweep = () =>
+      void sweepDrives(drives.root, drives.idleMs).then((removed) => {
+        if (removed.length > 0) log.info({ count: removed.length }, 'swept idle ASHA drives');
+      });
+    sweepTimer = setInterval(sweep, DRIVE_SWEEP_MS);
+    sweepTimer.unref();
+    log.info({ root: drives.root, idleMinutes: drives.idleMs / 60_000 }, 'ASHA drive enabled for RDP sessions');
+  }
+
   const shutdown = async (): Promise<void> => {
     log.info('Shutting down');
+    if (sweepTimer) clearInterval(sweepTimer);
     // Tell every live viewer this is a RESTART (1012), not a crash, so the
     // browser distinguishes it and auto-reconnects once the proxy is back —
     // important for the maintenance "restart terminal server" action.

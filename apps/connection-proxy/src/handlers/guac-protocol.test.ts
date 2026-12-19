@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeInstruction, GuacamoleParser, GuacamoleProtocolError, MAX_PENDING } from './guac-protocol';
+import { encodeInstruction, GuacamoleParser, GuacamoleProtocolError, MAX_PENDING, scanInstructions, valueEnd } from './guac-protocol';
 
 describe('encodeInstruction', () => {
   it('encodes opcode + args with character lengths', () => {
@@ -82,5 +82,47 @@ describe('GuacamoleParser — input that is not the protocol', () => {
     expect(p.push('8000.')).toEqual([]);
     expect(p.push('x'.repeat(8000))).toEqual([]);
     expect(p.push(';')).toEqual([['x'.repeat(8000)]]);
+  });
+});
+
+describe('valueEnd', () => {
+  it('counts an emoji as one, as guacd does', () => {
+    const s = '😀ab;';
+    expect(valueEnd(s, 0, 3)).toBe(4);
+  });
+
+  it('says when the text ends first', () => {
+    expect(valueEnd('ab', 0, 3)).toBe(-1);
+    expect(valueEnd('a😀', 0, 2)).toBe(3);
+  });
+});
+
+describe('scanInstructions', () => {
+  it('locates every element without copying', () => {
+    const s = encodeInstruction('file', '3', 'text/plain', 'Bericht 😀.txt') + encodeInstruction('end', '3');
+    const { instructions, consumed } = scanInstructions(s);
+    expect(consumed).toBe(s.length);
+    expect(instructions.map((i) => i.parts.map(([a, b]) => s.slice(a, b)))).toEqual([
+      ['file', '3', 'text/plain', 'Bericht 😀.txt'],
+      ['end', '3'],
+    ]);
+  });
+
+  it('stops before an instruction that is not complete yet', () => {
+    const whole = encodeInstruction('blob', '3', 'AAAA');
+    const s = whole + '4.blob,1.3,4.AA';
+    const { instructions, consumed } = scanInstructions(s);
+    expect(instructions).toHaveLength(1);
+    expect(consumed).toBe(whole.length);
+  });
+
+  it('waits for the separator after the last value', () => {
+    expect(scanInstructions('3.end').consumed).toBe(0);
+  });
+
+  it('rejects text that can never be an instruction', () => {
+    expect(() => scanInstructions('x.bad;')).toThrow(GuacamoleProtocolError);
+    expect(() => scanInstructions('3.endX')).toThrow(GuacamoleProtocolError);
+    expect(() => scanInstructions(`${MAX_PENDING + 1}.`)).toThrow(GuacamoleProtocolError);
   });
 });

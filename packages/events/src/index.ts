@@ -398,6 +398,31 @@ export interface SessionControlEvent {
   watchUrl?: string;
 }
 
+/**
+ * Redis list the connection-proxy pushes a FileTransferEvent onto for every file
+ * moved through a desktop's ASHA drive. The proxy holds no database, so the API
+ * drains the list into the audit log.
+ */
+export const FILE_TRANSFER_AUDIT_KEY = 'asha:audit:file-transfer';
+
+/** One file moved between a browser and a remote desktop, or refused. */
+export interface FileTransferEvent {
+  orgId: string;
+  sessionId: string;
+  kasmId: string;
+  /** Who moved it: the owner, or an administrator holding a control grant. */
+  userId: string | null;
+  direction: 'upload' | 'download';
+  name: string;
+  mimetype: string;
+  /** Bytes that went through, also for a transfer that did not finish. */
+  bytes: number;
+  status: 'completed' | 'refused' | 'too_large' | 'cancelled' | 'failed';
+  reason?: string;
+  /** ISO timestamp. */
+  at: string;
+}
+
 /** Realtime events pushed to dashboards over the WebSocket gateway. */
 export type WsServerEvent =
   | { type: 'session.status'; payload: SessionStatusUpdate }
