@@ -41,7 +41,7 @@ import {
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 
-type ProviderConfigField = { key: string; placeholder?: string; secret?: boolean };
+type ProviderConfigField = { key: string; placeholder?: string; secret?: boolean; multiline?: boolean };
 
 // Provider-specific config templates so admins know what to fill in.
 // Field labels resolve via i18n at `access.authentication.configFields.<type>.<key>`.
@@ -58,11 +58,12 @@ const CONFIG_FIELDS: Record<Exclude<AuthProviderType, 'LOCAL'>, ProviderConfigFi
     { key: 'cert', secret: true },
   ],
   LDAP: [
-    { key: 'url', placeholder: 'ldaps://ad.example.com:636' },
-    { key: 'bindDN', placeholder: 'cn=svc,dc=example,dc=com' },
-    { key: 'bindCredentials', secret: true },
-    { key: 'searchBase', placeholder: 'ou=users,dc=example,dc=com' },
-    { key: 'searchFilter', placeholder: '(uid={{username}})' },
+    { key: 'url', placeholder: 'ldaps://dc01.example.com:636' },
+    { key: 'bindDN', placeholder: 'CN=svc-asha,CN=Users,DC=example,DC=com' },
+    { key: 'bindPassword', secret: true },
+    { key: 'baseDN', placeholder: 'DC=example,DC=com' },
+    { key: 'userFilter', placeholder: '(sAMAccountName={username})' },
+    { key: 'caCert', placeholder: '-----BEGIN CERTIFICATE-----', multiline: true },
   ],
 };
 
@@ -152,9 +153,9 @@ export default function AuthenticationPage() {
   const onTestLdap = async (id: string) => {
     setBusyId(id);
     try {
+      // A failed bind comes back as an error, so reaching here means it worked.
       const res = await testLdapProvider(id);
-      if (res.ok) toast.success(t('authentication.toasts.ldapTestSucceeded'), { description: res.message });
-      else toast.error(t('authentication.toasts.ldapTestFailed'), { description: res.message });
+      toast.success(t('authentication.toasts.ldapTestSucceeded'), { description: res.url });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('authentication.toasts.ldapTestFailed'));
     } finally {
@@ -285,14 +286,28 @@ export default function AuthenticationPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {CONFIG_FIELDS[newType].map((f) => (
-            <div key={f.key}>
-              <Label>{t(`authentication.configFields.${newType}.${f.key}`)}</Label>
-              <Input
-                type={f.secret ? 'password' : 'text'}
-                placeholder={f.placeholder}
-                value={newConfig[f.key] ?? ''}
-                onChange={(e) => setNewConfig((c) => ({ ...c, [f.key]: e.target.value }))}
-              />
+            <div key={f.key} className={f.multiline ? 'sm:col-span-2' : undefined}>
+              <Label htmlFor={`provider-${f.key}`}>{t(`authentication.configFields.${newType}.${f.key}`)}</Label>
+              {f.multiline ? (
+                <textarea
+                  id={`provider-${f.key}`}
+                  rows={5}
+                  spellCheck={false}
+                  placeholder={f.placeholder}
+                  value={newConfig[f.key] ?? ''}
+                  onChange={(e) => setNewConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+                  className="w-full rounded-md border border-input bg-[var(--surface-1)] p-3 font-mono text-xs placeholder:text-muted-foreground/70 focus-visible:border-gold-500/50 focus-visible:shadow-[var(--gold-glow)] focus-visible:outline-none"
+                />
+              ) : (
+                <Input
+                  id={`provider-${f.key}`}
+                  type={f.secret ? 'password' : 'text'}
+                  autoComplete={f.secret ? 'new-password' : 'off'}
+                  placeholder={f.placeholder}
+                  value={newConfig[f.key] ?? ''}
+                  onChange={(e) => setNewConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+                />
+              )}
             </div>
           ))}
         </div>

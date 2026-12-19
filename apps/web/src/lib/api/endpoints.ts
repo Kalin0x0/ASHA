@@ -778,7 +778,7 @@ export const updateAuthProvider = (id: string, body: Partial<{ name: string; ena
 export const deleteAuthProvider = (id: string) =>
   apiFetch<{ ok: true }>(`/auth/providers/${id}`, { method: 'DELETE' });
 export const testLdapProvider = (id: string, sampleUsername?: string) =>
-  apiFetch<{ ok: boolean; message?: string; entries?: number }>(`/auth/providers/${id}/ldap-test`, {
+  apiFetch<{ bind: 'ok'; url: string; found?: number; dn?: string }>(`/auth/providers/${id}/ldap-test`, {
     method: 'POST',
     body: { sampleUsername },
   });

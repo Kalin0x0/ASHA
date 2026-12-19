@@ -233,9 +233,10 @@
       "LDAP": {
         "url": "LDAP URL",
         "bindDN": "Bind DN",
-        "bindCredentials": "Bind Password",
-        "searchBase": "Search Base",
-        "searchFilter": "Search Filter"
+        "bindPassword": "Bind Password",
+        "baseDN": "Base DN",
+        "userFilter": "User Filter",
+        "caCert": "CA Certificate (PEM)"
       }
     },
     "identityProviders": {
