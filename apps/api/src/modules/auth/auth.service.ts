@@ -17,7 +17,7 @@ import {
   RECOVERY_CODE_LENGTH,
 } from '@asha/contracts';
 import { hashToken, randomToken, verifyPassword, seal, unseal } from '@asha/crypto';
-import { prisma } from '@asha/db';
+import { type Prisma, prisma } from '@asha/db';
 import type { Env } from '@asha/config';
 import { generateSecret, generateURI, verify as verifyOtp } from 'otplib';
 import qrcode from 'qrcode';
@@ -57,8 +57,20 @@ const REQUIRE_MFA_KEY = 'security.requireMfa';
 const MFA_SETUP_TOKEN_TYPE = 'mfa-setup';
 const MFA_SETUP_TOKEN_TTL_SEC = 600;
 
+/**
+ * A directory (LDAP / Active Directory) that checks a username and password
+ * itself and hands back the Asha account it signed in, or null. The
+ * auth-providers module registers it at startup; it imports this module, so
+ * this one cannot import it back.
+ */
+export type DirectoryLogin = (orgId: string, username: string, password: string) => Promise<{ id: string } | null>;
+
+const SIGN_IN_INCLUDE = { credentials: true, twoFactorMethods: true } as const;
+
 @Injectable()
 export class AuthService {
+  private directoryLogin?: DirectoryLogin;
+
   constructor(
     private readonly jwt: JwtService,
     private readonly rbac: RbacService,
@@ -66,28 +78,74 @@ export class AuthService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
+  useDirectoryLogin(fn: DirectoryLogin) {
+    this.directoryLogin = fn;
+  }
+
   async login(dto: LoginDto, ip?: string, userAgent?: string) {
     const org = dto.orgSlug ? await prisma.org.findUnique({ where: { slug: dto.orgSlug } }) : null;
     if (dto.orgSlug && (!org || org.status !== 'ACTIVE')) throw new UnauthorizedException('Invalid credentials');
     const candidates = await prisma.user.findMany({
       where: { ...(org ? { orgId: org.id } : {}), OR: [{ email: dto.email }, { username: dto.email }] },
-      include: { credentials: true, twoFactorMethods: true },
+      include: SIGN_IN_INCLUDE,
       take: 2,
     });
     // Emails/usernames are unique per tenant, not globally. Never authenticate
     // whichever row findFirst happens to return when the identity is ambiguous.
-    if (candidates.length !== 1) throw new UnauthorizedException('Invalid credentials');
-    const user = candidates[0]!;
+    const local = candidates.length === 1 ? candidates[0]! : null;
+    // A local password decides for its own account. A name with no password
+    // here (unknown, or an account a directory created) goes to the directory,
+    // which checks the password itself.
+    const viaDirectory = !local?.credentials.some((c) => c.kind === 'PASSWORD');
+    const user = viaDirectory ? await this.signInThroughDirectory(org?.id, dto.email, dto.password) : local;
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+    await this.refuseInactive(user);
+
+    if (!viaDirectory) {
+      const cred = user.credentials.find((c) => c.kind === 'PASSWORD');
+      if (!cred || !(await verifyPassword(dto.password, cred.secret))) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+    }
+
+    return this.finishSignIn(user, dto.totp, ip, userAgent, viaDirectory ? 'ldap' : undefined);
+  }
+
+  /**
+   * Sign-in through one named directory (POST auth/ldap/:orgId/:id/login). The
+   * directory already checked the password; two-factor still applies, exactly
+   * as for a local password.
+   */
+  async finishDirectorySignIn(userId: string, totp: string | undefined, ip?: string, userAgent?: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, include: SIGN_IN_INCLUDE });
+    if (!user) throw new UnauthorizedException('Invalid credentials');
+    await this.refuseInactive(user);
+    return this.finishSignIn(user, totp, ip, userAgent, 'ldap');
+  }
+
+  private async signInThroughDirectory(orgId: string | undefined, username: string, password: string) {
+    if (!this.directoryLogin) return null;
+    // Without an org slug the sign-in page means the primary org, as on the
+    // public provider list.
+    const resolvedOrgId =
+      orgId ??
+      (await prisma.org.findFirst({ where: { status: 'ACTIVE' }, orderBy: { createdAt: 'asc' }, select: { id: true } }))?.id;
+    if (!resolvedOrgId) return null;
+    const signedIn = await this.directoryLogin(resolvedOrgId, username, password);
+    if (!signedIn) return null;
+    return prisma.user.findUnique({ where: { id: signedIn.id }, include: SIGN_IN_INCLUDE });
+  }
+
+  private async refuseInactive(user: { id: string; status: string; isSystemAdmin: boolean; deactivatesAt: Date | null }) {
     // Sellable time-limited accounts: reject an expired license just-in-time
     // (before the ≤60s license-reaper tick) and persist the deactivation +
     // revoke any live refresh tokens. Folded into the same generic rejection as a
     // disabled account so it reveals nothing extra to an unauthenticated caller.
     // System admins are exempt (see license-reaper) so a stray expiry can't lock
     // every admin out.
-    const licenseExpired =
-      !!user && !user.isSystemAdmin && !!user.deactivatesAt && user.deactivatesAt.getTime() <= Date.now();
-    if (!user || user.status !== 'ACTIVE' || licenseExpired) {
-      if (user && licenseExpired && user.status === 'ACTIVE') {
+    const licenseExpired = !user.isSystemAdmin && !!user.deactivatesAt && user.deactivatesAt.getTime() <= Date.now();
+    if (user.status !== 'ACTIVE' || licenseExpired) {
+      if (licenseExpired && user.status === 'ACTIVE') {
         await prisma.user.update({ where: { id: user.id }, data: { status: 'DISABLED' } }).catch(() => undefined);
         await prisma.refreshToken
           .updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
@@ -95,16 +153,20 @@ export class AuthService {
       }
       throw new UnauthorizedException('Invalid credentials');
     }
+  }
 
-    const cred = user.credentials.find((c) => c.kind === 'PASSWORD');
-    if (!cred || !(await verifyPassword(dto.password, cred.secret))) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
+  /** After the password: the second factor (or forced enrollment), then the session. */
+  private async finishSignIn(
+    user: Prisma.UserGetPayload<{ include: typeof SIGN_IN_INCLUDE }>,
+    totp: string | undefined,
+    ip?: string,
+    userAgent?: string,
+    method?: string,
+  ) {
     const confirmedTotp = user.twoFactorMethods.find((m) => m.confirmed && m.type === 'TOTP');
     if (confirmedTotp) {
-      if (!dto.totp) throw new UnauthorizedException('Two-factor code required');
-      const code = dto.totp.trim();
+      if (!totp) throw new UnauthorizedException('Two-factor code required');
+      const code = totp.trim();
 
       if (/^\d{6}$/.test(code)) {
         // Cheap rejection of an obvious replay before spending a crypto verify. The
@@ -156,6 +218,7 @@ export class AuthService {
       action: 'auth.login',
       ip,
       userAgent,
+      ...(method ? { metadata: { method } } : {}),
     });
 
     const tokens = await this.issueTokens(user);

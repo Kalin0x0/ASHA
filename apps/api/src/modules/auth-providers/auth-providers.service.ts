@@ -9,6 +9,7 @@ import { prisma } from '@asha/db';
 import { AuditService } from '../../common/audit.service';
 import { mergeSealedConfig, redactConfig, sealConfig, unsealConfig } from '../../common/config-seal';
 import { ENV } from '../../common/env.module';
+import { pemCertificates } from './ldap.service';
 
 /**
  * Identity federation: manage external auth providers (OIDC / SAML / LDAP) and
@@ -215,6 +216,11 @@ export class AuthProvidersService {
       needOneOf('IdP SSO URL', ['entryPoint', 'ssoUrl']);
       needOneOf('IdP certificate', ['idpCert', 'cert']);
     }
-    if (type === 'LDAP') need(['url', 'baseDN']);
+    if (type === 'LDAP') {
+      need(['url', 'baseDN']);
+      if (config.caCert && !pemCertificates(config.caCert)) {
+        throw new BadRequestException('LDAP config: caCert is not a PEM certificate');
+      }
+    }
   }
 }

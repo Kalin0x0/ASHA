@@ -30,11 +30,14 @@ export class FederationService {
 
     let user = await prisma.user.findFirst({ where: { orgId, email } });
     if (!user) {
+      // The IdP's short name can belong to a different local account ("jane"
+      // here, "jane" in the directory); the address is unique, so fall back to it.
+      const taken = await prisma.user.findFirst({ where: { orgId, username }, select: { id: true } });
       user = await prisma.user.create({
         data: {
           orgId,
           email,
-          username,
+          username: taken ? email : username,
           displayName: profile.displayName ?? null,
           status: 'ACTIVE',
           // Bind the identity to the provider that created it.
@@ -52,6 +55,12 @@ export class FederationService {
       // (legacy/local) are claimed by the first SSO login that reaches them.
       if (user.federatedFrom && user.federatedFrom !== authConfigId) {
         throw new Error('Account belongs to a different identity provider');
+      }
+      // Adoption retires the local password (below). Whoever can set an address
+      // in the directory must not be able to take a system administrator's
+      // account that way, nor lock its owner out.
+      if (!user.federatedFrom && user.isSystemAdmin) {
+        throw new Error('A system administrator account cannot be adopted by an identity provider');
       }
       if (!user.federatedFrom) {
         user = await prisma.user.update({ where: { id: user.id }, data: { federatedFrom: authConfigId } });
