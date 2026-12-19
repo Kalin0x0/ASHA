@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
 import { ObservationNotice } from '@/components/composite/observation-notice';
@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CredentialPrompt } from '@/components/viewer/credential-prompt';
+import { DropOverlay, FileTransferSection, useFileDrop, useFileTransfers } from '@/components/viewer/file-transfers';
 import { MenuHandle } from '@/components/viewer/menu-handle';
 import { TouchKeyBar } from '@/components/viewer/touch-key-bar';
 import { ApiError } from '@/lib/api/client';
@@ -413,6 +414,17 @@ export default function ConnectPage() {
   // goes in the URL: making the URL wait would reconnect every desktop once.
   const layoutApplies = (session?.connectionType ?? 'RDP').toUpperCase() === 'RDP';
   const connected = state === 'connected';
+  // The ASHA drive. guacd announces it as a filesystem once the RDP session is
+  // up, and only to the owner; the switches are the workspace's, read back
+  // with the connection.
+  const [hasDrive, setHasDrive] = useState(false);
+  const [fileSwitches, setFileSwitches] = useState<{ upload: boolean; download: boolean } | null>(null);
+  const files = useFileTransfers(clientRef);
+  const receiveFileRef = useRef(files.receive);
+  receiveFileRef.current = files.receive;
+  const canUpload = hasDrive && connected && !watching && fileSwitches?.upload !== false;
+  const canDownload = hasDrive && !watching && fileSwitches?.download !== false;
+  const drop = useFileDrop(canUpload, files.upload);
   // Only offer "fit to screen" while actually pinched in, so the control isn't
   // dead weight in every session.
   const zoomed = touch && zoom > (fitScaleRef.current?.() ?? Infinity) * 1.02;
@@ -521,6 +533,7 @@ export default function ConnectPage() {
       .then((c) => {
         if (cancelled) return;
         setNotice((current) => applyObservedRead(current, sessionId, c.notice?.observedBy, pushes));
+        setFileSwitches(c.fileTransfer ?? null);
       })
       .catch(() => {
         // Refused for an observer who is not a system admin — the connection
@@ -1029,6 +1042,18 @@ export default function ConnectPage() {
       }
     };
     sendClipboardRef.current = pushToRemote;
+
+    // Files. A file the desktop copies into the ASHA drive's Download folder
+    // arrives as a stream; guacd sends those to the owner only, and a watched
+    // desktop's files are not the watcher's to save.
+    client.onfilesystem = () => setHasDrive(true);
+    client.onfile = (stream, mimetype, filename) => {
+      if (watching) {
+        stream.sendAck('Not on a watched desktop', 0x0303);
+        return;
+      }
+      receiveFileRef.current(stream, mimetype, filename);
+    };
     // The browser `paste` event carries the clipboard text synchronously WITHOUT a
     // permission prompt — the most reliable local→remote capture when the user
     // presses Ctrl+V inside the desktop.
@@ -1164,6 +1189,9 @@ export default function ConnectPage() {
       }
       mouse.onmousedown = mouse.onmouseup = mouse.onmousemove = null;
       client.onclipboard = null;
+      client.onfile = null;
+      client.onfilesystem = null;
+      setHasDrive(false);
       sendClipboardRef.current = null;
       try {
         client.disconnect();
@@ -1778,7 +1806,9 @@ export default function ConnectPage() {
         // A floating toolbar folds away again once the user goes back to the
         // desktop. Nothing is prevented: the press still reaches the remote.
         onPointerDown={floating ? hideMenu : undefined}
+        {...drop.handlers}
       >
+        <DropOverlay visible={drop.dragging} />
         {/* The consent prompt belongs to the person AT the desktop. An observer
             sits in the same realtime room and was being asked to answer it. */}
         {!watching && control?.state === 'requested' && (
@@ -1880,6 +1910,17 @@ export default function ConnectPage() {
         onReconnect={reconnect}
         onWorkspaces={() => router.push(homeHref)}
         onEndSession={watching ? undefined : () => void endSession()}
+        files={
+          hasDrive && !watching ? (
+            <FileTransferSection
+              canUpload={canUpload}
+              canDownload={canDownload}
+              transfers={files.transfers}
+              onUpload={files.upload}
+              onClear={files.clear}
+            />
+          ) : undefined
+        }
       />
 
       {!menu.open && <MenuHandle onShow={showMenu} keepFocus viewOnly={monitor ? t('connect.toolbar.viewOnly') : undefined} />}
@@ -1935,6 +1976,7 @@ function ControlPanel({
   onReconnect,
   onWorkspaces,
   onEndSession,
+  files,
 }: {
   open: boolean;
   onOpen: () => void;
@@ -1960,6 +2002,8 @@ function ControlPanel({
    *  named apart from the control notice's `onEnd`, which only releases a
    *  control grant; that collision is how a destructive End reached observers. */
   onEndSession?: () => void;
+  /** Upload/download for a desktop with an ASHA drive. */
+  files?: ReactNode;
 }) {
   const t = useTranslations('viewer');
   return (
@@ -2034,6 +2078,7 @@ function ControlPanel({
               />
             )}
           </div>
+          {files}
         </div>
       </aside>
     </>

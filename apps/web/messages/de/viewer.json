@@ -220,6 +220,31 @@
       "cancel": "Abbrechen",
       "notStored": "Wird nur für diese Verbindung an den Desktop geschickt. Asha speichert es nicht.",
       "rejected": "Windows hat die Anmeldung abgelehnt. Prüfe Benutzername und Kennwort und versuche es noch einmal."
+    },
+    "files": {
+      "title": "Dateien",
+      "drive": "Laufwerk „ASHA“ auf dem Desktop",
+      "upload": "Dateien hochladen",
+      "uploadHint": "Hochgeladene Dateien landen im Laufwerk ASHA unter „Dieser PC“. Du kannst Dateien auch auf den Desktop ziehen.",
+      "uploadOff": "Hochladen ist für diesen Desktop ausgeschaltet.",
+      "downloadHint": "Um eine Datei auf diesen Rechner zu holen, kopiere sie auf dem Desktop nach ASHA › Download.",
+      "downloadOff": "Herunterladen ist für diesen Desktop ausgeschaltet.",
+      "recent": "Übertragungen",
+      "clear": "Erledigte entfernen",
+      "queued": "Wartet",
+      "uploaded": "Im Laufwerk ASHA abgelegt",
+      "downloaded": "Auf diesem Rechner gespeichert",
+      "saved": "{name} in deinen Downloads gespeichert",
+      "directionUp": "Hochladen",
+      "directionDown": "Herunterladen",
+      "dropTitle": "Zum Hochladen loslassen",
+      "dropHint": "Die Dateien kommen ins Laufwerk ASHA auf dem Desktop.",
+      "errors": {
+        "tooLarge": "Die Datei ist größer als das Upload-Limit.",
+        "forbidden": "Auf diesem Desktop nicht erlaubt.",
+        "noSpace": "Auf dem Server ist kaum noch Platz. Versuch es später noch einmal.",
+        "failed": "Die Übertragung wurde nicht abgeschlossen."
+      }
     }
   },
   "observe": {

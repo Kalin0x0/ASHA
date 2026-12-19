@@ -652,6 +652,8 @@ const ACTIVITY_MESSAGE: Record<string, string> = {
   'session.resume': 'resumed a session',
   'server.connect': 'connected to a server',
   'server.rdp-file': 'downloaded an RDP file',
+  'session.file_upload': 'uploaded a file to a desktop',
+  'session.file_download': 'downloaded a file from a desktop',
   'registry.sync': 'synced a registry',
   'image.promote': 'pinned an image digest',
   'image.pull_policy': 'changed an image pull policy',

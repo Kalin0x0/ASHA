@@ -220,6 +220,31 @@
       "cancel": "Cancel",
       "notStored": "Sent to this desktop for this connection only. Asha does not save it.",
       "rejected": "Windows refused the sign-in. Check the user name and password, then try again."
+    },
+    "files": {
+      "title": "Files",
+      "drive": "Drive \"ASHA\" on the desktop",
+      "upload": "Upload files",
+      "uploadHint": "Uploads land on the ASHA drive under This PC. You can also drop files onto the desktop.",
+      "uploadOff": "Uploading is switched off for this desktop.",
+      "downloadHint": "To get a file to this computer, copy it into ASHA › Download on the desktop.",
+      "downloadOff": "Downloading is switched off for this desktop.",
+      "recent": "Transfers",
+      "clear": "Clear finished",
+      "queued": "Waiting",
+      "uploaded": "Uploaded to the ASHA drive",
+      "downloaded": "Saved to this computer",
+      "saved": "{name} saved to your downloads",
+      "directionUp": "Upload",
+      "directionDown": "Download",
+      "dropTitle": "Drop to upload",
+      "dropHint": "The files go to the ASHA drive on the desktop.",
+      "errors": {
+        "tooLarge": "The file is larger than the upload limit.",
+        "forbidden": "Not allowed on this desktop.",
+        "noSpace": "The server is short on space. Try again later.",
+        "failed": "The transfer did not finish."
+      }
     }
   },
   "observe": {
