@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { markBuildReplaced } from '@/lib/stale-build';
 
 /** The non-standard install-prompt event (Chromium). */
 interface BeforeInstallPromptEvent extends Event {
@@ -44,7 +45,11 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     // surface an "update available" toast when a new version is waiting.
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       let reloading = false;
+      // No controller at load means this is the first install, not an update.
+      const hadController = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // A newer build now owns this tab while it still runs the old one.
+        if (hadController) markBuildReplaced();
         // Only reload when the user accepted an update (not on first install).
         if (reloading) window.location.reload();
       });
