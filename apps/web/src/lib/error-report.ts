@@ -3,6 +3,7 @@
 import { ingestClientError } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 import { store } from '@/lib/mock/store';
+import { isStaleBuildError, reloadForNewBuild } from '@/lib/stale-build';
 import type { ClientErrorInput } from '@/lib/types';
 
 const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? '0.1.0';
@@ -18,6 +19,8 @@ const seen = new Set<string>();
  */
 export function reportClientError(input: ClientErrorInput): void {
   if (typeof window === 'undefined') return;
+  // An outdated build after a deploy: a reload fixes it, a report would be noise.
+  if (isStaleBuildError(input.errorName, input.message) && reloadForNewBuild()) return;
   const key = `${input.component ?? 'web'}|${input.errorName ?? ''}|${input.message}`.slice(0, 200);
   if (seen.has(key)) return;
   seen.add(key);
