@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.23',
+    date: '2026-12-19',
+    title: {
+      en: 'Remote desktops on a phone',
+      de: 'Remote-Desktops auf dem Handy',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'On a phone a Windows or Linux server opens at a full desktop size instead of the size of the phone screen, so windows and dialogs are no longer cut off at the edge in portrait or landscape. The whole desktop fits the screen; pinch to zoom in and drag with two fingers to move around.',
+          de: 'Auf dem Handy öffnet ein Windows- oder Linux-Server in voller Desktop-Größe statt in der Größe des Handy-Bildschirms, deshalb werden Fenster und Dialoge hochkant wie quer nicht mehr am Rand abgeschnitten. Der ganze Desktop passt auf den Bildschirm; mit zwei Fingern zoomen und verschieben.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A tab left open during an update reloads itself once when it runs into the old version, instead of failing with a loading error.',
+          de: 'Ein Tab, der während eines Updates offen war, lädt sich einmal neu, wenn er auf die alte Version stößt, statt mit einem Ladefehler hängen zu bleiben.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Adding a server with a name that already exists says so instead of showing a server error.',
+          de: 'Ein Server mit einem schon vergebenen Namen meldet genau das, statt einen Serverfehler anzuzeigen.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.22',
     date: '2026-12-19',
     title: {
