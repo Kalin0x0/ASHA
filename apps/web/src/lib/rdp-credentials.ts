@@ -40,3 +40,20 @@ export function credentialValues(
     }
   });
 }
+
+/**
+ * How long a sign-in form may wait before its RDP connection is treated as gone.
+ *
+ * guacd opens the connection first and asks for credentials in the middle of
+ * the NLA handshake. Windows does not hold a half-finished logon forever:
+ * Server 2025 drops it after 90 seconds. Answered later, FreeRDP 2 quietly
+ * dials again with the credentials, gets a session and then aborts it within
+ * a few milliseconds ("Upstream error"). Past this mark the viewer opens a fresh
+ * connection and answers that one instead — well inside the 90 seconds.
+ */
+export const SIGN_IN_STALE_MS = 45_000;
+
+/** Whether credentials typed into a form shown at `shownAt` need a fresh connection. */
+export function signInIsStale(shownAt: number, now: number): boolean {
+  return shownAt > 0 && now - shownAt > SIGN_IN_STALE_MS;
+}

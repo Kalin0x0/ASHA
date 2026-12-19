@@ -214,7 +214,7 @@
       "title": "Bei Windows anmelden",
       "description": "Für diesen Desktop ist keine Anmeldung gespeichert. Melde dich mit deinem eigenen Windows-Konto an.",
       "account": "Benutzername",
-      "accountHint": "Zum Beispiel DOMAIN\name oder name@firma.local",
+      "accountHint": "Zum Beispiel DOMAIN\\name oder name@firma.local",
       "password": "Kennwort",
       "submit": "Anmelden",
       "cancel": "Abbrechen",

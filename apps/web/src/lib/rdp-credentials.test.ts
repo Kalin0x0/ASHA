@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { credentialValues, splitAccount } from './rdp-credentials';
+import { SIGN_IN_STALE_MS, credentialValues, signInIsStale, splitAccount } from './rdp-credentials';
 
 describe('splitAccount', () => {
   it('splits DOMAIN\\user', () => {
@@ -45,5 +45,19 @@ describe('credentialValues', () => {
       ['username', 'alice'],
       ['otp', ''],
     ]);
+  });
+});
+
+describe('signInIsStale', () => {
+  it('keeps a recent form on its own connection', () => {
+    expect(signInIsStale(1_000, 1_000 + SIGN_IN_STALE_MS)).toBe(false);
+  });
+
+  it('replaces the connection once the form has waited too long', () => {
+    expect(signInIsStale(1_000, 1_000 + SIGN_IN_STALE_MS + 1)).toBe(true);
+  });
+
+  it('never treats a form that was not shown as stale', () => {
+    expect(signInIsStale(0, 10 * SIGN_IN_STALE_MS)).toBe(false);
   });
 });
