@@ -1,8 +1,14 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Env } from '@asha/config';
 import type { CreateServerDto, UpdateServerDto } from '@asha/contracts';
-import { prisma } from '@asha/db';
+import { Prisma, prisma } from '@asha/db';
 import { sessionConnectionUrl } from '@asha/proxy-labels';
 import { AuditService } from '../../common/audit.service';
 import { mergeSealedConfig, sealConfig, unsealConfig } from '../../common/config-seal';
@@ -45,29 +51,38 @@ export class ServersService {
     const zone = await prisma.deploymentZone.findFirst({ where: { id: dto.zoneId, orgId } });
     if (!zone) throw new NotFoundException('Zone not found');
 
-    const created = await prisma.server.create({
-      data: {
-        orgId,
-        zoneId: dto.zoneId,
-        hostname: dto.hostname,
-        address: dto.address,
-        connectionType: dto.connectionType,
-        authMode: dto.authMode,
-        continuity: dto.continuity,
-        vmTemplate: dto.vmTemplate,
-        vmProviderId: dto.vmProviderId,
-        maxSessions: dto.maxSessions,
-        keyboardLayout: dto.keyboardLayout,
-        ...(dto.username || dto.password || dto.security
-          ? {
-              credentialRef: sealConfig(
-                { username: dto.username, password: dto.password, security: dto.security },
-                this.env.SECRET_SEAL_KEY,
-              ),
-            }
-          : {}),
-      },
-    });
+    const created = await prisma.server
+      .create({
+        data: {
+          orgId,
+          zoneId: dto.zoneId,
+          hostname: dto.hostname,
+          address: dto.address,
+          connectionType: dto.connectionType,
+          authMode: dto.authMode,
+          continuity: dto.continuity,
+          vmTemplate: dto.vmTemplate,
+          vmProviderId: dto.vmProviderId,
+          maxSessions: dto.maxSessions,
+          keyboardLayout: dto.keyboardLayout,
+          ...(dto.username || dto.password || dto.security
+            ? {
+                credentialRef: sealConfig(
+                  { username: dto.username, password: dto.password, security: dto.security },
+                  this.env.SECRET_SEAL_KEY,
+                ),
+              }
+            : {}),
+        },
+      })
+      .catch((e: unknown) => {
+        // (orgId, hostname) is unique. Without this the duplicate reached the
+        // admin as a bare 500.
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          throw new ConflictException(`A server named ${dto.hostname} already exists.`);
+        }
+        throw e;
+      });
     await this.audit.record({
       orgId,
       actorUserId,
