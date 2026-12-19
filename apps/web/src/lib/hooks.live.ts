@@ -333,6 +333,7 @@ export function useCreateWorkspace() {
         gpuCount: input.gpu,
         dockerImage: input.dockerImage?.trim() || undefined,
         enabled: input.enabled,
+        dlp: input.dlp,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: WORKSPACES_KEY }),
   });
@@ -359,6 +360,7 @@ export function useUpdateWorkspace() {
         memLimitMb: patch.memMb,
         gpuCount: patch.gpu,
         enabled: patch.enabled,
+        dlp: patch.dlp,
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: WORKSPACES_KEY }),
   });

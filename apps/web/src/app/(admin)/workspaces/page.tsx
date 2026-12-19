@@ -50,6 +50,8 @@ const blankForm = {
   memGb: '2',
   gpu: '0',
   enabled: true,
+  uploads: true,
+  downloads: true,
 };
 
 export default function WorkspacesPage() {
@@ -142,6 +144,8 @@ export default function WorkspacesPage() {
       memGb: String(ws.memMb ? ws.memMb / 1024 : 2),
       gpu: String(ws.gpu ?? 0),
       enabled: ws.enabled,
+      uploads: ws.dlp?.uploads !== false,
+      downloads: ws.dlp?.downloads !== false,
     });
     const uids = ws.assignedUserIds ?? [];
     const gids = ws.assignedGroupIds ?? [];
@@ -181,6 +185,12 @@ export default function WorkspacesPage() {
           memMb: form.memGb ? Math.round(Number(form.memGb) * 1024) || undefined : undefined,
           gpu: Number(form.gpu) || 0,
           enabled: form.enabled,
+          // The API stores the policy as one value: keep what else is in it.
+          dlp: {
+            ...(workspaces.find((w) => w.id === editingId)?.dlp ?? {}),
+            uploads: form.uploads,
+            downloads: form.downloads,
+          },
         });
         await setAssignments(editingId!, grantUserIds, grantGroupIds);
         toast.success(t('catalog.toasts.updated', { name: friendlyName }));
@@ -199,6 +209,7 @@ export default function WorkspacesPage() {
           cores: isContainer ? Number(form.cores) || undefined : undefined,
           memMb: isContainer && form.memGb ? Math.round(Number(form.memGb) * 1024) || undefined : undefined,
           gpu: isContainer ? Number(form.gpu) || 0 : 0,
+          dlp: { uploads: form.uploads, downloads: form.downloads },
         });
         if (created?.id && (grantUserIds.length > 0 || grantGroupIds.length > 0)) {
           await setAssignments(created.id, grantUserIds, grantGroupIds);
@@ -586,6 +597,36 @@ export default function WorkspacesPage() {
                 </div>
               )}
             </div>
+
+            {/* File transfer: the ASHA drive of a Windows desktop, the
+                in-image file service of a container. */}
+            <fieldset className="space-y-2 rounded-lg border border-border-subtle px-3 py-2.5">
+              <legend className="px-1 text-xs font-medium text-muted-foreground">{t('catalog.files.title')}</legend>
+              <label className="flex items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.uploads}
+                  onChange={(e) => set({ uploads: e.target.checked })}
+                  className="mt-0.5 size-4 accent-gold-500"
+                />
+                <span>
+                  <span className="block font-medium">{t('catalog.files.uploads')}</span>
+                  <span className="block text-[11px] text-muted-foreground">{t('catalog.files.uploadsHint')}</span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.downloads}
+                  onChange={(e) => set({ downloads: e.target.checked })}
+                  className="mt-0.5 size-4 accent-gold-500"
+                />
+                <span>
+                  <span className="block font-medium">{t('catalog.files.downloads')}</span>
+                  <span className="block text-[11px] text-muted-foreground">{t('catalog.files.downloadsHint')}</span>
+                </span>
+              </label>
+            </fieldset>
 
             {/* Enabled toggle — edit only */}
             {editing && (

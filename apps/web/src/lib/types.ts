@@ -58,6 +58,8 @@ export interface UpdateWorkspaceInput {
   memMb?: number;
   gpu?: number;
   enabled?: boolean;
+  /** The whole data-loss policy: the API replaces it as one value. */
+  dlp?: Record<string, unknown>;
 }
 
 export interface Workspace {
@@ -75,6 +77,8 @@ export interface Workspace {
   protocol: 'KASMVNC' | 'RDP' | 'VNC' | 'SSH';
   /** What the workspace runs on. */
   type: WorkspaceType;
+  /** Data-loss policy; `uploads`/`downloads` false switch file transfer off. */
+  dlp?: Record<string, unknown>;
   /** For server-backed workspaces: the bound machine's id (for the RDP-client download). */
   serverId?: string;
   /** For server-backed workspaces: the bound machine's hostname. */
@@ -185,6 +189,7 @@ export interface CreateWorkspaceInput {
   memMb?: number;
   gpu?: number;
   enabled?: boolean;
+  dlp?: Record<string, unknown>;
 }
 
 export interface ActivityItem {

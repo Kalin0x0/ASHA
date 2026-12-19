@@ -72,6 +72,13 @@
       "updateFailed": "Workspace konnte nicht aktualisiert werden",
       "deleted": "Workspace {name} gelöscht",
       "deleteFailed": "Workspace konnte nicht gelöscht werden"
+    },
+    "files": {
+      "title": "Dateiübertragung",
+      "uploads": "Hochladen",
+      "uploadsHint": "Dateien vom Rechner der Nutzer auf den Desktop.",
+      "downloads": "Herunterladen",
+      "downloadsHint": "Dateien vom Desktop auf den Rechner der Nutzer."
     }
   },
   "images": {
