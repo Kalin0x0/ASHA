@@ -72,6 +72,13 @@
       "updateFailed": "Could not update the workspace",
       "deleted": "Workspace {name} deleted",
       "deleteFailed": "Could not delete the workspace"
+    },
+    "files": {
+      "title": "File transfer",
+      "uploads": "Uploads",
+      "uploadsHint": "Files from the user's computer onto the desktop.",
+      "downloads": "Downloads",
+      "downloadsHint": "Files from the desktop to the user's computer."
     }
   },
   "images": {

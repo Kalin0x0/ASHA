@@ -308,6 +308,7 @@ class MockStore {
     if (patch.memMb !== undefined) ws.memMb = patch.memMb;
     if (patch.gpu !== undefined) ws.gpu = patch.gpu;
     if (patch.enabled !== undefined) ws.enabled = patch.enabled;
+    if (patch.dlp !== undefined) ws.dlp = patch.dlp;
     this.emit();
     return ws;
   }

@@ -69,6 +69,7 @@ export interface ApiWorkspace {
   coresLimit: number | null;
   memLimitMb: number | null;
   gpuCount: number;
+  dlp?: Record<string, unknown> | null;
   image: ApiImage | null;
   server: { hostname: string; connectionType: string; zone?: { name: string } | null } | null;
   zone: { name: string } | null;
@@ -550,13 +551,14 @@ export interface CreateWorkspaceBody {
   /** Preferred deployment zone. */
   zoneId?: string;
   enabled?: boolean;
+  dlp?: Record<string, unknown>;
 }
 export const createWorkspace = (body: CreateWorkspaceBody) =>
   apiFetch<ApiWorkspace>('/workspaces', { method: 'POST', body });
 export type UpdateWorkspaceBody = Partial<
   Pick<
     CreateWorkspaceBody,
-    'friendlyName' | 'description' | 'iconUrl' | 'type' | 'serverId' | 'zoneId' | 'coresLimit' | 'memLimitMb' | 'gpuCount'
+    'friendlyName' | 'description' | 'iconUrl' | 'type' | 'serverId' | 'zoneId' | 'coresLimit' | 'memLimitMb' | 'gpuCount' | 'dlp'
   > & {
     categories: string[];
     enabled: boolean;
