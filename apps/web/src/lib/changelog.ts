@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.22',
+    date: '2026-12-19',
+    title: {
+      en: 'Active Directory sign-in',
+      de: 'Anmeldung mit Active Directory',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'People in an LDAP directory or Active Directory sign in on the normal sign-in page with their directory name and password; DOMAIN\\name and name@domain work too. Asha creates the account at the first sign-in and keeps the mapped directory groups in step.',
+          de: 'Konten aus einem LDAP-Verzeichnis oder Active Directory melden sich auf der normalen Anmeldeseite mit Verzeichnisname und Passwort an; DOMAIN\\name und name@domain gehen auch. Asha legt das Konto bei der ersten Anmeldung an und hält die zugeordneten Verzeichnisgruppen aktuell.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A directory sign-in asks for the second factor, and for its setup when the organization requires two-factor, like any other password sign-in.',
+          de: 'Eine Anmeldung über das Verzeichnis fragt nach dem zweiten Faktor und verlangt dessen Einrichtung, wenn die Organisation Zwei-Faktor vorschreibt, wie jede andere Passwort-Anmeldung.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Adding an LDAP provider under Authentication works: the form sends the fields the server reads, takes the CA certificate of the directory, and the connection test reports a successful bind as success.',
+          de: 'Ein LDAP-Anbieter lässt sich unter Authentifizierung anlegen: Das Formular schickt die Felder, die der Server liest, nimmt das CA-Zertifikat des Verzeichnisses an, und der Verbindungstest meldet einen erfolgreichen Bind als Erfolg.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.21',
     date: '2026-12-19',
     title: {
