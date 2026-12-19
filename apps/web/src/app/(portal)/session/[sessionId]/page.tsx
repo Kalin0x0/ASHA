@@ -21,7 +21,6 @@ import {
   RotateCw,
   Settings,
   Share2,
-  Upload,
   Volume2,
   VolumeX,
   Wifi,
@@ -155,7 +154,6 @@ export default function StreamingViewerPage() {
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resMenuOpen, setResMenuOpen] = useState(false);
-  const [dragActive, setDragActive] = useState(false);
   const [dlp, setDlp] = useState<Dlp>({});
   const [timedOut, setTimedOut] = useState(false);
   // The control bar: docked above the stream, floating over it, or folded away
@@ -474,20 +472,6 @@ export default function StreamingViewerPage() {
     } catch {
       toast.error(t('toolbar.resolutionError'));
     }
-  };
-
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragActive(false);
-    if (!allow('uploads')) {
-      toast.error(t('dlp.uploadsDisabledToast'), { description: t('dlp.uploadsDisabledToastDescription') });
-      return;
-    }
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length === 0) return;
-    toast.success(t('toolbar.filesQueued', { count: files.length }), {
-      description: t('toolbar.filesQueuedDescription'),
-    });
   };
 
   // Back to Workspaces PAUSES the session (freezes the container so it stops
@@ -849,14 +833,6 @@ export default function StreamingViewerPage() {
             <Clipboard className="size-4" />
           </ControlButton>
           <ControlButton
-            label={t('toolbar.uploadFile')}
-            disabled={!allow('uploads')}
-            disabledHint={t('dlp.uploadsDisabledHint')}
-            onClick={() => toast(t('toolbar.uploadToast'))}
-          >
-            <Upload className="size-4" />
-          </ControlButton>
-          <ControlButton
             label={audioOn ? t('toolbar.audioOff') : t('toolbar.audio')}
             disabled={!allow('audioOut')}
             disabledHint={t('dlp.audioDisabledHint')}
@@ -985,17 +961,11 @@ export default function StreamingViewerPage() {
       </div>
 
       {/* Stage */}
-      <div
-        className="relative flex-1 overflow-hidden bg-anthracite-950 touch-manipulation"
-        onDragOver={(e) => {
-          if (isRunning) {
-            e.preventDefault();
-            setDragActive(true);
-          }
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={onDrop}
-      >
+      {/* No file transfer here: a container desktop has no path for files yet,
+          and the drop zone and upload button that stood here only showed a
+          "queued" toast for files that went nowhere. The RDP viewer has the
+          real thing, over the ASHA drive. */}
+      <div className="relative flex-1 overflow-hidden bg-anthracite-950 touch-manipulation">
         {isError ? (
           <Disconnected workspaceName={workspaceName} onRetry={() => router.refresh()} onBack={disconnect} />
         ) : isRunning || isPaused ? (
@@ -1087,21 +1057,6 @@ export default function StreamingViewerPage() {
               title={t('toolbar.printPreview')}
               className="min-h-0 flex-1 border-0 bg-white"
             />
-          </div>
-        )}
-
-        {/* Drag-and-drop file upload overlay */}
-        {dragActive && (
-          <div
-            className={cn(
-              'absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 border-2 border-dashed border-gold-500/60 bg-anthracite-950/80 backdrop-blur-sm',
-              menu.open && 'top-14',
-            )}
-          >
-            <Upload className="size-10 text-gold-400" />
-            <p className="font-display text-lg">
-              {allow('uploads') ? t('toolbar.dropToUpload') : t('dlp.dropDisabled')}
-            </p>
           </div>
         )}
 

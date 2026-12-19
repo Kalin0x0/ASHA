@@ -14,8 +14,6 @@
   "toolbar": {
     "clipboard": "Clipboard",
     "clipboardToast": "Use the in-session toolbar for clipboard sync",
-    "uploadFile": "Upload file",
-    "uploadToast": "Drag files onto the stream, or use the in-session toolbar",
     "audio": "Audio",
     "audioToast": "Audio is bridged via the PulseAudio sidecar",
     "virtualPrinter": "Virtual printer",
@@ -54,9 +52,6 @@
     "exitFullscreen": "Exit fullscreen",
     "end": "End",
     "disabledByPolicy": "{label} — disabled by policy",
-    "dropToUpload": "Drop files to upload to the session",
-    "filesQueued": "{count, plural, one {# file queued for upload} other {# files queued for upload}}",
-    "filesQueuedDescription": "Files are delivered to the session via the in-stream file channel.",
     "backToWorkspaces": "Back to Workspaces",
     "clipboardSent": "Clipboard sent to the session",
     "clipboardSynced": "Clipboard synced",
@@ -119,12 +114,8 @@
   },
   "dlp": {
     "clipboardDisabledHint": "Clipboard sync is disabled by the workspace DLP policy.",
-    "uploadsDisabledHint": "File uploads are disabled by the workspace DLP policy.",
     "audioDisabledHint": "Audio output is disabled by the workspace DLP policy.",
-    "printingDisabledHint": "Printing is disabled by the workspace DLP policy.",
-    "uploadsDisabledToast": "Uploads are disabled",
-    "uploadsDisabledToastDescription": "This workspace blocks file uploads (DLP policy).",
-    "dropDisabled": "Uploads disabled by policy"
+    "printingDisabledHint": "Printing is disabled by the workspace DLP policy."
   },
   "connect": {
     "control": {

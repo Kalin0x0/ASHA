@@ -14,8 +14,6 @@
   "toolbar": {
     "clipboard": "Zwischenablage",
     "clipboardToast": "Verwenden Sie die Toolbar in der Sitzung für die Zwischenablage-Synchronisierung",
-    "uploadFile": "Datei hochladen",
-    "uploadToast": "Ziehen Sie Dateien auf den Stream oder verwenden Sie die Toolbar in der Sitzung",
     "audio": "Audio",
     "audioToast": "Audio wird über den PulseAudio-Sidecar übertragen",
     "virtualPrinter": "Virtueller Drucker",
@@ -54,9 +52,6 @@
     "exitFullscreen": "Vollbild beenden",
     "end": "Beenden",
     "disabledByPolicy": "{label} — durch Richtlinie deaktiviert",
-    "dropToUpload": "Dateien hier ablegen, um sie in die Sitzung hochzuladen",
-    "filesQueued": "{count, plural, one {# Datei für den Upload eingereiht} other {# Dateien für den Upload eingereiht}}",
-    "filesQueuedDescription": "Dateien werden über den Dateikanal im Stream an die Sitzung übermittelt.",
     "backToWorkspaces": "Zurück zu Arbeitsbereichen",
     "clipboardSent": "Zwischenablage an die Sitzung gesendet",
     "clipboardSynced": "Zwischenablage synchronisiert",
@@ -119,12 +114,8 @@
   },
   "dlp": {
     "clipboardDisabledHint": "Die Zwischenablage-Synchronisierung ist durch die DLP-Richtlinie des Workspace deaktiviert.",
-    "uploadsDisabledHint": "Datei-Uploads sind durch die DLP-Richtlinie des Workspace deaktiviert.",
     "audioDisabledHint": "Die Audioausgabe ist durch die DLP-Richtlinie des Workspace deaktiviert.",
-    "printingDisabledHint": "Das Drucken ist durch die DLP-Richtlinie des Workspace deaktiviert.",
-    "uploadsDisabledToast": "Uploads sind deaktiviert",
-    "uploadsDisabledToastDescription": "Dieser Workspace blockiert Datei-Uploads (DLP-Richtlinie).",
-    "dropDisabled": "Uploads durch Richtlinie deaktiviert"
+    "printingDisabledHint": "Das Drucken ist durch die DLP-Richtlinie des Workspace deaktiviert."
   },
   "connect": {
     "control": {

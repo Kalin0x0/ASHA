@@ -14,8 +14,6 @@
   "toolbar": {
     "clipboard": "کلیپ‌بورد",
     "clipboardToast": "برای همگام‌سازی کلیپ‌بورد از نوار ابزار داخل نشست استفاده کنید",
-    "uploadFile": "بارگذاری فایل",
-    "uploadToast": "فایل‌ها را روی استریم بکشید، یا از نوار ابزار داخل نشست استفاده کنید",
     "audio": "صدا",
     "audioToast": "صدا از طریق سایدکار PulseAudio منتقل می‌شود",
     "virtualPrinter": "چاپگر مجازی",
@@ -54,9 +52,6 @@
     "exitFullscreen": "خروج از تمام‌صفحه",
     "end": "پایان",
     "disabledByPolicy": "{label} — بر اساس سیاست غیرفعال شده است",
-    "dropToUpload": "برای بارگذاری در نشست، فایل‌ها را اینجا رها کنید",
-    "filesQueued": "{count, plural, one {# فایل در صف بارگذاری قرار گرفت} other {# فایل در صف بارگذاری قرار گرفتند}}",
-    "filesQueuedDescription": "فایل‌ها از طریق کانال فایل داخل استریم به نشست تحویل داده می‌شوند.",
     "backToWorkspaces": "بازگشت به فضاهای کاری",
     "clipboardSent": "کلیپ‌بورد به نشست ارسال شد",
     "clipboardSynced": "کلیپ‌بورد همگام‌سازی شد",
@@ -119,12 +114,8 @@
   },
   "dlp": {
     "clipboardDisabledHint": "همگام‌سازی کلیپ‌بورد توسط سیاست DLP فضای کاری غیرفعال شده است.",
-    "uploadsDisabledHint": "بارگذاری فایل توسط سیاست DLP فضای کاری غیرفعال شده است.",
     "audioDisabledHint": "خروجی صدا توسط سیاست DLP فضای کاری غیرفعال شده است.",
-    "printingDisabledHint": "چاپ توسط سیاست DLP فضای کاری غیرفعال شده است.",
-    "uploadsDisabledToast": "بارگذاری غیرفعال است",
-    "uploadsDisabledToastDescription": "این فضای کاری بارگذاری فایل را مسدود می‌کند (سیاست DLP).",
-    "dropDisabled": "بارگذاری بر اساس سیاست غیرفعال است"
+    "printingDisabledHint": "چاپ توسط سیاست DLP فضای کاری غیرفعال شده است."
   },
   "connect": {
     "control": {
