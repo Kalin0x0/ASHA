@@ -91,6 +91,38 @@ describe('FederationService.provision', () => {
     expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 
+  it('falls back to the address when the short name belongs to someone else', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'local-jane' });
+    prismaMock.user.create.mockResolvedValue({ id: 'u1', orgId: 'org1', email: 'jane@corp.test', status: 'ACTIVE' });
+    await svc.provision('org1', 'ac1', { email: 'jane@corp.test', username: 'jane' });
+    expect(prismaMock.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ username: 'jane@corp.test' }) }),
+    );
+  });
+
+  it('keeps the short name when it is free', async () => {
+    prismaMock.user.findFirst.mockResolvedValue(null);
+    prismaMock.user.create.mockResolvedValue({ id: 'u1', orgId: 'org1', email: 'jane@corp.test', status: 'ACTIVE' });
+    await svc.provision('org1', 'ac1', { email: 'jane@corp.test', username: 'jane' });
+    expect(prismaMock.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ username: 'jane' }) }),
+    );
+  });
+
+  it('never adopts a system administrator account', async () => {
+    prismaMock.user.findFirst.mockResolvedValue({
+      id: 'admin',
+      orgId: 'org1',
+      email: 'root@x.io',
+      status: 'ACTIVE',
+      federatedFrom: null,
+      isSystemAdmin: true,
+    });
+    await expect(svc.provision('org1', 'ac1', { email: 'root@x.io' })).rejects.toThrow(/system administrator/);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.userCredential.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('claims an unbound (legacy/local) account on first SSO login', async () => {
     prismaMock.user.findFirst.mockResolvedValue({ id: 'u5', orgId: 'org1', email: 'e@x.io', status: 'ACTIVE', federatedFrom: null });
     prismaMock.user.update.mockResolvedValue({ id: 'u5', orgId: 'org1', email: 'e@x.io', status: 'ACTIVE', federatedFrom: 'ac1' });

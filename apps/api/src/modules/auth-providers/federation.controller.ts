@@ -92,7 +92,10 @@ export class FederationController {
   ) {
     const { profile } = await this.ldap.authenticate(orgId, id, dto.username, dto.password);
     const user = await this.federation.provision(orgId, id, profile);
-    return this.auth.issueSession(user, 'ldap', req.ip, req.headers['user-agent']);
+    // Asha checked this password itself, so it is a password sign-in like any
+    // other: two-factor and forced enrollment apply. (SAML/OIDC leave that to
+    // the identity provider.)
+    return this.auth.finishDirectorySignIn(user.id, dto.totp, req.ip, req.headers['user-agent']);
   }
 
   /** Admin live-test: bind the service account and optionally resolve a username. */

@@ -510,6 +510,7 @@ export type UpdateAuthConfigDto = z.infer<typeof updateAuthConfigSchema>;
 export const ldapLoginSchema = z.object({
   username: z.string().min(1).max(320),
   password: z.string().min(1).max(1024),
+  totp: z.string().max(64).optional(),
 });
 export type LdapLoginDto = z.infer<typeof ldapLoginSchema>;
 
