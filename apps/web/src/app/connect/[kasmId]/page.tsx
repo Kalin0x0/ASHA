@@ -66,6 +66,7 @@ import {
 import { createWindowId } from '@/lib/observation-windows';
 import { credentialValues, signInIsStale } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
+import { clampEven, remoteSize } from '@/lib/remote-size';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
@@ -656,11 +657,13 @@ export default function ConnectPage() {
 
     const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
     // Request the remote desktop at the current viewport size so it fills the
-    // window with no letterbox bars (clamped + rounded to even pixels).
-    const clampEven = (v: number, lo: number, hi: number) =>
-      Math.max(lo, Math.min(hi, Math.round(v / 2) * 2));
-    const reqW = clampEven(resOverride?.w ?? screen.clientWidth ?? 1280, 640, 3840);
-    const reqH = clampEven(resOverride?.h ?? screen.clientHeight ?? 720, 480, 2160);
+    // window with no letterbox bars — on a phone, at a desktop-sized multiple
+    // of it (see remote-size.ts). Read here, not from the `touch` state, which
+    // only settles after mount and must not rebuild this connection.
+    const touchScreen = window.matchMedia('(pointer: coarse)').matches;
+    const boxSize = remoteSize(screen.clientWidth, screen.clientHeight, touchScreen);
+    const reqW = resOverride ? clampEven(resOverride.w, 640, 3840) : boxSize.w;
+    const reqH = resOverride ? clampEven(resOverride.h, 480, 2160) : boxSize.h;
     // `layout` is one of the names guacd itself advertises or nothing at all, so
     // it needs no escaping — and the proxy validates it a second time before it
     // reaches a connect parameter. Absent, the proxy answers from the Server row.
@@ -737,8 +740,7 @@ export default function ConnectPage() {
         // Nor over a resolution the user picked: folding the toolbar away or
         // going fullscreen letterboxes a fixed size, it does not replace it.
         if (!kbOpenRef.current && !watching && !resOverride) {
-          const w = clampEven(screen.clientWidth || reqW, 640, 3840);
-          const h = clampEven(screen.clientHeight || reqH, 480, 2160);
+          const { w, h } = remoteSize(screen.clientWidth || reqW, screen.clientHeight || reqH, touchScreen);
           try {
             client.sendSize(w, h);
           } catch {
@@ -778,11 +780,8 @@ export default function ConnectPage() {
         // proxy drops frames until guacd has answered. Fullscreen or a folded
         // toolbar during "Establishing connection" would otherwise leave the
         // desktop letterboxed at the size it was first asked for.
-        if (
-          clampEven(screen.clientWidth || reqW, 640, 3840) !== reqW ||
-          clampEven(screen.clientHeight || reqH, 480, 2160) !== reqH
-        )
-          onWindowResize();
+        const now = remoteSize(screen.clientWidth || reqW, screen.clientHeight || reqH, touchScreen);
+        if (now.w !== reqW || now.h !== reqH) onWindowResize();
       } else if (s === 5) setState((prev) => (prev === 'error' ? 'error' : 'disconnected')); // DISCONNECTED
     };
     // The server has no credentials stored and wants NLA: guacd holds the logon
