@@ -249,6 +249,15 @@ hosts that name none, and then for all of them. `.env.example` lists the
 layouts guacd accepts; after changing it, `docker compose up -d
 connection-proxy` is enough.
 
+RDP desktops also get a drive called **ASHA** for moving files between the
+user's computer and the desktop: uploads from the viewer's control panel (or
+dropped onto the desktop) land in it, and a file copied into its `Download`
+folder is saved on the user's computer. Every connection has its own folder in
+the `asha-drives` volume, deleted two hours after the last connection to it.
+The `GUAC_DRIVE_*` and `GUAC_UPLOAD_MAX_MB` keys in `.env.example` set the
+limits; each workspace can switch uploads and downloads off, and every
+transfer is in the audit log. Direct server connections always allow both.
+
 ## 8. Troubleshooting
 
 | Symptom | Fix |

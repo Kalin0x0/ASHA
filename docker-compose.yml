@@ -16,6 +16,9 @@ volumes:
   backup-data: {}
   # Persists ACME/Let's Encrypt certificates across restarts (see traefik below).
   traefik-acme: {}
+  # The ASHA drive of every RDP session, one folder per session: guacd writes it,
+  # the connection-proxy checks its free space and sweeps idle folders.
+  asha-drives: {}
 
 services:
   traefik:
@@ -234,6 +237,16 @@ services:
       # viewer over both. Leave it empty (guacd's own en-us-qwerty) unless
       # every host really shares one keyboard, e.g. de-de-qwertz.
       GUAC_RDP_SERVER_LAYOUT: ${GUAC_RDP_SERVER_LAYOUT:-}
+      # The ASHA drive: files between the browser and an RDP desktop. guacd and
+      # this proxy must mount the same volume at this path. Empty turns it off.
+      GUAC_DRIVE_ROOT: ${GUAC_DRIVE_ROOT-/drive}
+      GUAC_UPLOAD_MAX_MB: ${GUAC_UPLOAD_MAX_MB:-1024}
+      # An upload is refused when the server has less than this much disk left.
+      GUAC_DRIVE_MIN_FREE_MB: ${GUAC_DRIVE_MIN_FREE_MB:-5120}
+      # A drive no connection has used for this long is deleted.
+      GUAC_DRIVE_IDLE_MINUTES: ${GUAC_DRIVE_IDLE_MINUTES:-120}
+    volumes:
+      - asha-drives:/drive
     labels:
       - traefik.enable=true
       - traefik.docker.network=asha-edge
@@ -281,6 +294,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    # The ASHA drives (GUAC_DRIVE_ROOT on the connection-proxy).
+    volumes:
+      - asha-drives:/drive
     networks: [asha-core]
 
   # Second guacd replica. The connection-proxy pins each session to one guacd by
