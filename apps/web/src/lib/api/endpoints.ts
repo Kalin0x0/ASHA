@@ -377,6 +377,8 @@ export interface ApiSessionConnection {
     audioOut?: boolean;
     pwa?: boolean;
   };
+  /** Which way files may move through the ASHA drive of an RDP desktop. */
+  fileTransfer?: { upload: boolean; download: boolean };
 }
 export const getSessionConnection = (id: string) =>
   apiFetch<ApiSessionConnection>(`/sessions/${id}/connection`);
