@@ -25,6 +25,7 @@ import {
 } from '@asha/events';
 import { AuditService } from '../../common/audit.service';
 import type { AuthUser } from '../../common/decorators';
+import { fileTransferFromDlp, type FileTransferSwitches } from '../../common/file-transfer';
 import { workspaceAccessWhere } from '../workspaces/workspace-access.where';
 import { RbacService } from '../../common/rbac.service';
 import { RedisService } from '../../common/redis.service';
@@ -153,7 +154,7 @@ export class SessionsService {
         throw new BadRequestException('This workspace has no server configured. Edit it and choose a server.');
       }
       if (!this.servers) throw new BadRequestException('Server connections are unavailable.');
-      const conn = await this.servers.connect(user, workspace.serverId);
+      const conn = await this.servers.connect(user, workspace.serverId, { dlp: workspace.dlp });
       // `servers.connect` knows nothing about workspaces or tariffs, so it
       // creates the session without a lifetime cap. Stamp the same caps a
       // container launch gets — otherwise maxDurationMinutes, the tariff's
@@ -434,6 +435,7 @@ export class SessionsService {
       if (rec) {
         await this.redis.set(key, { ...rec, userId: user.sub }, 3600);
       } else if (c.internalHost) {
+        const claimed = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { dlp: true } });
         await this.redis.set(
           key,
           {
@@ -449,6 +451,7 @@ export class SessionsService {
             internalHost: c.internalHost,
             internalPort: c.port ?? undefined,
             status: 'RUNNING',
+            fileTransfer: fileTransferFromDlp(claimed?.dlp),
           },
           3600,
         );
@@ -1044,6 +1047,10 @@ export class SessionsService {
       errorMessage: session.errorMessage ?? null,
       // The viewer reads the DLP policy back to grey out disallowed controls.
       dlp: (workspace?.dlp ?? {}) as DlpPolicy,
+      // Which way the ASHA drive of an RDP desktop lets files move. A server
+      // session has no workspace row to read, so the switches come from the
+      // record the proxy enforces them from.
+      fileTransfer: await this.fileTransferFor(session.kasmId, workspace?.dlp),
       // The viewer applies the stream profile client-side (KasmVNC quality/fps/clipboard).
       streamProfile: (session.streamProfile ?? {}) as unknown as StreamProfile,
       // Overlay policy: the configured banner/watermark and whether someone is
@@ -1051,6 +1058,19 @@ export class SessionsService {
       // the first frame — a route of its own would put the notice a round trip
       // behind the picture it is meant to accompany.
       notice: await this.notice(session),
+    };
+  }
+
+  private async fileTransferFor(kasmId: string | null, dlp: unknown): Promise<FileTransferSwitches> {
+    const rec = kasmId
+      ? await this.redis
+          .get<{ fileTransfer?: Partial<FileTransferSwitches> }>(`asha:proxy:session:${kasmId}`)
+          .catch(() => null)
+      : null;
+    const fromWorkspace = fileTransferFromDlp(dlp);
+    return {
+      upload: fromWorkspace.upload && rec?.fileTransfer?.upload !== false,
+      download: fromWorkspace.download && rec?.fileTransfer?.download !== false,
     };
   }
 

@@ -6,6 +6,7 @@ import { ServersModule } from '../servers/servers.module';
 import { StorageModule } from '../storage/storage.module';
 import { WatermarksModule } from '../watermarks/watermarks.module';
 import { WebhooksModule } from '../webhooks/webhooks.module';
+import { FileTransferAuditService } from './file-transfer-audit.service';
 import { SchedulerService } from './scheduler.service';
 import { SessionReaperService } from './session-reaper.service';
 import { SessionsController } from './sessions.controller';
@@ -23,7 +24,7 @@ import { SessionsService } from './sessions.service';
     WatermarksModule,
   ],
   controllers: [SessionsController],
-  providers: [SessionsService, SchedulerService, SessionsGateway, SessionReaperService],
+  providers: [SessionsService, SchedulerService, SessionsGateway, SessionReaperService, FileTransferAuditService],
   exports: [SessionsGateway, SessionsService, SessionReaperService],
 })
 export class SessionsModule {}

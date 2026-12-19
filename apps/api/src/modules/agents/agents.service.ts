@@ -7,6 +7,7 @@ import { RedisChannels } from '@asha/events';
 import { sessionConnectionUrl } from '@asha/proxy-labels';
 import { type Env, isPlaceholderHost, resolveSessionBaseUrl } from '@asha/config';
 import { ENV } from '../../common/env.module';
+import { fileTransferFromDlp } from '../../common/file-transfer';
 import { RedisService } from '../../common/redis.service';
 import { SessionsGateway } from '../sessions/sessions.gateway';
 
@@ -233,6 +234,9 @@ export class AgentsService {
         const remoteApp = session.workspaceId
           ? await prisma.remoteApp.findFirst({ where: { workspaceId: session.workspaceId } })
           : null;
+        const workspaceDlp = session.workspaceId
+          ? (await prisma.workspace.findUnique({ where: { id: session.workspaceId }, select: { dlp: true } }))?.dlp
+          : undefined;
 
         // Publish the connection record the connection-proxy reads to bridge
         // RDP/VNC/SSH sessions (keyed by kasmId). KasmVNC goes straight through
@@ -255,6 +259,8 @@ export class AgentsService {
             rdpPassword: dto.rdpPassword,
             remoteApp: remoteApp?.path,
             remoteAppArgs: remoteApp?.args ?? undefined,
+            // The workspace's upload/download switches for the ASHA drive.
+            fileTransfer: fileTransferFromDlp(workspaceDlp),
           },
           3600,
         );
