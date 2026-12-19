@@ -233,9 +233,10 @@
       "LDAP": {
         "url": "آدرس LDAP",
         "bindDN": "Bind DN",
-        "bindCredentials": "رمز عبور Bind",
-        "searchBase": "Search Base",
-        "searchFilter": "Search Filter"
+        "bindPassword": "رمز عبور Bind",
+        "baseDN": "مبنای جست‌وجو (Base DN)",
+        "userFilter": "فیلتر کاربر",
+        "caCert": "گواهی CA (PEM)"
       }
     },
     "identityProviders": {
