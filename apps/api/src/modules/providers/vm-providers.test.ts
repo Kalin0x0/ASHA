@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AwsEc2Driver,
   AzureVmDriver,
@@ -9,6 +9,7 @@ import {
   NutanixDriver,
   OpenStackDriver,
   OracleOciDriver,
+  ProxmoxDriver,
   VSphereDriver,
   resolveVMDriver,
 } from './vm-provider.interface';
@@ -271,5 +272,81 @@ describe('AwsEc2Driver SigV4', () => {
     expect((opts.headers as Record<string, string>)['Authorization']).toContain('AWS4-HMAC-SHA256');
     expect(inst.status).toBe('provisioning');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('ProxmoxDriver usage', () => {
+  const config = { apiUrl: 'https://pve:8006/', node: 'pve', tokenId: 'asha@pve!stats', tokenSecret: 'sekrit' };
+  const json = (data: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify({ data }) });
+  const GB = 1024 ** 3;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('reads CPU from the resource list and memory only where the balloon driver reports it', async () => {
+    const fetchMock = vi.fn((url: string) => {
+      if (url.endsWith('/cluster/resources?type=vm')) {
+        return Promise.resolve(
+          json([
+            { vmid: 102, type: 'qemu', node: 'pve', status: 'running', cpu: 0.237, mem: 15.4 * GB, maxmem: 16 * GB },
+            { vmid: 100, type: 'qemu', node: 'pve', status: 'running', cpu: 0.045, mem: 1.8 * GB, maxmem: 24 * GB },
+            { vmid: 105, type: 'qemu', node: 'pve', status: 'running', cpu: 0.5, mem: GB, maxmem: 2 * GB },
+            { vmid: 120, type: 'lxc', node: 'pve', status: 'running', cpu: 0.01, mem: 0.5 * GB, maxmem: GB },
+            { vmid: 108, type: 'qemu', node: 'pve', status: 'stopped', cpu: 0, mem: 0, maxmem: 16 * GB },
+          ]),
+        );
+      }
+      if (url.endsWith('/qemu/100/status/current')) return Promise.resolve(json({ ballooninfo: { free_mem: 22 * GB } }));
+      return Promise.resolve(json({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const usage = await new ProxmoxDriver(config).guestUsage(['102', '100', '120', '108', '999']);
+
+    expect([...usage.keys()].sort()).toEqual(['100', '102', '108', '120']);
+    expect(usage.get('102')).toMatchObject({ running: true, memUsedMb: null, memTotalMb: 16 * 1024 });
+    expect(usage.get('102')?.cpuPct).toBeCloseTo(23.7);
+    expect(usage.get('100')?.memUsedMb).toBeCloseTo(1.8 * 1024);
+    expect(usage.get('120')?.memUsedMb).toBe(512);
+    expect(usage.get('108')).toMatchObject({ running: false, cpuPct: 0, memUsedMb: null });
+    // VMID 105 was not asked about: no status read for it, and none for the stopped one or the container.
+    const calls = fetchMock.mock.calls.map(([u]) => u);
+    expect(calls).not.toContain('https://pve:8006/api2/json/nodes/pve/qemu/105/status/current');
+    expect(calls).not.toContain('https://pve:8006/api2/json/nodes/pve/qemu/108/status/current');
+    expect(calls.filter((u) => u.includes('/status/current'))).toHaveLength(2);
+    const [, opts] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect((opts.headers as Record<string, string>)['Authorization']).toBe('PVEAPIToken=asha@pve!stats=sekrit');
+  });
+
+  it('treats memory as unseen when the status read fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('/cluster/resources?type=vm')
+          ? Promise.resolve(json([{ vmid: 100, type: 'qemu', node: 'pve', status: 'running', cpu: 0.1, mem: GB, maxmem: 2 * GB }]))
+          : Promise.resolve({ ok: false, status: 403, text: async () => 'permission denied' }),
+      ),
+    );
+    const usage = await new ProxmoxDriver(config).guestUsage(['100']);
+    expect(usage.get('100')).toMatchObject({ running: true, memUsedMb: null, memTotalMb: 2048 });
+  });
+
+  it('asks nothing when no guest is wanted', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await new ProxmoxDriver(config).guestUsage([])).size).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reports the version and guest count on a probe, and the status on a refusal', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(url.endsWith('/version') ? json({ version: '8.4.1' }) : json([{ vmid: 1 }, { vmid: 2 }])),
+      ),
+    );
+    await expect(new ProxmoxDriver(config).probe()).resolves.toEqual({ version: '8.4.1', guests: 2 });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'authentication failure' }));
+    await expect(new ProxmoxDriver(config).probe()).rejects.toThrow('Proxmox GET /version → 401 authentication failure');
   });
 });

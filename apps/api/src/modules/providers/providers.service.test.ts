@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
@@ -184,5 +184,71 @@ describe('ProxmoxDriver — API call sequence', () => {
     const d = new FakeProxmox(CONFIG);
     d.responses['/nodes/pve/qemu/131/status/current'] = { status: 'running', name: 'sess-vm' };
     expect(await d.getInstance('131')).toEqual({ id: '131', name: 'sess-vm', status: 'running' });
+  });
+});
+
+describe('ProvidersService — usage and test', () => {
+  let svc: ProvidersService;
+  const row = {
+    id: 'vp1',
+    orgId: 'org1',
+    provider: 'PROXMOX',
+    enabled: true,
+    secretRef: null,
+    config: { apiUrl: 'https://pve:8006', node: 'pve', tokenId: 'asha@pve!stats', tokenSecret: 'sekrit' },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc = new ProvidersService(audit as never, env);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('hands out a usage driver only for an enabled provider of the org', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue(null);
+    expect(await svc.usageDriverFor('org1', 'vp1')).toBeNull();
+    expect(prismaMock.vMProvider.findFirst).toHaveBeenCalledWith({ where: { id: 'vp1', orgId: 'org1', enabled: true } });
+
+    prismaMock.vMProvider.findFirst.mockResolvedValue(row);
+    expect((await svc.usageDriverFor('org1', 'vp1'))?.kind).toBe('PROXMOX');
+  });
+
+  it('gives no usage driver for a provider that cannot report usage', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue({ ...row, provider: 'DIGITALOCEAN', config: { apiToken: 't' } });
+    expect(await svc.usageDriverFor('org1', 'vp1')).toBeNull();
+  });
+
+  it('reports a successful test and audits it', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue(row);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ data: url.endsWith('/version') ? { version: '8.4.1' } : [{ vmid: 1 }] }),
+        }),
+      ),
+    );
+    await expect(svc.testVM('org1', 'u1', 'vp1')).resolves.toEqual({ ok: true, version: '8.4.1', guests: 1 });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'vmprovider.test', targetId: 'vp1', metadata: { ok: true } }),
+    );
+  });
+
+  it("returns the provider's refusal without the secret", async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue(row);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'authentication failure' }));
+    const res = await svc.testVM('org1', 'u1', 'vp1');
+    expect(res.ok).toBe(false);
+    expect((res as { reason: string }).reason).toContain('401');
+    expect((res as { reason: string }).reason).not.toContain('sekrit');
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ metadata: { ok: false } }));
+  });
+
+  it('refuses to test another org\'s provider', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue(null);
+    await expect(svc.testVM('org2', 'u1', 'vp1')).rejects.toThrow('VM provider not found');
+    expect(audit.record).not.toHaveBeenCalled();
   });
 });

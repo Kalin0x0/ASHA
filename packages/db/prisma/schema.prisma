@@ -1230,6 +1230,10 @@ model Server {
   continuity     ContinuityMode       @default(NONE)
   vmTemplate     String?
   vmProviderId   String?
+  // The host's guest id on `vmProviderId` (a Proxmox VMID, say). No ASHA agent
+  // runs on a fixed server, so the hypervisor is the only thing that can report
+  // CPU and memory for its sessions. Null = no figures for this host.
+  vmRef          String?
   status         ServerStatus         @default(OFFLINE)
   maxSessions    Int                  @default(1)
   // Keyboard layout THIS host is configured with, in guacd's naming

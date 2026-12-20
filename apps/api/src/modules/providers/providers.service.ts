@@ -50,6 +50,59 @@ export class ProvidersService {
     return resolveVMDriver(row.provider, config);
   }
 
+  /**
+   * The driver to read guest usage through — only for an enabled provider
+   * whose driver can report it. Disabling a provider is how an admin stops
+   * ASHA calling it, so that has to hold here too, not just for autoscale.
+   */
+  async usageDriverFor(orgId: string, id: string): Promise<VMProviderDriver | null> {
+    const row = await prisma.vMProvider.findFirst({ where: { id, orgId, enabled: true } });
+    if (!row) return null;
+    const config = row.secretRef
+      ? unsealConfig(row.secretRef, this.env.SECRET_SEAL_KEY)
+      : (row.config as Record<string, unknown>);
+    const driver = resolveVMDriver(row.provider, config);
+    return driver?.guestUsage ? driver : null;
+  }
+
+  /**
+   * Try the stored config against the provider. The reason on failure is the
+   * provider's own answer (401, certificate, timeout) — it never carries the
+   * secret, which only travels in the Authorization header.
+   */
+  async testVM(
+    orgId: string,
+    actorUserId: string,
+    id: string,
+  ): Promise<{ ok: true; version: string; guests: number } | { ok: false; reason: string }> {
+    const driver = await this.driverFor(orgId, id);
+    if (!driver) throw new NotFoundException('VM provider not found');
+    const result = await this.probe(driver);
+    // It signs in with the stored secret, so it is logged like any other use of it.
+    await this.audit.record({
+      orgId,
+      actorUserId,
+      action: 'vmprovider.test',
+      targetType: 'VMProvider',
+      targetId: id,
+      metadata: { ok: result.ok },
+    });
+    return result;
+  }
+
+  private async probe(
+    driver: VMProviderDriver,
+  ): Promise<{ ok: true; version: string; guests: number } | { ok: false; reason: string }> {
+    const check = driver.validateConfig();
+    if (!check.ok) return check;
+    if (!driver.probe) return { ok: false, reason: 'This provider cannot be tested yet.' };
+    try {
+      return { ok: true, ...(await driver.probe()) };
+    } catch (e) {
+      return { ok: false, reason: (e as Error).message.slice(0, 300) };
+    }
+  }
+
   async createVM(orgId: string, actorUserId: string, dto: CreateVMProviderDto) {
     // Validate the (plaintext) config against the concrete driver up front.
     const driver = resolveVMDriver(dto.provider, dto.config);

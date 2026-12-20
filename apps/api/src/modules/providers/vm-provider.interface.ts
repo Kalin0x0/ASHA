@@ -4,6 +4,8 @@
  * (Proxmox first) implement it. Drivers are intentionally side-effect free at
  * construction so they can be unit-tested without live infra.
  */
+import { request as httpsRequestRaw } from 'https';
+
 export interface VMInstanceSpec {
   /** Template / image to clone from. */
   template: string;
@@ -20,6 +22,22 @@ export interface VMInstance {
   address?: string;
 }
 
+/** One guest as its hypervisor sees it, from the outside. */
+export interface GuestUsage {
+  /** The provider's id for the guest (Proxmox: the VMID). */
+  ref: string;
+  running: boolean;
+  /** Share of the guest's own vCPUs in use, 0–100. */
+  cpuPct: number;
+  /**
+   * Memory in use inside the guest, MB. Null when the hypervisor can't see into
+   * the guest — what it would report then is what the VM process holds, which
+   * for a Windows guest is close to all of it no matter what runs.
+   */
+  memUsedMb: number | null;
+  memTotalMb: number;
+}
+
 export interface VMProviderDriver {
   readonly kind: string;
   /** Validate that the stored config is sufficient to talk to the provider. */
@@ -27,6 +45,10 @@ export interface VMProviderDriver {
   createInstance(spec: VMInstanceSpec): Promise<VMInstance>;
   destroyInstance(id: string): Promise<void>;
   getInstance(id: string): Promise<VMInstance | null>;
+  /** Current usage of the given guests; guests the provider doesn't know are left out. */
+  guestUsage?(refs: string[]): Promise<Map<string, GuestUsage>>;
+  /** One cheap authenticated read, so an admin can check the config before relying on it. */
+  probe?(): Promise<{ version: string; guests: number }>;
 }
 
 interface ProxmoxConfig {
@@ -37,9 +59,30 @@ interface ProxmoxConfig {
   template?: string | number; // default template VMID to clone
   /** Proxmox storage for full clones (optional). */
   storage?: string;
-  /** Allow self-signed Proxmox certs (lab deployments). Default false. */
+  /**
+   * PEM of the CA that signed the node certificate (Proxmox's own cluster CA is
+   * /etc/pve/pve-root-ca.pem). Verifies a self-signed setup properly instead
+   * of switching verification off.
+   */
+  caCert?: string;
+  /** Skip certificate verification altogether (lab deployments). Default false. */
   insecureTls?: boolean;
 }
+
+/** Proxmox `GET /cluster/resources?type=vm` row (the fields read here). */
+interface PveGuestRow {
+  vmid: number;
+  type: string;
+  node: string;
+  status?: string;
+  /** Fraction of the guest's vCPUs, averaged by pvestatd over its last cycle. */
+  cpu?: number;
+  mem?: number;
+  maxmem?: number;
+}
+
+const PVE_TIMEOUT_MS = 8_000;
+const MB = 1024 * 1024;
 
 /**
  * Proxmox VE driver. Real calls go through the Proxmox REST API
@@ -87,20 +130,76 @@ export class ProxmoxDriver implements VMProviderDriver {
       ).toString();
     }
 
-    // Self-signed Proxmox certs are common in labs; opt-in via insecureTls.
-    const dispatcher = c.insecureTls ? insecureDispatcher() : undefined;
-    const res = await fetch(url, {
-      method,
-      headers,
-      body: payload,
-      ...(dispatcher ? { dispatcher } : {}),
-    } as RequestInit);
+    // Self-signed Proxmox certs are common in labs: trust a pinned CA, or opt
+    // out of verification with insecureTls. Either way the request has to go
+    // through node:https — fetch can't take a CA without undici, which the API
+    // doesn't ship.
+    const res =
+      c.caCert || c.insecureTls
+        ? await httpsRequest(url, { method, headers, body: payload, ca: c.caCert, insecure: !!c.insecureTls })
+        : await fetch(url, { method, headers, body: payload, signal: AbortSignal.timeout(PVE_TIMEOUT_MS) }).then(
+            async (r) => ({ status: r.status, text: await r.text() }),
+          );
 
-    if (!res.ok) {
-      throw new Error(`Proxmox ${method} ${path} → ${res.status} ${await res.text()}`);
+    if (res.status < 200 || res.status >= 300) {
+      throw new Error(`Proxmox ${method} ${path} → ${res.status} ${res.text}`);
     }
-    const json = (await res.json()) as { data: T };
-    return json.data;
+    return (JSON.parse(res.text) as { data: T }).data;
+  }
+
+  async probe(): Promise<{ version: string; guests: number }> {
+    const v = await this.request<{ version: string }>('GET', '/version');
+    const guests = await this.request<PveGuestRow[]>('GET', '/cluster/resources?type=vm');
+    return { version: v.version, guests: guests.length };
+  }
+
+  /**
+   * CPU comes from the cluster resource list — pvestatd's average over its
+   * last cycle, the same figure the Proxmox UI shows. A single status read
+   * can't give one: its CPU is a delta against the previous read in the same
+   * worker, and the first read of a worker is 0.
+   *
+   * Memory from that list is only real when the guest reports it through the
+   * balloon driver; without one, Proxmox shows what the VM process holds. So
+   * every running VM asked about gets one status read to see whether
+   * `ballooninfo.free_mem` is there, and its memory is null when it isn't.
+   */
+  async guestUsage(refs: string[]): Promise<Map<string, GuestUsage>> {
+    const want = new Set(refs);
+    const out = new Map<string, GuestUsage>();
+    if (!want.size) return out;
+
+    const rows = await this.request<PveGuestRow[]>('GET', '/cluster/resources?type=vm');
+    const picked = rows.filter((r) => want.has(String(r.vmid)) && (r.type === 'qemu' || r.type === 'lxc'));
+
+    const memSeen = await Promise.all(
+      picked.map(async (r) => {
+        if (r.status !== 'running') return false;
+        // A container's memory is the cgroup's, always real.
+        if (r.type === 'lxc') return true;
+        try {
+          const cur = await this.request<{ ballooninfo?: { free_mem?: number } }>(
+            'GET',
+            `/nodes/${encodeURIComponent(r.node)}/qemu/${r.vmid}/status/current`,
+          );
+          return typeof cur.ballooninfo?.free_mem === 'number';
+        } catch {
+          return false;
+        }
+      }),
+    );
+
+    picked.forEach((r, i) => {
+      const running = r.status === 'running';
+      out.set(String(r.vmid), {
+        ref: String(r.vmid),
+        running,
+        cpuPct: running ? Math.min(100, Math.max(0, (r.cpu ?? 0) * 100)) : 0,
+        memUsedMb: running && memSeen[i] ? (r.mem ?? 0) / MB : null,
+        memTotalMb: (r.maxmem ?? 0) / MB,
+      });
+    });
+    return out;
   }
 
   async createInstance(spec: VMInstanceSpec): Promise<VMInstance> {
@@ -153,6 +252,35 @@ export class ProxmoxDriver implements VMProviderDriver {
       return null;
     }
   }
+}
+
+/** A request over node:https, for a pinned CA or with verification off. */
+function httpsRequest(
+  url: string,
+  opts: { method: string; headers: Record<string, string>; body?: string; ca?: string; insecure: boolean },
+): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const req = httpsRequestRaw(
+      url,
+      {
+        method: opts.method,
+        headers: opts.headers,
+        ca: opts.ca || undefined,
+        rejectUnauthorized: !opts.insecure,
+        timeout: PVE_TIMEOUT_MS,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+        res.on('error', reject);
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error(`request timed out after ${PVE_TIMEOUT_MS} ms`)));
+    req.on('error', reject);
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
 }
 
 /**
