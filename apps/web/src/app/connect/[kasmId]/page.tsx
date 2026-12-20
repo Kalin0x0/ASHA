@@ -71,6 +71,7 @@ import { clampEven, remoteSize } from '@/lib/remote-size';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
+import { imageTooLarge, MAX_CLIPBOARD_IMAGE_BYTES, pickImageBlob, pickImageMime } from '@/lib/clipboard-image';
 import { useRealtimeEvents } from '@/lib/realtime';
 import { planSessionExit } from '@/lib/session-exit';
 import { useKeepalive } from '@/lib/use-keepalive';
@@ -218,6 +219,12 @@ export default function ConnectPage() {
   const [panelOpen, setPanelOpen] = useState(false);
   // Set while connected: pushes a string to the remote clipboard (local → remote).
   const sendClipboardRef = useRef<((text: string) => void) | null>(null);
+  // Set while connected: pushes an image onto the remote clipboard and issues the
+  // paste. The write is chunked and acked, so a self-contained Ctrl+V fires only
+  // once it completes — see where this is assigned.
+  const sendClipboardImageRef = useRef<
+    ((blob: Blob, mime: string, done?: { onDone?: () => void; onError?: () => void }) => void) | null
+  >(null);
   // Last clipboard text synced in EITHER direction — guards against echoing the
   // remote's own clipboard back to it (would loop) and re-sending unchanged text.
   const lastClipRef = useRef<string>('');
@@ -1013,6 +1020,23 @@ export default function ConnectPage() {
       // OS clipboard — silently, and overwriting whatever was in it. The
       // local→remote half was already guarded; this is the other half.
       if (monitor) return;
+      // Remote → local image: copy a picture the desktop put on its clipboard
+      // into the local one, so "copy on the desktop → paste on the PC" works too.
+      // Best-effort: browsers only reliably accept image/png and need focus plus
+      // permission, so every failure is swallowed.
+      if (mimetype.startsWith('image/')) {
+        const reader = new Guacamole.BlobReader(stream, mimetype);
+        reader.onend = () => {
+          try {
+            if (typeof ClipboardItem === 'undefined') return;
+            const blob = reader.getBlob();
+            void navigator.clipboard.write([new ClipboardItem({ [blob.type || mimetype]: blob })]).catch(() => {});
+          } catch {
+            /* clipboard image write unsupported — ignore */
+          }
+        };
+        return;
+      }
       if (!mimetype.startsWith('text/')) return;
       const reader = new Guacamole.StringReader(stream);
       let data = '';
@@ -1043,6 +1067,40 @@ export default function ConnectPage() {
     };
     sendClipboardRef.current = pushToRemote;
 
+    // Local → remote image: open an image clipboard stream, push the blob, and
+    // once guacd has it, a self-contained Ctrl+V. The blob is sent in acked
+    // chunks that can outlast the physically-held Ctrl of the keystroke that
+    // triggered it, so the chord presses Ctrl itself rather than relying on it.
+    const injectPasteChord = () => {
+      try {
+        safeKey(1, 0xffe3); // Ctrl
+        safeKey(1, 0x76); // V
+        safeKey(0, 0x76);
+        safeKey(0, 0xffe3);
+      } catch {
+        /* tunnel gone */
+      }
+    };
+    sendClipboardImageRef.current = (blob, mime, done) => {
+      if (monitor) return;
+      try {
+        const out = client.createClipboardStream(mime);
+        const writer = new Guacamole.BlobWriter(out);
+        writer.oncomplete = () => {
+          // The remote clipboard now holds the image, not the last text — clear
+          // the guard so a later identical text copy is still pushed.
+          lastClipRef.current = '';
+          setTimeout(injectPasteChord, 80);
+          done?.onDone?.();
+        };
+        writer.onerror = () => done?.onError?.();
+        writer.sendBlob(blob);
+        writer.sendEnd();
+      } catch {
+        done?.onError?.();
+      }
+    };
+
     // Files. A file the desktop copies into the ASHA drive's Download folder
     // arrives as a stream; guacd sends those to the owner only, and a watched
     // desktop's files are not the watcher's to save.
@@ -1061,12 +1119,34 @@ export default function ConnectPage() {
       // A password pasted into the sign-in form stays in the form: it must not
       // be swallowed here and pushed onto the desktop's clipboard.
       if (credentialPromptRef.current) return;
+      // An image on the clipboard (a screenshot, a copied picture) is forwarded
+      // ahead of text: copying an image is what produces a file item, while a
+      // plain text copy never does, so preferring it does not regress text paste.
+      const items = e.clipboardData?.items ? Array.from(e.clipboardData.items) : [];
+      const image = pickImageBlob(items.filter((i) => i.kind === 'file').map((i) => i.getAsFile()));
       const text = e.clipboardData?.getData('text/plain');
-      // Always swallow the browser default so the pasted text is never inserted
+      // Always swallow the browser default so the pasted content is never inserted
       // into the focused sink textarea — we forward it to the remote ourselves.
       e.preventDefault();
       if (sinkRef.current) sinkRef.current.value = '';
-      if (!text || monitor) return;
+      if (monitor) return;
+      if (image) {
+        // The image replaces the keystroke's text paste: cancel the pending V so
+        // a bare "v" is never typed, then push the image and let it issue Ctrl+V.
+        if (pendingPasteV) {
+          clearTimeout(pendingPasteV);
+          pendingPasteV = null;
+        }
+        if (imageTooLarge(image.size)) {
+          toast.error(t('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
+          return;
+        }
+        sendClipboardImageRef.current?.(image, image.type, {
+          onError: () => toast.error(t('connect.toasts.imageFailed')),
+        });
+        return;
+      }
+      if (!text) return;
       // Was this paste actually initiated by Ctrl/Cmd+V? Only then is a modifier
       // held on the remote and only then may we inject V. A paste from anywhere
       // else — the browser's own context menu, a phone's paste bubble — would
@@ -1381,6 +1461,26 @@ export default function ConnectPage() {
   const pasteToRemote = useCallback(async () => {
     const c = clientRef.current;
     if (!c || !sendClipboardRef.current || monitor) return;
+    // An image on the clipboard goes first (the async Clipboard API exposes it as
+    // a ClipboardItem). It issues its own Ctrl+V once guacd has the picture.
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const mime = pickImageMime(item.types);
+        if (!mime) continue;
+        const blob = await item.getType(mime);
+        if (imageTooLarge(blob.size)) {
+          toast.error(t('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
+          return;
+        }
+        sendClipboardImageRef.current?.(blob, mime, {
+          onDone: () => toast.success(t('connect.toasts.pastedImage')),
+          onError: () => toast.error(t('connect.toasts.imageFailed')),
+        });
+        return;
+      }
+    } catch {
+      // read() unavailable or blocked (no image, or no permission) — fall back to text.
+    }
     let text = '';
     try {
       text = await navigator.clipboard.readText();

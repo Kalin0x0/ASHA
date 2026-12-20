@@ -192,7 +192,10 @@
       "screenshotSaved": "Screenshot saved",
       "viewLinkCopied": "View-only link copied",
       "clipboardBlocked": "Clipboard access was blocked",
-      "viewLinkCopiedDescription": "Whoever opens it can watch, but not control."
+      "viewLinkCopiedDescription": "Whoever opens it can watch, but not control.",
+      "imageTooLarge": "Image is larger than {mb} MB",
+      "imageFailed": "The image couldn't be pasted",
+      "pastedImage": "Image pasted to the remote desktop"
     },
     "touch": {
       "keyboard": "Keyboard",
