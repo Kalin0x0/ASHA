@@ -46,6 +46,12 @@ export class ProvidersController {
   }
 
   @RequirePermissions('PROVIDER_MANAGE')
+  @Post('vm/:id/test')
+  testVM(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.providers.testVM(user.orgId, user.sub, id);
+  }
+
+  @RequirePermissions('PROVIDER_MANAGE')
   @Delete('vm/:id')
   removeVM(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.providers.removeVM(user.orgId, user.sub, id);

@@ -51,6 +51,7 @@ export class ServersService {
   async create(orgId: string, actorUserId: string, dto: CreateServerDto) {
     const zone = await prisma.deploymentZone.findFirst({ where: { id: dto.zoneId, orgId } });
     if (!zone) throw new NotFoundException('Zone not found');
+    if (dto.vmProviderId) await this.assertOwnProvider(orgId, dto.vmProviderId);
 
     const created = await prisma.server
       .create({
@@ -64,6 +65,7 @@ export class ServersService {
           continuity: dto.continuity,
           vmTemplate: dto.vmTemplate,
           vmProviderId: dto.vmProviderId,
+          vmRef: dto.vmRef,
           maxSessions: dto.maxSessions,
           keyboardLayout: dto.keyboardLayout,
           ...(dto.username || dto.password || dto.security
@@ -97,6 +99,7 @@ export class ServersService {
   async update(orgId: string, actorUserId: string, id: string, dto: UpdateServerDto) {
     const existing = await prisma.server.findFirst({ where: { id, orgId } });
     if (!existing) throw new NotFoundException('Server not found');
+    if (dto.vmProviderId) await this.assertOwnProvider(orgId, dto.vmProviderId);
 
     let credentialRef: string | undefined;
     if (dto.username !== undefined || dto.password !== undefined || dto.security !== undefined) {
@@ -118,6 +121,7 @@ export class ServersService {
         continuity: dto.continuity,
         vmTemplate: dto.vmTemplate,
         vmProviderId: dto.vmProviderId,
+        vmRef: dto.vmRef,
         maxSessions: dto.maxSessions,
         keyboardLayout: dto.keyboardLayout,
         ...(credentialRef ? { credentialRef } : {}),
@@ -131,6 +135,16 @@ export class ServersService {
       targetId: id,
     });
     return prisma.server.findFirst({ where: { id, orgId } });
+  }
+
+  /**
+   * A server may only point at its own org's VM provider. The usage poller
+   * resolves the provider under the server's org anyway, but a foreign id
+   * should fail at the form, not sit in the row doing nothing.
+   */
+  private async assertOwnProvider(orgId: string, vmProviderId: string) {
+    const provider = await prisma.vMProvider.findFirst({ where: { id: vmProviderId, orgId }, select: { id: true } });
+    if (!provider) throw new BadRequestException('VM provider not found');
   }
 
   async remove(orgId: string, actorUserId: string, id: string) {

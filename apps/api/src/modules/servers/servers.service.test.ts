@@ -16,6 +16,7 @@ const { prismaMock, PrismaMock } = vi.hoisted(() => {
     prismaMock: {
       server: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
       deploymentZone: { findFirst: vi.fn() },
+      vMProvider: { findFirst: vi.fn() },
     },
   };
 });
@@ -141,5 +142,56 @@ describe('ServersService', () => {
   it('404s a .rdp file for a server in another org', async () => {
     prismaMock.server.findFirst.mockResolvedValue(null);
     await expect(svc.rdpFile('org1', 'u1', 'foreign', {})).rejects.toThrow('not found');
+  });
+});
+
+describe('ServersService — hypervisor link', () => {
+  let svc: ServersService;
+  const base = {
+    zoneId: 'z1',
+    hostname: 'desk-1',
+    address: '10.0.0.2',
+    connectionType: 'RDP' as const,
+    authMode: 'PASSWORD' as const,
+    continuity: 'NONE' as const,
+    maxSessions: 1,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc = new ServersService(audit as never, jwt as never, redis as never, env as never);
+    prismaMock.deploymentZone.findFirst.mockResolvedValue({ id: 'z1', orgId: 'org1' });
+  });
+
+  it('stores the provider and guest id when the provider is the org\'s own', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue({ id: 'pve' });
+    prismaMock.server.create.mockResolvedValue({ id: 'srv1' });
+    await svc.create('org1', 'u1', { ...base, vmProviderId: 'pve', vmRef: '102' });
+    expect(prismaMock.vMProvider.findFirst).toHaveBeenCalledWith({ where: { id: 'pve', orgId: 'org1' }, select: { id: true } });
+    expect(prismaMock.server.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ vmProviderId: 'pve', vmRef: '102' }) }),
+    );
+  });
+
+  it('refuses another org\'s provider on create and on update', async () => {
+    prismaMock.vMProvider.findFirst.mockResolvedValue(null);
+    await expect(svc.create('org1', 'u1', { ...base, vmProviderId: 'foreign', vmRef: '1' })).rejects.toThrow(
+      'VM provider not found',
+    );
+    expect(prismaMock.server.create).not.toHaveBeenCalled();
+
+    prismaMock.server.findFirst.mockResolvedValue({ id: 'srv1', orgId: 'org1', credentialRef: null });
+    await expect(svc.update('org1', 'u1', 'srv1', { vmProviderId: 'foreign' })).rejects.toThrow('VM provider not found');
+    expect(prismaMock.server.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('unlinks with null without asking for a provider', async () => {
+    prismaMock.server.findFirst.mockResolvedValue({ id: 'srv1', orgId: 'org1', credentialRef: null });
+    prismaMock.server.updateMany.mockResolvedValue({ count: 1 });
+    await svc.update('org1', 'u1', 'srv1', { vmProviderId: null, vmRef: null });
+    expect(prismaMock.vMProvider.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.server.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ vmProviderId: null, vmRef: null }) }),
+    );
   });
 });

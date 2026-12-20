@@ -628,6 +628,9 @@ export const RDP_SERVER_LAYOUTS = [
 export type RdpServerLayout = (typeof RDP_SERVER_LAYOUTS)[number];
 export const rdpServerLayoutSchema = z.enum(RDP_SERVER_LAYOUTS);
 
+/** A guest id on a VM provider: Proxmox VMIDs are numbers, other providers use names or UUIDs. */
+export const vmRefSchema = z.string().trim().min(1).max(64).regex(/^[\w.:-]+$/);
+
 export const createServerSchema = z.object({
   zoneId: z.string().min(1),
   hostname: z.string().min(1).max(253),
@@ -637,6 +640,9 @@ export const createServerSchema = z.object({
   continuity: z.enum(['NONE', 'TMUX', 'SCREEN']).default('NONE'),
   vmTemplate: z.string().optional(),
   vmProviderId: z.string().optional(),
+  // Guest id of this host on vmProviderId (Proxmox: the VMID) — lets sessions on
+  // the host show the hypervisor's CPU and memory figures.
+  vmRef: vmRefSchema.optional(),
   maxSessions: z.number().int().min(1).max(1000).default(1),
   // PASSWORD-auth RDP/VNC/SSH credentials — sealed into Server.credentialRef.
   username: z.string().max(255).optional(),
@@ -655,7 +661,9 @@ export const updateServerSchema = z
     authMode: z.enum(['PASSWORD', 'KEY', 'VMWARE_TEMPLATE']).optional(),
     continuity: z.enum(['NONE', 'TMUX', 'SCREEN']).optional(),
     vmTemplate: z.string().optional(),
-    vmProviderId: z.string().optional(),
+    // null unlinks the host from its provider / guest; omitted leaves it be.
+    vmProviderId: z.string().nullable().optional(),
+    vmRef: vmRefSchema.nullable().optional(),
     maxSessions: z.number().int().min(1).max(1000).optional(),
     username: z.string().max(255).optional(),
     password: z.string().max(1024).optional(),
