@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.26',
+    date: '2026-12-20',
+    title: {
+      en: 'Paste an image into the desktop',
+      de: 'Ein Bild in den Desktop einfügen',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'Copy an image on your computer and press Ctrl+V inside a Windows desktop to paste it straight in — a screenshot, a picture, a copied chart. The toolbar Paste button does the same. Copying an image on the desktop also places it on your computer\'s clipboard.',
+          de: 'Ein Bild auf deinem Rechner kopieren und im Windows-Desktop mit Strg+V direkt einfügen — ein Screenshot, ein Bild, ein kopiertes Diagramm. Der Einfügen-Knopf in der Leiste macht dasselbe. Ein auf dem Desktop kopiertes Bild landet außerdem in der Zwischenablage deines Rechners.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.25',
     date: '2026-12-20',
     title: {
