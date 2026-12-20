@@ -192,7 +192,10 @@
       "screenshotSaved": "Bildschirmfoto gespeichert",
       "viewLinkCopied": "Nur-Ansicht-Link kopiert",
       "clipboardBlocked": "Zugriff auf die Zwischenablage wurde blockiert",
-      "viewLinkCopiedDescription": "Wer ihn öffnet, kann zusehen, aber nicht steuern."
+      "viewLinkCopiedDescription": "Wer ihn öffnet, kann zusehen, aber nicht steuern.",
+      "imageTooLarge": "Bild ist größer als {mb} MB",
+      "imageFailed": "Das Bild konnte nicht eingefügt werden",
+      "pastedImage": "Bild in den Remote-Desktop eingefügt"
     },
     "touch": {
       "keyboard": "Tastatur",

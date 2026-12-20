@@ -192,7 +192,10 @@
       "screenshotSaved": "عکس صفحه ذخیره شد",
       "viewLinkCopied": "پیوند فقط‌خواندنی کپی شد",
       "clipboardBlocked": "دسترسی به بریده‌دان مسدود شد",
-      "viewLinkCopiedDescription": "هر کسی آن را باز کند می‌تواند تماشا کند، اما کنترل نه."
+      "viewLinkCopiedDescription": "هر کسی آن را باز کند می‌تواند تماشا کند، اما کنترل نه.",
+      "imageTooLarge": "تصویر بزرگ‌تر از {mb} مگابایت است",
+      "imageFailed": "تصویر جای‌گذاری نشد",
+      "pastedImage": "تصویر در دسکتاپ راه دور جای‌گذاری شد"
     },
     "touch": {
       "keyboard": "صفحه‌کلید",
