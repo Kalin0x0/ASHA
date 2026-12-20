@@ -2,6 +2,7 @@
 
 import { HardDrive, Loader2, MonitorPlay, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -23,11 +24,13 @@ import {
 import { Input, Label } from '@/components/ui/input';
 import {
   type ApiServer,
+  type ApiVMProvider,
   type ApiZone,
   connectServer,
   createServer,
   deleteServer,
   getServers,
+  getVMProviders,
   getZones,
   updateServer,
 } from '@/lib/api/endpoints';
@@ -53,8 +56,14 @@ export default function ServersPage() {
     password: '',
     security: '',
     keyboardLayout: LAYOUT_UNSET,
+    vmProviderId: '',
+    vmRef: '',
   });
   const [editBusy, setEditBusy] = useState(false);
+  // Null until the list has loaded. Listing providers takes PROVIDER_MANAGE;
+  // without it the VM link stays hidden and is never sent, so saving a server
+  // can't unlink it behind the admin's back.
+  const [vmProviders, setVmProviders] = useState<ApiVMProvider[] | null>(null);
   const [deleting, setDeleting] = useState<ApiServer | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [zoneId, setZoneId] = useState('');
@@ -69,6 +78,8 @@ export default function ServersPage() {
   // selectable for a host that still demands it (guacd then asks for credentials).
   const [security, setSecurity] = useState('tls');
   const [keyboardLayout, setKeyboardLayout] = useState<string>(LAYOUT_UNSET);
+  const [vmProviderId, setVmProviderId] = useState('');
+  const [vmRef, setVmRef] = useState('');
   const [creating, setCreating] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const router = useRouter();
@@ -77,9 +88,10 @@ export default function ServersPage() {
     if (!isLive) return;
     setLoading(true);
     try {
-      const [s, z] = await Promise.all([getServers(), getZones()]);
+      const [s, z, p] = await Promise.all([getServers(), getZones(), getVMProviders().catch(() => null)]);
       setServers(s);
       setZones(z);
+      setVmProviders(p);
       if (!zoneId && z.length > 0) setZoneId(z[0]!.id);
     } catch {
       toast.error(t('toasts.loadFailed'));
@@ -107,12 +119,14 @@ export default function ServersPage() {
         ...(password ? { password } : {}),
         ...(connectionType === 'RDP' ? { security: security as 'any' | 'nla' | 'tls' | 'rdp' } : {}),
         ...(connectionType === 'RDP' && keyboardLayout ? { keyboardLayout: keyboardLayout as RemoteLayout } : {}),
+        ...(vmProviderId && vmRef.trim() ? { vmProviderId, vmRef: vmRef.trim() } : {}),
       });
       toast.success(t('toasts.added'));
       setHostname('');
       setAddress('');
       setUsername('');
       setPassword('');
+      setVmRef('');
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not add server');
@@ -142,6 +156,8 @@ export default function ServersPage() {
       password: '',
       security: '',
       keyboardLayout: s.keyboardLayout ?? LAYOUT_UNSET,
+      vmProviderId: s.vmProviderId ?? '',
+      vmRef: s.vmRef ?? '',
     });
     setEditing(s);
   };
@@ -160,6 +176,12 @@ export default function ServersPage() {
         // Sent on every save, null included: '' is the admin clearing it back to
         // the installation default, which only an explicit null can do.
         keyboardLayout: (editForm.keyboardLayout || null) as RemoteLayout | null,
+        // Both or neither: a provider without a guest id (or the reverse) reads nothing.
+        ...(vmProviders
+          ? editForm.vmProviderId && editForm.vmRef.trim()
+            ? { vmProviderId: editForm.vmProviderId, vmRef: editForm.vmRef.trim() }
+            : { vmProviderId: null, vmRef: null }
+          : {}),
       });
       toast.success(t('toasts.updated'));
       setEditing(null);
@@ -336,6 +358,15 @@ export default function ServersPage() {
               <p className="mt-1.5 text-xs text-muted-foreground">{t('form.keyboardLayoutHelp')}</p>
             </div>
           )}
+          {vmProviders && (
+            <VmLinkFields
+              providers={vmProviders}
+              providerId={vmProviderId}
+              vmRef={vmRef}
+              onProvider={setVmProviderId}
+              onRef={setVmRef}
+            />
+          )}
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !zoneId || !hostname || !address || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
@@ -429,6 +460,15 @@ export default function ServersPage() {
                 <p className="mt-1.5 text-xs text-muted-foreground">{t('form.keyboardLayoutHelp')}</p>
               </div>
             )}
+            {vmProviders && (
+              <VmLinkFields
+                providers={vmProviders}
+                providerId={editForm.vmProviderId}
+                vmRef={editForm.vmRef}
+                onProvider={(v) => setEditForm((f) => ({ ...f, vmProviderId: v }))}
+                onRef={(v) => setEditForm((f) => ({ ...f, vmRef: v }))}
+              />
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
@@ -475,6 +515,68 @@ export default function ServersPage() {
  * time anything reaches the RDP bridge; what is left to say is which scancodes
  * reproduce that character on the machine at the other end.
  */
+/**
+ * Which VM this host is on, so its sessions can show the hypervisor's CPU and
+ * memory. Without a provider yet, it points at where to add one.
+ */
+function VmLinkFields({
+  providers,
+  providerId,
+  vmRef,
+  onProvider,
+  onRef,
+}: {
+  providers: ApiVMProvider[];
+  providerId: string;
+  vmRef: string;
+  onProvider: (value: string) => void;
+  onRef: (value: string) => void;
+}) {
+  const t = useTranslations('infrastructure.servers');
+  if (providers.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        {t.rich('form.vmNoProvider', {
+          link: (chunks) => (
+            <Link href="/infrastructure/vm-providers" className="text-gold-300 underline-offset-2 hover:underline">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div>
+        <Label htmlFor="vm-provider">{t('form.vmProvider')}</Label>
+        <select id="vm-provider" className={SELECT} value={providerId} onChange={(e) => onProvider(e.target.value)}>
+          <option value="">{t('form.vmProviderNone')}</option>
+          {providers.map((p) => (
+            <option key={p.id} value={p.id} disabled={!p.enabled}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <Label htmlFor="vm-ref">{t('form.vmRef')}</Label>
+        <Input
+          id="vm-ref"
+          inputMode="text"
+          dir="ltr"
+          placeholder="102"
+          maxLength={64}
+          value={vmRef}
+          disabled={!providerId}
+          onChange={(e) => onRef(e.target.value)}
+        />
+      </div>
+      <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">{t('form.vmHelp')}</p>
+    </>
+  );
+}
+
 function LayoutSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useTranslations('infrastructure.servers');
   const tc = useTranslations('common');

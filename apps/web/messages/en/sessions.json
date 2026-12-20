@@ -229,6 +229,12 @@
     "tile": {
       "activeWindow": "Active window",
       "noWindow": "No focused window",
+      "noWindowRemote": "Not visible on remote desktops",
+      "usageNote": {
+        "vm": "Whole VM, measured by the hypervisor",
+        "vmNoMemory": "Whole VM, measured by the hypervisor. Memory shows once the VirtIO balloon driver runs in the VM.",
+        "unlinked": "No figures yet: link this server to its VM under Infrastructure → Servers."
+      },
       "windows": "{count, plural, one {# window} other {# windows}}",
       "unsupported": "No capture on a fixed server — a frame would need a second logon.",
       "off": "Capture is off",

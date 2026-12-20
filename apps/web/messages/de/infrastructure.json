@@ -76,7 +76,12 @@
         "any": "Automatisch aushandeln",
         "tls": "TLS",
         "rdp": "Standard-RDP (ohne NLA)"
-      }
+      },
+      "vmProvider": "VM-Provider",
+      "vmProviderNone": "Nicht verknüpft",
+      "vmRef": "VM-ID",
+      "vmHelp": "Damit zeigt ASHA CPU und Arbeitsspeicher dieses Servers in seinen Sitzungen. Bei Proxmox die VM-ID eintragen.",
+      "vmNoProvider": "Für CPU und Arbeitsspeicher dieses Servers zuerst seinen Hypervisor unter <link>VM-Provider</link> anlegen."
     },
     "toasts": {
       "loadFailed": "Server konnten nicht geladen werden",
@@ -201,7 +206,8 @@
         "node": "Node",
         "tokenId": "Token-ID",
         "tokenSecret": "Token-Secret",
-        "template": "Template-VMID"
+        "template": "Template-VMID",
+        "caCert": "CA-Zertifikat (PEM, optional)"
       },
       "AWS": {
         "accessKeyId": "Zugriffsschlüssel-ID",
@@ -288,8 +294,16 @@
       "createFailed": "Provider konnte nicht erstellt werden",
       "updateFailed": "Provider konnte nicht aktualisiert werden",
       "removed": "Provider entfernt",
-      "removeFailed": "Provider konnte nicht entfernt werden"
-    }
+      "removeFailed": "Provider konnte nicht entfernt werden",
+      "testOk": "Verbunden: Version {version}, {guests} Gäste",
+      "testFailed": "Test fehlgeschlagen: {reason}"
+    },
+    "fieldHelp": {
+      "PROXMOX": {
+        "caCert": "Die Cluster-CA von Proxmox liegt unter /etc/pve/pve-root-ca.pem. Damit wird das Zertifikat geprüft statt blind vertraut."
+      }
+    },
+    "test": "Testen"
   },
   "dnsProviders": {
     "title": "DNS-Provider",

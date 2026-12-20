@@ -76,7 +76,12 @@
         "any": "مذاکره خودکار",
         "tls": "TLS",
         "rdp": "RDP استاندارد (بدون NLA)"
-      }
+      },
+      "vmProvider": "ارائه‌دهنده‌ی VM",
+      "vmProviderNone": "وصل نشده",
+      "vmRef": "شناسه‌ی VM",
+      "vmHelp": "با این تنظیم، ASHA مصرف پردازنده و حافظه‌ی این سرور را در جلسه‌هایش نشان می‌دهد. برای Proxmox شناسه‌ی VM را وارد کنید.",
+      "vmNoProvider": "برای نمایش مصرف پردازنده و حافظه‌ی این سرور، اول هایپروایزر آن را در <link>ارائه‌دهندگان VM</link> اضافه کنید."
     },
     "toasts": {
       "loadFailed": "بارگذاری سرورها ناموفق بود",
@@ -201,7 +206,8 @@
         "node": "نود",
         "tokenId": "شناسه توکن",
         "tokenSecret": "رمز توکن",
-        "template": "VMID قالب"
+        "template": "VMID قالب",
+        "caCert": "گواهی CA (PEM، اختیاری)"
       },
       "AWS": {
         "accessKeyId": "Access Key ID",
@@ -288,8 +294,16 @@
       "createFailed": "ایجاد ارائه‌دهنده ممکن نشد",
       "updateFailed": "به‌روزرسانی ارائه‌دهنده ممکن نشد",
       "removed": "ارائه‌دهنده حذف شد",
-      "removeFailed": "حذف ارائه‌دهنده ممکن نشد"
-    }
+      "removeFailed": "حذف ارائه‌دهنده ممکن نشد",
+      "testOk": "اتصال برقرار شد: نسخه‌ی {version}، {guests} ماشین مجازی",
+      "testFailed": "آزمایش ناموفق بود: {reason}"
+    },
+    "fieldHelp": {
+      "PROXMOX": {
+        "caCert": "گواهی CA خوشه‌ی Proxmox در مسیر /etc/pve/pve-root-ca.pem است. با آن، گواهی سرور بررسی می‌شود و کورکورانه پذیرفته نمی‌شود."
+      }
+    },
+    "test": "آزمایش"
   },
   "dnsProviders": {
     "title": "ارائه‌دهندگان DNS",

@@ -121,13 +121,48 @@ export function mapSession(s: ApiSession, lk: SessionLookups): SessionRow {
     zone: s.zoneId ? (lk.zones.get(s.zoneId)?.name ?? s.zoneId) : '—',
     agent: agent?.hostname ?? '—',
     status: s.status,
-    cpuPct: Math.round(s.resources?.cpuPct ?? 0),
-    memMb: Math.round(s.resources?.memMb ?? 0),
-    memLimitMb: workspace?.memLimitMb ?? 0,
+    ...mapUsage(s.resources, workspace?.memLimitMb ?? 0, Date.now()),
+    serverBacked: workspace?.type === 'SERVER',
     uptimeSec,
     createdAt: s.createdAt,
     connectionType: PROTOCOL_LABEL[s.connectionType] ?? s.connectionType,
     connectionUrl: s.connectionUrl ?? undefined,
+  };
+}
+
+/** A hypervisor reading older than this is no reading: the poll stopped or the provider is down. */
+export const HYPERVISOR_STALE_MS = 60_000;
+
+/**
+ * The usage half of a session row. The agent's figures stay as they were; the
+ * hypervisor's carry their own memory size and a read time, and a missing,
+ * stale or unmeasurable value becomes "unknown" rather than 0.
+ */
+export function mapUsage(
+  r: ApiSession['resources'],
+  workspaceMemMb: number,
+  now: number,
+): Pick<SessionRow, 'cpuPct' | 'memMb' | 'memLimitMb' | 'usageSource' | 'memKnown'> {
+  if (r?.source === 'hypervisor') {
+    const at = r.at ? Date.parse(r.at) : NaN;
+    const fresh = Number.isFinite(at) && now - at < HYPERVISOR_STALE_MS;
+    if (fresh && typeof r.cpuPct === 'number') {
+      return {
+        cpuPct: Math.round(r.cpuPct),
+        memMb: Math.round(r.memMb ?? 0),
+        memLimitMb: r.memLimitMb ?? 0,
+        usageSource: 'hypervisor',
+        memKnown: typeof r.memMb === 'number',
+      };
+    }
+    return { cpuPct: 0, memMb: 0, memLimitMb: 0, memKnown: false };
+  }
+  const measured = typeof r?.cpuPct === 'number';
+  return {
+    cpuPct: Math.round(r?.cpuPct ?? 0),
+    memMb: Math.round(r?.memMb ?? 0),
+    memLimitMb: workspaceMemMb,
+    ...(measured ? { usageSource: 'agent' as const, memKnown: typeof r?.memMb === 'number' } : { memKnown: false }),
   };
 }
 

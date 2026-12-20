@@ -1,6 +1,6 @@
 'use client';
 
-import { Cloud, Loader2, Plus, Server, Trash2 } from 'lucide-react';
+import { Cloud, Loader2, PlugZap, Plus, Server, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -17,11 +17,12 @@ import {
   createVMProvider,
   deleteVMProvider,
   getVMProviders,
+  testVMProvider,
   updateVMProvider,
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 
-type ConfigField = { key: string; placeholder?: string; secret?: boolean };
+type ConfigField = { key: string; placeholder?: string; secret?: boolean; multiline?: boolean; help?: boolean };
 
 // Config templates per provider — these mirror the driver `validateConfig()` requirements.
 // Field labels resolve at render via i18n (`infrastructure.vmProviders.fields.<KIND>.<key>`).
@@ -32,6 +33,7 @@ const CONFIG_FIELDS: Partial<Record<VMProviderKind, ConfigField[]>> = {
     { key: 'tokenId', placeholder: 'root@pam!asha' },
     { key: 'tokenSecret', secret: true },
     { key: 'template', placeholder: '9000' },
+    { key: 'caCert', placeholder: '-----BEGIN CERTIFICATE-----', multiline: true, help: true },
   ],
   AWS: [
     { key: 'accessKeyId' },
@@ -175,6 +177,19 @@ export default function VMProvidersPage() {
     }
   };
 
+  const onTest = async (p: ApiVMProvider) => {
+    setBusyId(p.id);
+    try {
+      const res = await testVMProvider(p.id);
+      if (res.ok) toast.success(t('vmProviders.toasts.testOk', { version: res.version, guests: res.guests }));
+      else toast.error(t('vmProviders.toasts.testFailed', { reason: res.reason }));
+    } catch (e) {
+      toast.error(t('vmProviders.toasts.testFailed', { reason: e instanceof Error ? e.message : '' }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const onDelete = async (id: string) => {
     const provider = providers.find((p) => p.id === id);
     if (!(await confirm({ title: tc('confirm.deleteNamed', { name: provider?.name ?? '' }) }))) return;
@@ -235,6 +250,10 @@ export default function VMProvidersPage() {
                 </div>
                 <Badge variant="gold">{t(`vmProviders.kinds.${p.provider}`)}</Badge>
                 <Badge variant={p.enabled ? 'success' : 'outline'}>{p.enabled ? tc('labels.enabled') : tc('labels.disabled')}</Badge>
+                <Button variant="ghost" size="sm" disabled={busyId === p.id || !p.enabled} onClick={() => void onTest(p)}>
+                  {busyId === p.id ? <Loader2 className="size-3.5 animate-spin" /> : <PlugZap className="size-3.5" />}
+                  {t('vmProviders.test')}
+                </Button>
                 <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggle(p)}>
                   {p.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
@@ -275,14 +294,31 @@ export default function VMProvidersPage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {fields.map((f) => (
-            <div key={f.key}>
-              <Label>{t(`vmProviders.fields.${kind}.${f.key}`)}</Label>
-              <Input
-                type={f.secret ? 'password' : 'text'}
-                placeholder={f.placeholder}
-                value={config[f.key] ?? ''}
-                onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
-              />
+            <div key={f.key} className={f.multiline ? 'sm:col-span-2' : undefined}>
+              <Label htmlFor={`vmp-${f.key}`}>{t(`vmProviders.fields.${kind}.${f.key}`)}</Label>
+              {f.multiline ? (
+                <textarea
+                  id={`vmp-${f.key}`}
+                  rows={4}
+                  dir="ltr"
+                  spellCheck={false}
+                  placeholder={f.placeholder}
+                  value={config[f.key] ?? ''}
+                  onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+                  className="w-full rounded-md border border-border-subtle bg-[var(--surface-1)] p-2 font-mono text-xs focus-visible:outline-none focus-visible:border-gold-500/50 focus-visible:shadow-[var(--gold-glow)]"
+                />
+              ) : (
+                <Input
+                  id={`vmp-${f.key}`}
+                  type={f.secret ? 'password' : 'text'}
+                  placeholder={f.placeholder}
+                  value={config[f.key] ?? ''}
+                  onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+                />
+              )}
+              {f.help && (
+                <p className="mt-1.5 text-xs text-muted-foreground">{t(`vmProviders.fieldHelp.${kind}.${f.key}`)}</p>
+              )}
             </div>
           ))}
         </div>

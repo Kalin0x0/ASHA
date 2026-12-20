@@ -301,6 +301,8 @@ export function buildInitialData(): MockData {
       cpuPct: running ? between(3, 75) : 0,
       memMb: running ? memLimitMb * between(0.25, 0.85) : 0,
       memLimitMb,
+      usageSource: 'agent',
+      memKnown: true,
       uptimeSec: running ? Math.floor(between(60, 14400)) : Math.floor(between(2, 40)),
       createdAt: new Date().toISOString(),
       connectionType: ws.protocol === 'KASMVNC' ? 'KasmVNC' : ws.protocol,
