@@ -17,6 +17,7 @@ import { useSession, useStartObservation, useTerminateSession, useWorkspaces } f
 import { canAccessRoute } from '@/lib/nav';
 import { OBSERVE_THUMB_WIDTH, isObservableSession, watchRoute } from '@/lib/observation';
 import { createWindowId } from '@/lib/observation-windows';
+import { usageView } from '@/lib/session-usage';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { formatDuration } from '@/lib/utils';
 
@@ -92,7 +93,7 @@ export default function SessionDetailPage() {
     );
   }
 
-  const memPct = (session.memMb / session.memLimitMb) * 100;
+  const usage = usageView(session);
 
   const onTerminate = async () => {
     if (
@@ -198,7 +199,7 @@ export default function SessionDetailPage() {
                 </div>
               )}
               <div className="absolute end-3 top-3 rounded-md glass px-2.5 py-1 font-mono text-xs text-muted-foreground">
-                {Math.round(session.cpuPct)}% CPU · {(session.memMb / 1024).toFixed(1)} GB
+                {usage.cpuText} CPU · {usage.memText}
               </div>
             </div>
           </button>
@@ -211,15 +212,15 @@ export default function SessionDetailPage() {
               <CardTitle>{t('detail.resources')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Metric label="CPU" value={`${Math.round(session.cpuPct)}%`}>
-                <Progress value={session.cpuPct} tone={session.cpuPct > 85 ? 'destructive' : 'gold'} />
+              <Metric label="CPU" value={usage.cpuText}>
+                <Progress value={usage.cpuPct} tone={usage.cpuPct > 85 ? 'destructive' : 'gold'} />
               </Metric>
-              <Metric
-                label={t('detail.memory')}
-                value={`${(session.memMb / 1024).toFixed(1)} / ${(session.memLimitMb / 1024).toFixed(0)} GB`}
-              >
-                <Progress value={memPct} tone={memPct > 85 ? 'destructive' : 'info'} />
+              <Metric label={t('detail.memory')} value={usage.memText}>
+                <Progress value={usage.memPct} tone={usage.memPct > 85 ? 'destructive' : 'info'} />
               </Metric>
+              {usage.note && (
+                <p className="text-xs leading-snug text-muted-foreground">{t(`monitor.tile.usageNote.${usage.note}`)}</p>
+              )}
             </CardContent>
           </Card>
 

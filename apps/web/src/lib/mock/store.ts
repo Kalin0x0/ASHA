@@ -192,6 +192,8 @@ class MockStore {
       cpuPct: 0,
       memMb: 0,
       memLimitMb: ws.memMb,
+      usageSource: 'agent',
+      memKnown: true,
       uptimeSec: 0,
       createdAt: new Date().toISOString(),
       connectionType: ws.protocol === 'KASMVNC' ? 'KasmVNC' : ws.protocol,

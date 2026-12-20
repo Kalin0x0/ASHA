@@ -42,7 +42,18 @@ export interface ApiSession {
   connectionType: string;
   workspaceName: string | null;
   connectionUrl: string | null;
-  resources: { cpuPct?: number; memMb?: number } | null;
+  /**
+   * Live usage. A container session's comes from its agent ({ cpuPct, memMb });
+   * a fixed server's from the hypervisor (`source: 'hypervisor'`), where null
+   * means not measurable and `at` says when it was read.
+   */
+  resources: {
+    cpuPct?: number | null;
+    memMb?: number | null;
+    memLimitMb?: number | null;
+    source?: 'hypervisor';
+    at?: string;
+  } | null;
   startedAt: string | null;
   createdAt: string;
 }
@@ -851,6 +862,9 @@ export const updateVMProvider = (id: string, body: Partial<{ name: string; enabl
   apiFetch<ApiVMProvider>(`/providers/vm/${id}`, { method: 'PATCH', body });
 export const deleteVMProvider = (id: string) =>
   apiFetch<{ ok: true }>(`/providers/vm/${id}`, { method: 'DELETE' });
+export type ApiVMProviderTest = { ok: true; version: string; guests: number } | { ok: false; reason: string };
+export const testVMProvider = (id: string) =>
+  apiFetch<ApiVMProviderTest>(`/providers/vm/${id}/test`, { method: 'POST' });
 
 // ── DNS providers ─────────────────────────────────────────────────────────────
 
@@ -915,6 +929,9 @@ export interface ApiServer {
   /** Set by the installed host agent (availability tracking). */
   lastSeenAt?: string | null;
   agentVersion?: string | null;
+  /** The VM provider this host runs on, and its guest id there (Proxmox: VMID). */
+  vmProviderId?: string | null;
+  vmRef?: string | null;
   zone?: { name: string } | null;
 }
 
@@ -943,6 +960,8 @@ export const createServer = (body: {
   password?: string;
   security?: 'any' | 'nla' | 'nla-ext' | 'tls' | 'rdp' | 'vmconnect';
   keyboardLayout?: RemoteLayout;
+  vmProviderId?: string;
+  vmRef?: string;
 }) => apiFetch<ApiServer>('/servers', { method: 'POST', body });
 export const updateServer = (
   id: string,
@@ -955,6 +974,9 @@ export const updateServer = (
     security: 'any' | 'nla' | 'nla-ext' | 'tls' | 'rdp' | 'vmconnect';
     /** null clears it back to the installation default. */
     keyboardLayout: RemoteLayout | null;
+    /** null unlinks the host from its VM provider. */
+    vmProviderId: string | null;
+    vmRef: string | null;
   }>,
 ) => apiFetch<ApiServer>(`/servers/${id}`, { method: 'PATCH', body });
 export const deleteServer = (id: string) =>

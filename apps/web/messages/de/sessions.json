@@ -229,6 +229,12 @@
     "tile": {
       "activeWindow": "Aktives Fenster",
       "noWindow": "Kein Fenster im Vordergrund",
+      "noWindowRemote": "Bei Remote-Desktops nicht sichtbar",
+      "usageNote": {
+        "vm": "Gesamte VM, vom Hypervisor gemessen",
+        "vmNoMemory": "Gesamte VM, vom Hypervisor gemessen. Arbeitsspeicher erscheint, sobald in der VM der VirtIO-Balloon-Treiber läuft.",
+        "unlinked": "Noch keine Werte: Server unter Infrastruktur → Server mit seiner VM verknüpfen."
+      },
       "windows": "{count, plural, one {# Fenster} other {# Fenster}}",
       "unsupported": "Keine Erfassung auf einem festen Server — dafür wäre eine zweite Anmeldung nötig.",
       "off": "Erfassung ist aus",

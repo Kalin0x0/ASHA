@@ -76,7 +76,12 @@
         "any": "Auto-negotiate",
         "tls": "TLS",
         "rdp": "Standard RDP (no NLA)"
-      }
+      },
+      "vmProvider": "VM provider",
+      "vmProviderNone": "Not linked",
+      "vmRef": "VM ID",
+      "vmHelp": "Lets ASHA show this server's CPU and memory on its sessions. For Proxmox, enter the VM ID.",
+      "vmNoProvider": "To show CPU and memory for this server, first add its hypervisor under <link>VM Providers</link>."
     },
     "toasts": {
       "loadFailed": "Failed to load servers",
@@ -201,7 +206,8 @@
         "node": "Node",
         "tokenId": "Token ID",
         "tokenSecret": "Token Secret",
-        "template": "Template VMID"
+        "template": "Template VMID",
+        "caCert": "CA certificate (PEM, optional)"
       },
       "AWS": {
         "accessKeyId": "Access Key ID",
@@ -288,8 +294,16 @@
       "createFailed": "Could not create provider",
       "updateFailed": "Could not update provider",
       "removed": "Provider removed",
-      "removeFailed": "Could not remove provider"
-    }
+      "removeFailed": "Could not remove provider",
+      "testOk": "Connected: version {version}, {guests} guests",
+      "testFailed": "Test failed: {reason}"
+    },
+    "fieldHelp": {
+      "PROXMOX": {
+        "caCert": "Proxmox's own cluster CA is /etc/pve/pve-root-ca.pem. With it, the certificate is checked instead of trusted blindly."
+      }
+    },
+    "test": "Test"
   },
   "dnsProviders": {
     "title": "DNS Providers",

@@ -23,6 +23,7 @@ import { canAccessRoute } from '@/lib/nav';
 import { DEFAULT_OBSERVE_INTERVAL, OBSERVE_INTERVALS, OBSERVE_RENEW_MS, OBSERVE_THUMB_WIDTH, degradedReason, formatAppClass, mergeObservation, observableSessions, resolveTilePreview, watchRoute, type ObservationCapability, type ObservationSample, type ObserveInterval } from '@/lib/observation';
 import { createObservationWindows, createWindowId } from '@/lib/observation-windows';
 import { useRealtimeEvents } from '@/lib/realtime';
+import { usageView } from '@/lib/session-usage';
 import type { SessionRow, SessionStatus } from '@/lib/types';
 import { cn, formatDuration } from '@/lib/utils';
 
@@ -393,7 +394,10 @@ function MonitorTile({
         : t(`tile.${preview.reason}`)
       : '';
   const appClass = formatAppClass(read?.appClass);
-  const memPct = session.memLimitMb > 0 ? (session.memMb / session.memLimitMb) * 100 : 0;
+  const usage = usageView(session);
+  // A fixed server's screen is only ever streamed, never read: there is no
+  // title to wait for, so say that instead of "no focused window".
+  const windowFallback = session.serverBacked ? t('tile.noWindowRemote') : t('tile.noWindow');
 
   return (
     <Card elevation="glass" className="flex flex-col overflow-hidden">
@@ -451,7 +455,7 @@ function MonitorTile({
               title={read?.title}
               className={cn('min-w-0 flex-1 truncate text-xs', !read?.title && 'text-muted-foreground')}
             >
-              {read?.title ?? t('tile.noWindow')}
+              {read?.title ?? windowFallback}
             </p>
             {appClass && (
               <Badge variant="outline" className="max-w-[45%] shrink-0 truncate font-mono text-[10px]">
@@ -466,15 +470,13 @@ function MonitorTile({
             <span className="truncate">{session.workspaceName}</span>
             <span className="shrink-0 tnum">{formatDuration(session.uptimeSec)}</span>
           </div>
-          <Meter label="CPU" value={`${Math.round(session.cpuPct)}%`}>
-            <Progress value={session.cpuPct} tone={session.cpuPct > 85 ? 'destructive' : 'gold'} />
+          <Meter label="CPU" value={usage.cpuText}>
+            <Progress value={usage.cpuPct} tone={usage.cpuPct > 85 ? 'destructive' : 'gold'} />
           </Meter>
-          <Meter
-            label={t('tile.memory')}
-            value={`${(session.memMb / 1024).toFixed(1)} / ${(session.memLimitMb / 1024).toFixed(0)} GB`}
-          >
-            <Progress value={memPct} tone={memPct > 85 ? 'destructive' : 'info'} />
+          <Meter label={t('tile.memory')} value={usage.memText}>
+            <Progress value={usage.memPct} tone={usage.memPct > 85 ? 'destructive' : 'info'} />
           </Meter>
+          {usage.note && <p className="text-[11px] leading-snug">{t(`tile.usageNote.${usage.note}`)}</p>}
         </div>
 
         <div className="mt-auto flex items-center gap-2 pt-1">
