@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.25',
+    date: '2026-12-20',
+    title: {
+      en: 'CPU and memory for desktops on your own servers',
+      de: 'CPU und Arbeitsspeicher für Desktops auf eigenen Servern',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'The live session wall and the session page show CPU and memory for desktops on your own servers too. ASHA reads them from Proxmox once a server is linked to its VM under Infrastructure › Servers. The figures are for the whole VM.',
+          de: 'Die Live-Sitzungswand und die Sitzungsseite zeigen CPU und Arbeitsspeicher jetzt auch für Desktops auf eigenen Servern. ASHA liest sie aus Proxmox, sobald ein Server unter Infrastruktur › Server mit seiner VM verknüpft ist. Die Werte gelten für die ganze VM.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'VM providers have a Test button. A Proxmox provider can hold its CA certificate, so its self-signed certificate is checked instead of skipped.',
+          de: 'VM-Provider haben einen Test-Knopf. Ein Proxmox-Provider kann sein CA-Zertifikat hinterlegen, damit das selbstsignierte Zertifikat geprüft statt übergangen wird.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A desktop nothing measures shows a dash instead of 0 % and 0 GB, and a Windows desktop no longer says it has no focused window.',
+          de: 'Ein Desktop, den nichts misst, zeigt einen Strich statt 0 % und 0 GB, und ein Windows-Desktop meldet nicht mehr „Kein Fenster im Vordergrund“.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.24',
     date: '2026-12-19',
     title: {
