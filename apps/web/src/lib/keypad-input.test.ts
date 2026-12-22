@@ -82,8 +82,10 @@ const hex = (keysym: number) => keysym.toString(16);
 let Guacamole: typeof import('guacamole-common-js').default;
 
 beforeAll(async () => {
-  // The library schedules its key repeat on `window`.
+  // The library schedules its key repeat on `window` and picks its quirks from
+  // `navigator.platform`; Node 20 has no `navigator` at all. Pin Windows.
   vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('navigator', { platform: 'Win32', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' });
   Guacamole = (await import('guacamole-common-js')).default;
 });
 
