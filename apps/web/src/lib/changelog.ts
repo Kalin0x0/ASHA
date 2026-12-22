@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.27',
+    date: '2026-12-22',
+    title: {
+      en: 'Number pad types each digit once',
+      de: 'Ziffernblock tippt jede Ziffer einmal',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Digits typed on the number pad arrived twice in a Windows desktop: pressing 1 gave 11. The same happened to the comma, plus, minus, times and divide keys on the number pad. Each key now arrives once.',
+          de: 'Ziffern vom Ziffernblock kamen im Windows-Desktop doppelt an: aus 1 wurde 11. Genauso bei Komma, Plus, Minus, Mal und Geteilt auf dem Ziffernblock. Jede Taste kommt jetzt einmal an.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.26',
     date: '2026-12-20',
     title: {

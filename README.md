@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.27** — Digits and operators typed on the number pad reach a Windows desktop once instead of twice.
 - **1.3.26** — Paste an image into a Windows desktop with Ctrl+V (or the toolbar Paste button); copying an image on the desktop also puts it on your own clipboard.
 - **1.3.25** — CPU and memory for desktops on your own servers, read from Proxmox once a server is linked to its VM. VM providers can be tested from their page, and a desktop nothing measures shows a dash instead of zeros.
 - **1.3.24** — Files between your computer and a Windows desktop: upload from the control panel or drop files on the desktop, and anything copied into ASHA › Download on the desktop is saved on your computer. Each workspace can switch uploads and downloads off, and every transfer is in the audit log.
