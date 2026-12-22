@@ -69,7 +69,7 @@ import { credentialValues, signInIsStale } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { clampEven, remoteSize } from '@/lib/remote-size';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
-import { forwardsToRemote, isMetaKeysym, remoteKeysym } from '@/lib/remote-keys';
+import { forwardsToRemote, isMetaKeysym, keepsBrowserDefault, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
 import { imageTooLarge, MAX_CLIPBOARD_IMAGE_BYTES, pickImageBlob, pickImageMime } from '@/lib/clipboard-image';
 import { useRealtimeEvents } from '@/lib/realtime';
@@ -963,7 +963,9 @@ export default function ConnectPage() {
         }
         heldKeys.add(out);
         safeKey(1, out);
-        return true;
+        // false for keypad digits and operators: the browser would also type them
+        // into the paste sink, and the library would send them a second time.
+        return keepsBrowserDefault(out);
       };
       keyboard.onkeyup = (keysym) => {
         if (credentialPromptRef.current) return true;
