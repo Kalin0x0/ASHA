@@ -62,3 +62,25 @@ export function remoteKeysym(keysym: number, mac: boolean): number {
   if (keysym === KEYSYM_META_R) return KEYSYM_CTRL_R;
   return keysym;
 }
+
+/** X11 keysyms of the keypad keys that type a character: * + , - . / 0–9 =. */
+export function isKeypadCharacter(keysym: number): boolean {
+  return (keysym >= 0xffaa && keysym <= 0xffb9) || keysym === 0xffbd;
+}
+
+/**
+ * Whether the browser may go ahead with its default action for a key that has
+ * just been sent — the `onkeydown` return value guacamole-common-js expects.
+ *
+ * The viewer keeps its hidden paste target focused, so the browser types into
+ * it, and guacamole-common-js types the text of every `input` event it sees as
+ * well. For an ordinary key that second pass does nothing: the character's
+ * keysym is the one still held, and the library does not press a held key
+ * twice. A keypad key is different. The library sends it as KP_1, the browser
+ * types "1", and "1" is not KP_1 — so the desktop received both, and every
+ * digit typed on the number pad arrived twice. Cancelling the default keeps the
+ * text out of the paste target; the keypad keysym alone types the digit.
+ */
+export function keepsBrowserDefault(keysym: number): boolean {
+  return !isKeypadCharacter(keysym);
+}
