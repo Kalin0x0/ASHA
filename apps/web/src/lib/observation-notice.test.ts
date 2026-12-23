@@ -52,10 +52,13 @@ describe('the notice survives fullscreen', () => {
     const src = read('app/(portal)/session/[sessionId]/page.tsx');
     const target = /(\w+)\.current\?\.requestFullscreen/.exec(src)?.[1];
     expect(target).toBe('rootRef');
+    expect(src).toContain('enterFullscreen(rootRef.current)');
+    // Turning a phone sideways goes fullscreen as well, with the same root.
+    expect(src).toMatch(/const root = rootRef\.current;[\s\S]{0,120}return attachPhoneTurn\(\{\s*root,/);
     // The viewer root: control bar, notice and stream are all inside it, so a
     // user working fullscreen — the normal way to use a remote desktop — still
     // sees that they are being watched.
-    expect(src).toMatch(/<div ref=\{rootRef\}[^>]*fixed inset-0/);
+    expect(src).toMatch(/<div\s+ref=\{rootRef\}[^>]*fixed inset-0/);
     expect(src).toContain('<ObservationNotice');
   });
 
@@ -76,8 +79,11 @@ describe('the notice survives fullscreen', () => {
     const src = read('app/connect/[kasmId]/page.tsx');
     // Fullscreen is requested on containerRef — the fixed root that holds the
     // toolbar, the notice and the canvas — not on the stage under it.
-    expect(src).toMatch(/const el = containerRef\.current;[\s\S]{0,240}void el\.requestFullscreen\(\)/);
-    expect(src).toMatch(/<div ref=\{containerRef\}[^>]*fixed inset-0/);
+    expect(src).toMatch(/const el = containerRef\.current;[\s\S]{0,240}void enterFullscreen\(el\)/);
+    // The same root for the keyboard and for turning a phone sideways.
+    expect(src).toMatch(/const el = containerRef\.current;[\s\S]{0,320}void el\.requestFullscreen\(\)/);
+    expect(src).toMatch(/const root = containerRef\.current;[\s\S]{0,120}return attachPhoneTurn\(\{\s*root,/);
+    expect(src).toMatch(/<div\s+ref=\{containerRef\}[^>]*fixed inset-0/);
     // The notice is a child of that root, overlaid on the stage inside it.
     expect(src).toContain('<ObservationNotice');
   });

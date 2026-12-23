@@ -54,7 +54,7 @@ export function MenuHandle({
         onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
         // detail is 0 for Enter and Space: only then does focus follow into the bar.
         onClick={(e) => onShow(e.detail === 0)}
-        className="group pointer-events-auto flex h-11 min-w-11 items-start justify-center rounded-b-lg ring-gold-focus [[data-pressing]_&]:pointer-events-none"
+        className="group pointer-events-auto flex h-11 min-w-11 items-start [zoom:var(--viewer-zoom,1)] justify-center rounded-b-lg ring-gold-focus [[data-pressing]_&]:pointer-events-none"
       >
         <span
           data-cue={viewOnly ? '' : undefined}

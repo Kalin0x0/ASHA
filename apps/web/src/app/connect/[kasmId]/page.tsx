@@ -21,6 +21,7 @@ import {
   Pin,
   Power,
   RefreshCw,
+  RotateCwSquare,
   Wifi,
   X,
   ZoomOut,
@@ -70,6 +71,8 @@ import { useThumbnails } from '@/lib/thumbnail-store';
 import { clampEven, remoteSize } from '@/lib/remote-size';
 import { createKeyboardWatch } from '@/lib/soft-keyboard';
 import { createStickyModifiers, type StickyModifiers } from '@/lib/sticky-modifiers';
+import { attachPhoneTurn, enterFullscreen } from '@/lib/phone-turn';
+import { touchChromeStyle, useTouchChrome } from '@/lib/touch-chrome';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, keepsBrowserDefault, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
@@ -121,13 +124,14 @@ function ToolBtn({
           onClick={onClick}
           aria-label={label}
           className={cn(
-            // 44px on touch, the compact 36px once there is a pointer.
-            'inline-flex size-11 items-center justify-center rounded-md transition-colors ring-gold-focus sm:size-9',
+            // 44px under a finger, the compact 36px for a mouse. Width alone does
+            // not tell the two apart: a phone held sideways is a wide screen.
+            'inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors ring-gold-focus sm:size-9 pointer-coarse:size-11',
             className,
             active ? 'bg-gold-500/15 text-gold-300' : 'text-muted-foreground hover:bg-white/10 hover:text-foreground',
           )}
         >
-          <Icon className="size-4" />
+          <Icon className="size-4 pointer-coarse:size-5" />
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
@@ -297,6 +301,8 @@ export default function ConnectPage() {
   // server-rendered markup disagree with the client's.
   const [touch, setTouch] = useState(false);
   useEffect(() => setTouch(isTouchDevice()), []);
+  const chrome = useTouchChrome(touch);
+  const { narrow, tight } = chrome;
   // Track connectivity + tab visibility so auto-reconnect pauses when it cannot
   // make progress and resumes immediately when it can. Going offline resets the
   // attempt counter so that regaining the network retries at once, not after a
@@ -560,7 +566,7 @@ export default function ConnectPage() {
     const el = containerRef.current;
     if (!vv || !el || !kbOpen) return;
     const keyboardGone = createKeyboardWatch();
-    const uprightWidth = window.matchMedia('(orientation: portrait)').matches ? vv.width * vv.scale : Infinity;
+    const openedWidth = vv.width * vv.scale;
     let goneTimer: ReturnType<typeof setTimeout> | null = null;
     const apply = () => {
       el.style.height = `${vv.height}px`;
@@ -572,19 +578,15 @@ export default function ConnectPage() {
       const width = vv.width * vv.scale;
       const height = vv.height * vv.scale;
       setCramped(height < CRAMPED_HEIGHT);
-      // Turned sideways with the keyboard open, the desktop is down to a sliver.
-      // Only a tap may ask for fullscreen, so show the desktop and leave
-      // reopening the keyboard, which does ask, to the next one.
-      const sliver =
-        width > uprightWidth + 1 &&
-        height < CRAMPED_HEIGHT &&
-        document.fullscreenEnabled &&
-        !document.fullscreenElement;
+      // Turned with the keyboard open: the desktop cannot take its new shape until
+      // the keyboard is gone, and the old one leaves a sliver of it sideways and a
+      // miniature upright. Going fullscreen changes the width too, but far less.
+      const turned = Math.abs(width / openedWidth - 1) > 0.25;
       if (goneTimer) clearTimeout(goneTimer);
       // Settled, not in passing: the keyboard also drops out of sight for a
       // moment while the phone is being turned.
       goneTimer =
-        keyboardGone(width, height) || sliver ? setTimeout(() => closeKeyboardRef.current(), 300) : null;
+        keyboardGone(width, height) || turned ? setTimeout(() => closeKeyboardRef.current(), 300) : null;
     };
     apply();
     vv.addEventListener('resize', apply);
@@ -760,8 +762,16 @@ export default function ConnectPage() {
     // (dynamic resolution via resize-method=display-update); the resulting
     // size,0 from guacd then triggers rescale. Debounced to avoid flooding.
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    let refitTimer: ReturnType<typeof setTimeout> | undefined;
     const onWindowResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer);
+      if (refitTimer) clearTimeout(refitTimer);
+      refitTimer = setTimeout(() => {
+        rescale();
+        if (touchScreen && kbOpenRef.current) revealLastPress();
+      }, 250);
+      // Turning a phone goes through several sizes until the browser's bars are
+      // gone, and every size asked for redraws the whole remote desktop.
       resizeTimer = setTimeout(() => {
         // A soft keyboard sliding in fires the same resize event as a real window
         // change. Resizing the desktop to the few hundred pixels left above the
@@ -779,9 +789,7 @@ export default function ConnectPage() {
             /* not connected yet */
           }
         }
-        rescale();
-        if (touchScreen && kbOpenRef.current) revealLastPress();
-      }, 250);
+      }, touchScreen ? 600 : 250);
     };
     window.addEventListener('resize', onWindowResize);
     // A window resize is not the only thing that changes the size of this box —
@@ -1258,6 +1266,7 @@ export default function ConnectPage() {
 
     return () => {
       if (resizeTimer) clearTimeout(resizeTimer);
+      if (refitTimer) clearTimeout(refitTimer);
       boxObserver?.disconnect();
       window.removeEventListener('resize', onWindowResize);
       document.removeEventListener('fullscreenchange', releaseKeys);
@@ -1499,6 +1508,8 @@ export default function ConnectPage() {
     kbOpenRef.current = true;
     setKbOpen(true);
     sinkRef.current?.focus({ preventScroll: true });
+    // Hanging over the desktop, the toolbar would cover what little is left of it.
+    if (floating) dispatchMenu({ type: 'hide' });
     // Held sideways, a phone has no height left once the browser's own bars and
     // the keyboard have taken theirs. Fullscreen gives the desktop some back.
     const el = containerRef.current;
@@ -1508,7 +1519,7 @@ export default function ConnectPage() {
     void el.requestFullscreen().catch(() => {
       fullscreenForKeyboardRef.current = false;
     });
-  }, [closeKeyboard]);
+  }, [closeKeyboard, floating]);
 
   /** Back to "whole desktop visible" after pinching in. */
   const resetZoom = useCallback(() => {
@@ -1571,7 +1582,31 @@ export default function ConnectPage() {
     const el = containerRef.current;
     if (!el) return;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    else if (typeof el.requestFullscreen === 'function') void el.requestFullscreen().catch(() => {});
+    else if (typeof el.requestFullscreen === 'function') void enterFullscreen(el).catch(() => {});
+  }, []);
+
+  // Turning a phone sideways takes the desktop fullscreen, turning it back ends
+  // that. Where the browser has no fullscreen, folding the toolbar away is what
+  // height there is to gain.
+  const streamingRef = useRef(false);
+  streamingRef.current = state === 'connecting' || state === 'connected';
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    let folded = false;
+    return attachPhoneTurn({
+      root,
+      ready: () => streamingRef.current,
+      leave: () => void document.exitFullscreen().catch(() => {}),
+      onRefused: () => {
+        folded = true;
+        dispatchMenu({ type: 'hide' });
+      },
+      onUpright: () => {
+        if (folded) dispatchMenu({ type: 'pin' });
+        folded = false;
+      },
+    });
   }, []);
 
   // Fullscreen is read from the browser, never from our own button: Esc, the
@@ -1775,13 +1810,17 @@ export default function ConnectPage() {
     // restores if that modal unmounts on a navigation instead of closing (e.g.
     // the launch dialog while it routes here), freezing the whole viewer (see
     // lib/z-layers.test). Forcing it back keeps toolbar, canvas and Back alive.
-    <div ref={containerRef} className="pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground">
+    <div
+      ref={containerRef}
+      style={touchChromeStyle(chrome)}
+      className="pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground"
+    >
       {resMenuOpen && <div className="fixed inset-0 z-40" onClick={() => setResMenuOpen(false)} aria-hidden />}
       <header
         id="viewer-menu"
         inert={!menu.open}
         className={cn(
-          'flex h-14 shrink-0 items-center gap-2 border-b border-border-subtle bg-[var(--surface-1)] px-2 transition-[translate,opacity,visibility] duration-200 ease-out-soft motion-reduce:transition-[opacity,visibility] sm:px-3',
+          'flex h-14 shrink-0 items-center gap-2 border-b border-border-subtle bg-[var(--surface-1)] pl-[max(0.5rem,var(--cutout-left,0px))] pr-[max(0.5rem,var(--cutout-right,0px))] transition-[translate,opacity,visibility] duration-200 ease-out-soft [zoom:var(--viewer-zoom)] motion-reduce:transition-[opacity,visibility] sm:pl-[max(0.75rem,var(--cutout-left,0px))] sm:pr-[max(0.75rem,var(--cutout-right,0px))]',
           // Out of the flow unless docked. Floating or folded away, the toolbar
           // must not take its 56 px out of the screen box: every change of that
           // box resizes the remote desktop.
@@ -1793,35 +1832,40 @@ export default function ConnectPage() {
           !menu.open && 'pointer-events-none invisible -translate-y-full opacity-0 motion-reduce:translate-none',
         )}
       >
-        <Button variant="ghost" size="icon-sm" onClick={disconnect} aria-label={t('connect.toolbar.backToWorkspaces')} className="shrink-0 rtl:rotate-180">
+        <Button variant="ghost" size="icon-sm" onClick={disconnect} aria-label={t('connect.toolbar.backToWorkspaces')} className="shrink-0 rtl:rotate-180 pointer-coarse:[&_svg]:size-5">
           <ArrowLeft className="size-4" />
         </Button>
-        <AppIcon
-          name={workspaceName}
-          dockerImage={ws?.dockerImage}
-          category={ws?.category}
-          iconUrl={ws?.iconUrl}
-          rounded="rounded-lg"
-          className="size-8 shrink-0"
-        />
+        {!tight && (
+          <AppIcon
+            name={workspaceName}
+            dockerImage={ws?.dockerImage}
+            category={ws?.category}
+            iconUrl={ws?.iconUrl}
+            rounded="rounded-lg"
+            className="size-8 shrink-0"
+          />
+        )}
         {/* flex-1 + min-w-0 = basis 0: the title/description yield space to the
             toolbar and truncate, instead of a long workspace description sizing
             this block off its content and squeezing the controls. */}
         <div className="min-w-0 flex-1 leading-tight">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <span className="truncate">{workspaceName}</span>
-            <StatusPill state={state} />
+            {/* An upright phone has room for the buttons or for this line. */}
+            {!(narrow && zoomed) && <span className="truncate">{workspaceName}</span>}
+            <StatusPill state={state} dotOnly={tight} />
           </p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            {workspaceDescription || `Live · ${protocolLabel}`}
-          </p>
+          {!narrow && (
+            <p className="truncate text-[11px] text-muted-foreground">
+              {workspaceDescription || `Live · ${protocolLabel}`}
+            </p>
+          )}
         </div>
         {/* Shown alongside "Take control", not instead of it: hiding it from the
             admins who hold SESSION_CONTROL_ANY left the most powerful viewers
             with the fewest cues about whose desktop they are on. */}
         {monitor && (
           <span className="ms-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-info/40 bg-info/10 px-2.5 py-1 text-[11px] font-medium text-info">
-            <Eye className="size-3.5" aria-hidden /> <span className="sr-only sm:not-sr-only">{t('connect.toolbar.viewOnly')}</span>
+            <Eye className="size-3.5" aria-hidden /> <span className={cn('sr-only', !narrow && 'sm:not-sr-only')}>{t('connect.toolbar.viewOnly')}</span>
           </span>
         )}
         {canTakeControl && (
@@ -1834,7 +1878,7 @@ export default function ConnectPage() {
             aria-label={t('connect.toolbar.takeControl')}
           >
             {takingControl ? <Loader2 className="size-3.5 animate-spin" /> : <MousePointer2 className="size-3.5" />}
-            <span className="hidden sm:inline">{t('connect.toolbar.takeControl')}</span>
+            <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.takeControl')}</span>
           </Button>
         )}
 
@@ -1858,13 +1902,13 @@ export default function ConnectPage() {
                 icon={ClipboardPaste}
                 label={t('connect.toolbar.paste')}
                 onClick={() => void pasteToRemote()}
-                className={cn(touch && 'hidden sm:inline-flex')}
+                className={cn(narrow && 'hidden')}
               />
               <ToolBtn
                 icon={Command}
                 label={t('connect.toolbar.ctrlAltDel')}
                 onClick={sendCtrlAltDel}
-                className={cn(touch && 'hidden sm:inline-flex')}
+                className={cn(narrow && 'hidden')}
               />
             </>
           )}
@@ -1875,17 +1919,17 @@ export default function ConnectPage() {
               icon={Camera}
               label={t('connect.toolbar.screenshot')}
               onClick={screenshot}
-              className={cn(touch && 'hidden sm:inline-flex')}
+              className={cn(narrow && 'hidden')}
             />
           )}
           {/* Resolution and quality re-parametrise the connection, which a
               JOINED viewer cannot do: it would only drop the observer's own
               stream and burn a re-mint. */}
           {!watching && (
-          <div className={cn('relative', touch && 'hidden sm:block')}>
+          <div className={cn('relative', narrow && 'hidden')}>
             <ToolBtn icon={Monitor} label={t('connect.toolbar.displayResolution')} active={resMenuOpen} onClick={() => setResMenuOpen((o) => !o)} />
             {resMenuOpen && (
-              <div className="absolute end-0 top-10 z-50 w-44 overflow-hidden rounded-lg border border-border-subtle bg-anthracite-900/95 py-1 shadow-[var(--shadow-lifted)] backdrop-blur">
+              <div className="absolute end-0 top-10 z-50 w-44 overflow-hidden pointer-coarse:top-12 rounded-lg border border-border-subtle bg-anthracite-900/95 py-1 shadow-[var(--shadow-lifted)] backdrop-blur">
                 <p className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t('connect.toolbar.resolution')}</p>
                 {RESOLUTIONS.map((r) => {
                   const isActive = r.w === 0 ? resOverride === null : resOverride?.w === r.w;
@@ -1894,7 +1938,7 @@ export default function ConnectPage() {
                       key={r.label}
                       onClick={() => setResolution(r.w === 0 ? null : { w: r.w, h: r.h })}
                       className={cn(
-                        'flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs transition-colors hover:bg-secondary',
+                        'flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs transition-colors hover:bg-secondary pointer-coarse:min-h-11 pointer-coarse:text-sm',
                         isActive ? 'text-gold-300' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
@@ -1912,15 +1956,20 @@ export default function ConnectPage() {
               label={perfMode ? t('connect.toolbar.qualityPerformance') : t('connect.toolbar.qualityFull')}
               active={perfMode}
               onClick={togglePerf}
-              className={cn(touch && 'hidden sm:inline-flex')}
+              className={cn(narrow && 'hidden')}
             />
           )}
           {canFullscreen && (
             <ToolBtn
-              icon={menu.fullscreen ? Minimize2 : Maximize2}
-              label={menu.fullscreen ? t('connect.toolbar.exitFullscreen') : t('connect.toolbar.fullscreen')}
+              icon={menu.fullscreen ? Minimize2 : narrow ? RotateCwSquare : Maximize2}
+              label={
+                menu.fullscreen
+                  ? t('connect.toolbar.exitFullscreen')
+                  : narrow
+                    ? t('menu.sideways')
+                    : t('connect.toolbar.fullscreen')
+              }
               onClick={toggleFullscreen}
-              className={cn(touch && !menu.fullscreen && 'hidden sm:inline-flex')}
             />
           )}
           {floating && !menu.fullscreen && (
@@ -1936,10 +1985,17 @@ export default function ConnectPage() {
             onMouseDown={(e) => e.preventDefault()}
             onClick={hideMenu}
           />
-          <ToolBtn icon={LayoutGrid} label={t('connect.toolbar.controlPanel')} active={panelOpen} onClick={() => setPanelOpen((o) => !o)} />
+          <ToolBtn
+            icon={LayoutGrid}
+            label={t('connect.toolbar.controlPanel')}
+            active={panelOpen}
+            onClick={() => setPanelOpen((o) => !o)}
+            // The tab at the edge opens the same panel; here it costs the name.
+            className={cn(narrow && 'hidden')}
+          />
           {(state === 'disconnected' || state === 'error') && (
             <Button variant="outline" size="sm" onClick={reconnect} className="ms-1">
-              <RefreshCw className="size-3.5" /> <span className="hidden sm:inline">{t('connect.toolbar.reconnect')}</span>
+              <RefreshCw className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.reconnect')}</span>
             </Button>
           )}
           {/* Shutting the desktop down is the owner's action. Sitting next to
@@ -1956,7 +2012,7 @@ export default function ConnectPage() {
               className="ms-1"
             >
               {ending ? <Loader2 className="size-3.5 animate-spin" /> : <Power className="size-3.5" />}{' '}
-              <span className="hidden sm:inline">
+              <span className={cn('hidden', !narrow && 'sm:inline')}>
                 {ending ? t('connect.toolbar.ending') : t('connect.toolbar.end')}
               </span>
             </Button>
@@ -1965,7 +2021,8 @@ export default function ConnectPage() {
       </header>
 
       <main
-        className="relative flex-1 overflow-hidden bg-anthracite-950"
+        // Sideways, the camera sits in the picture: keep the desktop clear of it.
+        className="relative flex-1 overflow-hidden bg-anthracite-950 pl-[var(--cutout-left,0px)] pr-[var(--cutout-right,0px)]"
         // A floating toolbar folds away again once the user goes back to the
         // desktop. Nothing is prevented: the press still reaches the remote.
         onPointerDown={floating ? hideMenu : undefined}
@@ -2048,7 +2105,7 @@ export default function ConnectPage() {
             sendCtrlAltDel();
           }}
           onHide={closeKeyboard}
-          compact={cramped}
+          layout={cramped ? 'compact' : narrow ? 'rows' : 'row'}
         />
       )}
 
@@ -2094,7 +2151,7 @@ export default function ConnectPage() {
       {observed && (
         <ObservationNotice
           observed={observed}
-          className={cn('absolute inset-x-0 z-50', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
+          className={cn('absolute inset-x-0 z-50 [zoom:var(--viewer-zoom)]', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
         />
       )}
       {/* Control sits above observation: a session can be both watched and
@@ -2104,7 +2161,7 @@ export default function ConnectPage() {
           controllerName={control.controllerName}
           since={control.since}
           onEnd={endControl}
-          className={cn('absolute inset-x-0 z-50', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
+          className={cn('absolute inset-x-0 z-50 [zoom:var(--viewer-zoom)]', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
         />
       )}
     </div>
@@ -2173,7 +2230,7 @@ function ControlPanel({
           type="button"
           onClick={onOpen}
           aria-label={t('connect.panel.open')}
-          className="absolute end-0 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-s-xl border border-e-0 border-border-subtle bg-[var(--surface-1)] px-2 py-3 text-muted-foreground shadow-[var(--shadow-lifted)] transition-colors hover:text-foreground ring-gold-focus"
+          className="absolute top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-s-xl border border-e-0 border-border-subtle bg-[var(--surface-1)] px-2 py-3 [zoom:var(--viewer-zoom)] ltr:right-[var(--cutout-right,0px)] rtl:left-[var(--cutout-left,0px)] text-muted-foreground shadow-[var(--shadow-lifted)] transition-colors hover:text-foreground ring-gold-focus"
         >
           <LayoutGrid className="size-4 text-gold-300" />
           <span className="rotate-180 text-[10px] font-medium uppercase tracking-wider [writing-mode:vertical-rl]">
@@ -2187,8 +2244,8 @@ function ControlPanel({
         aria-hidden={!open}
         inert={!open}
         className={cn(
-          'absolute end-0 top-0 z-50 flex h-full w-[300px] max-w-[85vw] flex-col border-s border-border-subtle bg-[var(--surface-1)] shadow-[var(--shadow-lifted)] transition-transform duration-300 ease-out',
-          open ? 'translate-x-0' : 'translate-x-full rtl:-translate-x-full',
+          'absolute end-0 top-0 z-50 flex h-full max-w-[85%] flex-col border-s [zoom:var(--viewer-zoom)] border-border-subtle ltr:w-[calc(300px+var(--cutout-right,0px))] ltr:pr-[var(--cutout-right,0px)] rtl:w-[calc(300px+var(--cutout-left,0px))] rtl:pl-[var(--cutout-left,0px)] bg-[var(--surface-1)] transition-transform duration-300 ease-out',
+          open ? 'translate-x-0 shadow-[var(--shadow-lifted)]' : 'translate-x-full rtl:-translate-x-full',
         )}
       >
         <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
@@ -2197,9 +2254,9 @@ function ControlPanel({
             type="button"
             onClick={onClose}
             aria-label={t('connect.panel.close')}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ring-gold-focus"
+            className="inline-flex items-center justify-center rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ring-gold-focus pointer-coarse:-me-3 pointer-coarse:size-11"
           >
-            <X className="size-4" />
+            <X className="size-4 pointer-coarse:size-5" />
           </button>
         </div>
 
@@ -2289,7 +2346,7 @@ function LayoutPicker({ choice, onPick }: { choice: string; onPick: (choice: str
                     if (!active) onPick(option);
                   }}
                   className={cn(
-                    'flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs transition-colors hover:bg-secondary',
+                    'flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs transition-colors hover:bg-secondary pointer-coarse:min-h-11 pointer-coarse:text-sm',
                     active ? 'text-gold-300' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -2327,7 +2384,7 @@ function QuickTile({
       )}
     >
       <Icon className="size-5 text-gold-300" />
-      <span className="text-[10px] font-medium leading-tight">{label}</span>
+      <span className="text-[10px] font-medium leading-tight pointer-coarse:text-xs">{label}</span>
     </button>
   );
 }
@@ -2382,7 +2439,7 @@ function PanelRow({
   );
 }
 
-function StatusPill({ state }: { state: ViewState }) {
+function StatusPill({ state, dotOnly = false }: { state: ViewState; dotOnly?: boolean }) {
   const map: Record<ViewState, { label: string; dot: string; text: string }> = {
     connecting: { label: 'Connecting', dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
     credentials: { label: 'Sign-in', dot: 'bg-gold-400', text: 'text-gold-300' },
@@ -2391,6 +2448,14 @@ function StatusPill({ state }: { state: ViewState }) {
     error: { label: 'Error', dot: 'bg-destructive', text: 'text-destructive' },
   };
   const s = map[state];
+  if (dotOnly) {
+    return (
+      <span className="inline-flex shrink-0 items-center">
+        <span className={`size-2 rounded-full ${s.dot}`} />
+        <span className="sr-only">{s.label}</span>
+      </span>
+    );
+  }
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle px-2.5 py-1 text-xs font-medium ${s.text}`}
@@ -2442,7 +2507,7 @@ function Overlay({
   if (recovering) {
     return (
       <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
-        <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
+        <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
           <span className="flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">
             {offline ? <Wifi className="size-6" /> : <Loader2 className="size-6 animate-spin" />}
           </span>
@@ -2471,7 +2536,7 @@ function Overlay({
   }
   return (
     <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
-      <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center">
+      <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
         {state === 'connecting' && (
           <>
             <span className="flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">
