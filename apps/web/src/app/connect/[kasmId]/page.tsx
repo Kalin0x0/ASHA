@@ -824,6 +824,7 @@ export default function ConnectPage() {
             display.scale(s);
           },
           getFitScale: fitScale,
+          getPageScale: () => window.visualViewport?.scale ?? 1,
           onScaleChange: setZoom,
           onLongPress: () => navigator.vibrate?.(12),
         });

@@ -9,17 +9,20 @@
  * costs nothing on the wire.
  *
  * Gestures
- *   one finger, tap             left click
- *   one finger, hold 500 ms     right click
- *   one finger, drag            press / move / release (drag, select, resize)
+ *   one finger, tap             left click; a second tap close by lands on the
+ *                               same pixel, so it counts as a double click
+ *   one finger, hold, let go    right click
+ *   one finger, drag            press / move / release (drag, select, resize),
+ *                               straight away or after holding
  *   two fingers, pinch          zoom the local view
  *   two fingers, drag (zoomed)  pan the view
  *   two fingers, drag (fitted)  scroll wheel on the remote
  *
  * The mouse button is committed lazily: nothing is sent until the touch either
- * moves past the slop, is released quickly, or the long-press timer fires. A
- * second finger landing shortly after the first therefore starts a clean
- * two-finger gesture instead of leaving a button pressed on the desktop.
+ * moves past the slop or is released. A second finger landing after the first
+ * therefore starts a clean two-finger gesture instead of leaving a button
+ * pressed on the desktop, and holding before a drag, as phones teach people to
+ * do, still drags instead of opening a context menu.
  */
 
 export interface TouchMouseState {
@@ -45,15 +48,22 @@ export interface TouchInputOptions {
   setScale: (scale: number) => void;
   /** Scale at which the whole desktop fits the viewport = the zoom floor. */
   getFitScale: () => number;
-  /** Fired when a long press turns into a right click, for feedback. */
+  /** Page zoom (visualViewport.scale). Below 1 when the browser shows the page
+   *  as a desktop site: a CSS pixel is then much smaller than a finger thinks. */
+  getPageScale?: () => number;
+  /** Fired once the finger has been held long enough for a right click. */
   onLongPress?: () => void;
   /** Fired whenever the zoom changes, so the toolbar can show the level. */
   onScaleChange?: (scale: number) => void;
 }
 
-const TAP_MS = 260;
 const TAP_SLOP = 12;
 const LONG_PRESS_MS = 500;
+/** Windows' own default for the time between the two clicks of a double click. */
+const DOUBLE_TAP_MS = 500;
+/** How far apart two taps may land and still be meant for the same spot. Windows
+ *  itself allows 4 desktop pixels, which a finger never hits twice. */
+const DOUBLE_TAP_SLOP = 30;
 const WHEEL_NOTCH_PX = 44;
 const MAX_SCALE = 3;
 /** Relative pinch change that separates zooming from dragging two fingers. */
@@ -61,7 +71,6 @@ const PINCH_THRESHOLD = 0.12;
 
 const NO_BUTTONS = { left: false, middle: false, right: false, up: false, down: false };
 
-type Committed = null | 'drag' | 'longpress';
 type GestureKind = null | 'zoom' | 'pan' | 'wheel';
 
 const dist = (a: Touch, b: Touch) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -74,12 +83,13 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
   // One-finger pointer state.
   let startX = 0;
   let startY = 0;
-  let startAt = 0;
   let lastX = 0;
   let lastY = 0;
   let pointerActive = false;
-  let committed: Committed = null;
+  let dragging = false;
+  let held = false;
   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastTap: { x: number; y: number; at: number } | null = null;
 
   // Two-finger gesture state.
   let gesture: GestureKind = null;
@@ -89,6 +99,9 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
   let lastCenterX = 0;
   let lastCenterY = 0;
   let wheelAccum = 0;
+
+  /** A distance in finger terms, whatever the page zoom. */
+  const slop = (px: number) => px / (opts.getPageScale?.() || 1);
 
   /** Map a viewport-space point to remote pixels, clamped to the desktop. */
   const toRemote = (clientX: number, clientY: number) => {
@@ -112,6 +125,18 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
     at(clientX, clientY);
   };
 
+  /** Left click. A quick second tap close to the last one repeats the last one's
+   *  position: the desktop only sees a double click if both hit the same spot. */
+  const tap = (clientX: number, clientY: number) => {
+    const now = Date.now();
+    const again =
+      lastTap !== null &&
+      now - lastTap.at <= DOUBLE_TAP_MS &&
+      Math.hypot(clientX - lastTap.x, clientY - lastTap.y) <= slop(DOUBLE_TAP_SLOP);
+    lastTap = again && lastTap ? { ...lastTap, at: now } : { x: clientX, y: clientY, at: now };
+    click(lastTap.x, lastTap.y, 'left');
+  };
+
   const cancelLongPress = () => {
     if (longPressTimer) {
       clearTimeout(longPressTimer);
@@ -122,9 +147,11 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
   /** Release anything still held before a two-finger gesture takes over. */
   const releasePointer = () => {
     cancelLongPress();
-    if (committed === 'drag') at(lastX, lastY);
+    if (dragging) at(lastX, lastY);
     pointerActive = false;
-    committed = null;
+    dragging = false;
+    held = false;
+    lastTap = null;
   };
 
   const applyScale = (next: number, centerX: number, centerY: number) => {
@@ -150,16 +177,15 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
       const t = e.touches[0];
       if (!t) return;
       pointerActive = true;
-      committed = null;
+      dragging = false;
+      held = false;
       startX = lastX = t.clientX;
       startY = lastY = t.clientY;
-      startAt = Date.now();
       cancelLongPress();
       longPressTimer = setTimeout(() => {
         longPressTimer = null;
-        if (!pointerActive || committed) return;
-        committed = 'longpress';
-        click(lastX, lastY, 'right');
+        if (!pointerActive || dragging) return;
+        held = true;
         opts.onLongPress?.();
       }, LONG_PRESS_MS);
       return;
@@ -167,7 +193,7 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
     if (e.touches.length >= 2) {
       // Any additional finger ends the one-finger interaction. Matching only
       // `=== 2` let a touch that jumped straight from one finger to three keep
-      // the long-press armed, and it fired a right click into the desktop.
+      // the long-press armed, and it sent a right click into the desktop.
       releasePointer();
       const a = e.touches[0];
       const b = e.touches[1];
@@ -199,7 +225,7 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
       if (!gesture) {
         const moved = Math.hypot(cx - lastCenterX, cy - lastCenterY);
         if (Math.abs(ratio - 1) > PINCH_THRESHOLD) gesture = 'zoom';
-        else if (moved > TAP_SLOP) gesture = canPan() ? 'pan' : 'wheel';
+        else if (moved > slop(TAP_SLOP)) gesture = canPan() ? 'pan' : 'wheel';
         else return;
       }
 
@@ -232,13 +258,13 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
     lastX = t.clientX;
     lastY = t.clientY;
 
-    if (committed === 'longpress') return;
-    if (!committed) {
-      if (Math.hypot(lastX - startX, lastY - startY) < TAP_SLOP) return;
+    if (!dragging) {
+      if (Math.hypot(lastX - startX, lastY - startY) < slop(TAP_SLOP)) return;
       // Past the slop, so this is a drag. Press at the ORIGINAL point so the
       // desktop sees the grab where the finger actually landed.
       cancelLongPress();
-      committed = 'drag';
+      dragging = true;
+      lastTap = null;
       at(startX, startY);
       at(startX, startY, { left: true });
     }
@@ -251,13 +277,16 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
       gesture = null;
       if (pointerActive) {
         cancelLongPress();
-        if (committed === 'drag') at(lastX, lastY);
-        // Anything released without committing is a click, however long it was
-        // held: a press that outlasts the long-press timer has already committed
-        // as 'longpress', so there is no window left in which a tap does nothing.
-        else if (!committed) click(startX, startY, 'left');
+        // Anything released without having moved is a click, however long it was
+        // held, so there is no window in which a tap does nothing.
+        if (dragging) at(lastX, lastY);
+        else if (held) {
+          lastTap = null;
+          click(startX, startY, 'right');
+        } else tap(startX, startY);
         pointerActive = false;
-        committed = null;
+        dragging = false;
+        held = false;
       }
       return;
     }
@@ -267,22 +296,31 @@ export function attachTouchInput(opts: TouchInputOptions): () => void {
       gestureStarted = false;
       gesture = null;
       pointerActive = false;
-      committed = null;
+      dragging = false;
+      held = false;
     }
+  };
+
+  /** The system took the touch away — a swipe from the screen edge, say. Let go
+   *  of whatever is held, but click nothing: nobody meant to. */
+  const onTouchCancel = () => {
+    releasePointer();
+    gestureStarted = false;
+    gesture = null;
   };
 
   const opt = { passive: false } as const;
   viewport.addEventListener('touchstart', onTouchStart, opt);
   viewport.addEventListener('touchmove', onTouchMove, opt);
   viewport.addEventListener('touchend', onTouchEnd, opt);
-  viewport.addEventListener('touchcancel', onTouchEnd, opt);
+  viewport.addEventListener('touchcancel', onTouchCancel, opt);
 
   return () => {
     cancelLongPress();
     viewport.removeEventListener('touchstart', onTouchStart);
     viewport.removeEventListener('touchmove', onTouchMove);
     viewport.removeEventListener('touchend', onTouchEnd);
-    viewport.removeEventListener('touchcancel', onTouchEnd);
+    viewport.removeEventListener('touchcancel', onTouchCancel);
   };
 }
 
