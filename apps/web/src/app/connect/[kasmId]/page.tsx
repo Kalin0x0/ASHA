@@ -162,6 +162,11 @@ type ViewState = 'connecting' | 'credentials' | 'connected' | 'disconnected' | '
 
 /** guacd's status for a logon the remote host refused (CLIENT_UNAUTHORIZED). */
 const GUAC_STATUS_UNAUTHORIZED = 0x0301;
+/** guacd heard nothing from this browser for 15 s (CLIENT_TIMEOUT). */
+const GUAC_STATUS_CLIENT_TIMEOUT = 0x0308;
+
+/** Guacamole.Tunnel.State.CLOSED */
+const TUNNEL_CLOSED = 2;
 
 /**
  * Answer guacd's `required`: one `argv` stream per parameter it asked for.
@@ -249,6 +254,8 @@ export default function ConnectPage() {
   // carried in to the fresh connection that replaces it (see submitCredentials).
   const promptShownAtRef = useRef(0);
   const pendingSignInRef = useRef<{ account: string; password: string } | null>(null);
+  // The socket under the current connection is gone, whatever the page still shows.
+  const tunnelDownRef = useRef(false);
   // Hands the focus back to the paste sink once the form is gone.
   const focusSinkRef = useRef<(() => void) | null>(null);
   // Performance mode = the "Windows optimization": wallpaper/effects OFF to save
@@ -693,14 +700,24 @@ export default function ConnectPage() {
     // ever reports the `error` INSTRUCTION, so a socket the proxy closes under
     // a running stream never calls client.onerror at all. The tunnel parses the
     // close reason with parseInt — which is why the proxy repeats the number in
-    // the text — and hands it on as the status code. `onerror` exists here at
-    // runtime (guacamole-common-js 1.5) but is not in the shipped type defs.
-    (tunnel as unknown as { onerror: ((status: { code: number; message: string }) => void) | null }).onerror = (
-      status,
-    ) => {
+    // the text — and hands it on as the status code.
+    let watchClosed = false;
+    tunnel.onerror = (status) => {
       const reason = streamCloseReason(status?.code);
-      // Anything else is an ordinary close; the state machine below owns it.
-      if (reason) onWatchClosedRef.current(reason);
+      // Anything else is an ordinary close, which onstatechange below reports.
+      if (!reason) return;
+      watchClosed = true;
+      onWatchClosedRef.current(reason);
+    };
+    // A lost line, a restarted proxy, a refused dial: the client hears of none of
+    // them and would show its last frame as "Connected" for good. The sign-in form
+    // stays up — it holds what is being typed, and submitting it dials again.
+    tunnelDownRef.current = false;
+    tunnel.onstatechange = (s) => {
+      if (s !== TUNNEL_CLOSED) return;
+      tunnelDownRef.current = true;
+      if (watchClosed) return;
+      setState((prev) => (prev === 'error' || prev === 'credentials' ? prev : 'disconnected'));
     };
 
     const display = client.getDisplay();
@@ -857,8 +874,9 @@ export default function ConnectPage() {
     client.onerror = (status) => {
       // guacd reported an error instruction: a rejected logon or an unreachable
       // host. Not auto-retried — it is shown with a manual "Try again" so a truly
-      // dead host does not spin forever.
-      errorRetryableRef.current = false;
+      // dead host does not spin forever. Except when it was this browser that went
+      // quiet: that is the line, and the desktop is still there.
+      errorRetryableRef.current = status?.code === GUAC_STATUS_CLIENT_TIMEOUT;
       pendingSignInRef.current = null;
       credentialPromptRef.current = false;
       setRequiredArgs(null);
@@ -1334,6 +1352,19 @@ export default function ConnectPage() {
     setAttempt((a) => a + 1);
   }, []);
 
+  // The proxy dials from a record that runs out while nobody is connected — a
+  // laptop asleep for an hour — and closes every dial without one. Reading the
+  // connection puts it back, and renews an access token that lapsed meanwhile.
+  // Not awaited: on a line that just changed it could hang, and dialling must not.
+  const wakeSession = useCallback(() => {
+    if (!isLive || !sessionId || watching) return;
+    void getSessionConnection(sessionId).catch(() => undefined);
+  }, [sessionId, watching]);
+  const retryNow = useCallback(() => {
+    wakeSession();
+    reconnect();
+  }, [wakeSession, reconnect]);
+
   // Reset the auto-reconnect and re-mint counters once we're solidly connected.
   useEffect(() => {
     if (state !== 'connected') return;
@@ -1367,6 +1398,8 @@ export default function ConnectPage() {
     // Pause while the tab cannot make progress; the online/visibility listeners
     // flip these and re-run this effect the instant it can.
     if (!online || !pageVisible) return;
+    // Now rather than when the timer fires, so the answer has the delay to arrive.
+    wakeSession();
     const base = Math.min(1000 * 2 ** Math.min(autoAttempts, 4), RECONNECT_MAX_DELAY_MS);
     const delay = base * (0.75 + Math.random() * 0.5);
     const timer = setTimeout(() => {
@@ -1379,7 +1412,7 @@ export default function ConnectPage() {
       reconnect();
     }, delay);
     return () => clearTimeout(timer);
-  }, [recovering, autoAttempts, online, pageVisible, reconnect]);
+  }, [recovering, autoAttempts, online, pageVisible, reconnect, wakeSession]);
 
   /** The sign-in form was answered: pass the credentials on to guacd. */
   const submitCredentials = useCallback(
@@ -1389,7 +1422,7 @@ export default function ConnectPage() {
       // Windows drops a logon left half-finished for 90 seconds, and the
       // connection FreeRDP 2 then dials on its own dies right after sign-in.
       // A form that waited too long is answered on a fresh connection instead.
-      if (signInIsStale(promptShownAtRef.current, Date.now())) {
+      if (tunnelDownRef.current || signInIsStale(promptShownAtRef.current, Date.now())) {
         pendingSignInRef.current = { account, password };
         credentialPromptRef.current = false;
         setRequiredArgs(null);
@@ -1994,7 +2027,7 @@ export default function ConnectPage() {
             className={cn(narrow && 'hidden')}
           />
           {(state === 'disconnected' || state === 'error') && (
-            <Button variant="outline" size="sm" onClick={reconnect} className="ms-1">
+            <Button variant="outline" size="sm" onClick={retryNow} className="ms-1">
               <RefreshCw className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.reconnect')}</span>
             </Button>
           )}
@@ -2084,7 +2117,7 @@ export default function ConnectPage() {
           <Overlay
             state={state}
             errMsg={errMsg}
-            onRetry={reconnect}
+            onRetry={retryNow}
             recovering={recovering}
             attempt={autoAttempts}
             offline={!online}
@@ -2123,7 +2156,7 @@ export default function ConnectPage() {
         tab={menu.open}
         onFullscreen={canFullscreen ? toggleFullscreen : undefined}
         onTogglePerf={togglePerf}
-        onReconnect={reconnect}
+        onReconnect={retryNow}
         onWorkspaces={() => router.push(homeHref)}
         onEndSession={watching ? undefined : () => void endSession()}
         files={

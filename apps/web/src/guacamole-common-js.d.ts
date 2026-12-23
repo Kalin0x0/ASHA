@@ -8,6 +8,10 @@ declare module 'guacamole-common-js' {
 
   export class WebSocketTunnel {
     constructor(tunnelURL: string);
+    /** The socket closed abnormally; `code` is what the close reason starts with. */
+    onerror: ((status: { code: number; message?: string }) => void) | null;
+    /** 0 connecting, 1 open, 2 closed, 3 unstable. */
+    onstatechange: ((state: number) => void) | null;
   }
 
   export class Display {
