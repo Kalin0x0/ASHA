@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.29',
+    date: '2026-12-23',
+    title: {
+      en: 'Keyboard test panel removed',
+      de: 'Tastatur-Testanzeige entfernt',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'The keyboard test panel that could be switched on in the desktop viewer to track down the phone keyboard problem is gone, now that the problem is fixed. Nothing changes in normal use.',
+          de: 'Die Tastatur-Testanzeige, die sich im Desktop-Viewer zur Suche nach dem Handy-Tastaturfehler einschalten ließ, ist entfernt, weil der Fehler behoben ist. Im normalen Betrieb ändert sich nichts.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.28',
     date: '2026-12-23',
     title: {
