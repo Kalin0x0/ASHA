@@ -68,6 +68,8 @@ import { createWindowId } from '@/lib/observation-windows';
 import { credentialValues, signInIsStale } from '@/lib/rdp-credentials';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { clampEven, remoteSize } from '@/lib/remote-size';
+import { createKeyboardWatch } from '@/lib/soft-keyboard';
+import { createStickyModifiers, type StickyModifiers } from '@/lib/sticky-modifiers';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, keepsBrowserDefault, remoteKeysym } from '@/lib/remote-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
@@ -148,6 +150,9 @@ const MAX_WATCH_REMINTS = 3;
 // remote RDP/NLA handshake (e.g. missing/blocked credentials) that the proxy's
 // own guacd timeout can't see once the proxy↔guacd handshake itself completed.
 const CONNECT_WATCHDOG_MS = 18_000;
+/** Visible height (CSS px at zoom 1) under which toolbar, key bar and desktop no
+ *  longer fit together. An upright phone keeps about twice this above its keyboard. */
+const CRAMPED_HEIGHT = 240;
 
 type ViewState = 'connecting' | 'credentials' | 'connected' | 'disconnected' | 'error';
 
@@ -318,6 +323,17 @@ export default function ConnectPage() {
   const [kbOpen, setKbOpen] = useState(false);
   const kbOpenRef = useRef(false);
   kbOpenRef.current = kbOpen;
+  // Hardly any height left above the keyboard: a phone held sideways.
+  const [cramped, setCramped] = useState(false);
+  // Modifiers held from the key bar. The connection effect reports every key it
+  // sends, so that a letter typed on the phone's keyboard completes a shortcut.
+  const [heldModifiers, setHeldModifiers] = useState<number[]>([]);
+  const modifiersRef = useRef<StickyModifiers | null>(null);
+  // Where the desktop was last pressed, in remote pixels: most likely the field
+  // that is about to be typed into.
+  const lastPressRef = useRef<{ x: number; y: number } | null>(null);
+  const closeKeyboardRef = useRef<() => void>(() => {});
+  const fullscreenForKeyboardRef = useRef(false);
   // Read inside the connection effect, which must not depend on either value.
   const touchRef = useRef(false);
   touchRef.current = touch;
@@ -540,24 +556,66 @@ export default function ConnectPage() {
   // in the viewport meta handles this on Chromium, but iOS ignores it: there the
   // layout viewport keeps its full height, so a fixed, full-height container puts
   // the key bar — and the bottom of the desktop — behind the keyboard.
+  // It is also how we learn that the keyboard was closed without our button, and
+  // how little room it leaves.
   useEffect(() => {
     const vv = typeof window === 'undefined' ? null : window.visualViewport;
     const el = containerRef.current;
     if (!vv || !el || !kbOpen) return;
+    const keyboardGone = createKeyboardWatch();
+    const uprightWidth = window.matchMedia('(orientation: portrait)').matches ? vv.width * vv.scale : Infinity;
+    let goneTimer: ReturnType<typeof setTimeout> | null = null;
     const apply = () => {
       el.style.height = `${vv.height}px`;
       el.style.transform = `translateY(${vv.offsetTop}px)`;
+      // Browsers pin a fullscreen element to the full height, whatever the two
+      // lines above say; padding is what they leave alone.
+      const covered = document.fullscreenElement === el ? el.offsetHeight - vv.height - vv.offsetTop : 0;
+      el.style.paddingBottom = covered > 0 ? `${covered}px` : '';
+      const width = vv.width * vv.scale;
+      const height = vv.height * vv.scale;
+      setCramped(height < CRAMPED_HEIGHT);
+      // Turned sideways with the keyboard open, the desktop is down to a sliver.
+      // Only a tap may ask for fullscreen, so show the desktop and leave
+      // reopening the keyboard, which does ask, to the next one.
+      const sliver =
+        width > uprightWidth + 1 &&
+        height < CRAMPED_HEIGHT &&
+        document.fullscreenEnabled &&
+        !document.fullscreenElement;
+      if (goneTimer) clearTimeout(goneTimer);
+      // Settled, not in passing: the keyboard also drops out of sight for a
+      // moment while the phone is being turned.
+      goneTimer =
+        keyboardGone(width, height) || sliver ? setTimeout(() => closeKeyboardRef.current(), 300) : null;
     };
     apply();
     vv.addEventListener('resize', apply);
     vv.addEventListener('scroll', apply);
+    document.addEventListener('fullscreenchange', apply);
     return () => {
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
+      document.removeEventListener('fullscreenchange', apply);
+      if (goneTimer) clearTimeout(goneTimer);
       el.style.height = '';
       el.style.transform = '';
+      el.style.paddingBottom = '';
+      setCramped(false);
     };
   }, [kbOpen]);
+
+  // The toolbar gives way while there is no room for it, and comes back after.
+  const foldedForKeyboardRef = useRef(false);
+  useEffect(() => {
+    if (cramped && docked) {
+      foldedForKeyboardRef.current = true;
+      dispatchMenu({ type: 'hide' });
+    } else if (!cramped && foldedForKeyboardRef.current) {
+      foldedForKeyboardRef.current = false;
+      if (!document.fullscreenElement) dispatchMenu({ type: 'pin' });
+    }
+  }, [cramped, docked]);
 
   /**
    * The proxy closed a view socket and said why.
@@ -661,8 +719,24 @@ export default function ConnectPage() {
     const fitScale = () => {
       const w = display.getWidth();
       const h = display.getHeight();
-      if (w <= 0 || h <= 0 || screen.clientWidth <= 0 || screen.clientHeight <= 0) return 1;
+      if (w <= 0 || h <= 0 || screen.clientWidth <= 0) return 1;
+      // Above an open soft keyboard only a strip is left. Fitting the whole
+      // desktop into it halves everything on it, so it keeps the full width and
+      // scrolls instead.
+      if (touchScreen && kbOpenRef.current) return screen.clientWidth / w;
+      if (screen.clientHeight <= 0) return 1;
       return Math.min(screen.clientWidth / w, screen.clientHeight / h);
+    };
+    // Keep the spot being typed into in the strip above the keyboard.
+    const revealLastPress = () => {
+      const press = lastPressRef.current;
+      if (!press) return;
+      const sc = display.getScale();
+      const x = press.x * sc - screen.scrollLeft;
+      const y = press.y * sc - screen.scrollTop;
+      const margin = Math.min(40, screen.clientHeight / 4);
+      if (y < margin || y > screen.clientHeight - margin) screen.scrollTop += y - screen.clientHeight / 2;
+      if (x < 0 || x > screen.clientWidth) screen.scrollLeft += x - screen.clientWidth / 2;
     };
     const rescale = () => {
       const fit = fitScale();
@@ -678,7 +752,13 @@ export default function ConnectPage() {
     };
     fitScaleRef.current = fitScale;
     setDisplayScaleRef.current = (s: number) => display.scale(s);
-    display.onresize = rescale;
+    let pressedOn = '';
+    display.onresize = (w, h) => {
+      // A new size lays the desktop out anew: what was pressed is elsewhere now.
+      if (pressedOn !== `${w}x${h}`) lastPressRef.current = null;
+      pressedOn = `${w}x${h}`;
+      rescale();
+    };
     // On window resize, ask the RDP session to adopt the new viewport size
     // (dynamic resolution via resize-method=display-update); the resulting
     // size,0 from guacd then triggers rescale. Debounced to avoid flooding.
@@ -703,6 +783,7 @@ export default function ConnectPage() {
           }
         }
         rescale();
+        if (touchScreen && kbOpenRef.current) revealLastPress();
       }, 250);
     };
     window.addEventListener('resize', onWindowResize);
@@ -812,6 +893,7 @@ export default function ConnectPage() {
           viewport: screen,
           display: el,
           send: (s) => {
+            if (s.left) lastPressRef.current = { x: s.x, y: s.y };
             try {
               client.sendMouseState(s);
             } catch {
@@ -909,6 +991,7 @@ export default function ConnectPage() {
         if (PASTE_MODS.has(out)) modActive = false;
         heldKeys.delete(out);
         safeKey(0, out);
+        modifiersRef.current?.keySent(out);
         // macOS withholds keyup for other keys while ⌘ is held, so they linger
         // pressed on the remote. When ⌘ (now Ctrl) is released, let go of every
         // key still marked held — this is what stops "L stops working" after a
@@ -943,6 +1026,7 @@ export default function ConnectPage() {
           if (credentialPromptRef.current) return;
           safeKey(1, keysym);
           safeKey(0, keysym);
+          modifiersRef.current?.keySent(keysym);
         },
       });
     }
@@ -1370,21 +1454,61 @@ export default function ConnectPage() {
   const keyDown = useCallback((keysym: number) => pressKey(1, keysym), [pressKey]);
   const keyUp = useCallback((keysym: number) => pressKey(0, keysym), [pressKey]);
 
+  const modifiers = useMemo(
+    () => createStickyModifiers({ press: keyDown, release: keyUp, onChange: setHeldModifiers }),
+    [keyDown, keyUp],
+  );
+  modifiersRef.current = modifiers;
+  const keyBarOpen = kbOpen && connected && !monitor;
+  // Whatever is still held has to come back up when the bar goes away — hiding
+  // the keyboard or ending the session would otherwise leave Ctrl or Alt pressed
+  // on the remote desktop, where every later keystroke becomes a shortcut.
+  useEffect(() => {
+    if (!keyBarOpen) return;
+    return () => modifiers.releaseAll();
+  }, [keyBarOpen, modifiers]);
+  const tapBarKey = useCallback(
+    (keysym: number) => {
+      keyDown(keysym);
+      keyUp(keysym);
+      modifiers.keySent(keysym);
+    },
+    [keyDown, keyUp, modifiers],
+  );
+
+  const closeKeyboard = useCallback(() => {
+    // Set the ref before the blur: the sink's blur handler refocuses on the next
+    // tick unless it can see that the keyboard is meant to be closed.
+    kbOpenRef.current = false;
+    setKbOpen(false);
+    sinkRef.current?.blur();
+    if (fullscreenForKeyboardRef.current) {
+      fullscreenForKeyboardRef.current = false;
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+  closeKeyboardRef.current = closeKeyboard;
+
   /** Open or close the phone's keyboard. The focus() call has to happen inside
    *  the tap handler — mobile browsers ignore programmatic focus otherwise. */
   const toggleKeyboard = useCallback(() => {
-    const next = !kbOpenRef.current;
-    // Set the ref before the blur: the sink's blur handler refocuses on the next
-    // tick unless it can see that the keyboard is meant to be closed.
-    kbOpenRef.current = next;
-    setKbOpen(next);
-    try {
-      if (next) sinkRef.current?.focus({ preventScroll: true });
-      else sinkRef.current?.blur();
-    } catch {
-      /* element gone */
+    if (kbOpenRef.current) {
+      closeKeyboard();
+      return;
     }
-  }, []);
+    kbOpenRef.current = true;
+    setKbOpen(true);
+    sinkRef.current?.focus({ preventScroll: true });
+    // Held sideways, a phone has no height left once the browser's own bars and
+    // the keyboard have taken theirs. Fullscreen gives the desktop some back.
+    const el = containerRef.current;
+    if (document.fullscreenElement || !document.fullscreenEnabled || !el?.requestFullscreen) return;
+    if (!window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches) return;
+    fullscreenForKeyboardRef.current = true;
+    void el.requestFullscreen().catch(() => {
+      fullscreenForKeyboardRef.current = false;
+    });
+  }, [closeKeyboard]);
 
   /** Back to "whole desktop visible" after pinching in. */
   const resetZoom = useCallback(() => {
@@ -1910,12 +2034,17 @@ export default function ConnectPage() {
         )}
       </main>
 
-      {kbOpen && connected && !monitor && (
+      {keyBarOpen && (
         <TouchKeyBar
-          press={keyDown}
-          release={keyUp}
-          onCtrlAltDel={sendCtrlAltDel}
-          onHide={toggleKeyboard}
+          held={heldModifiers}
+          onModifier={modifiers.toggle}
+          onKey={tapBarKey}
+          onCtrlAltDel={() => {
+            modifiers.releaseAll();
+            sendCtrlAltDel();
+          }}
+          onHide={closeKeyboard}
+          compact={cramped}
         />
       )}
 
