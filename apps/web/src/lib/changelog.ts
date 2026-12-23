@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.32',
+    date: '2026-12-23',
+    title: {
+      en: 'Desktops come back by themselves',
+      de: 'Desktops kommen von selbst zurück',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'When your connection drops, for example because you switch from Wi-Fi to mobile data or turn a VPN on or off, the desktop reconnects by itself, usually within a few seconds. Before, it could keep showing "Connected" with a frozen picture.',
+          de: 'Bricht deine Verbindung ab, zum Beispiel beim Wechsel vom WLAN ins Mobilfunknetz oder beim Ein- und Ausschalten eines VPN, verbindet sich der Desktop von selbst neu, meist nach wenigen Sekunden. Vorher blieb er manchmal mit eingefrorenem Bild auf „Connected“ stehen.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'This also works when the desktop has been open for more than an hour or your computer was asleep. Before, you had to open it again from your workspaces.',
+          de: 'Das klappt auch, wenn der Desktop schon länger als eine Stunde offen ist oder dein Rechner im Ruhezustand war. Vorher musstest du ihn aus deinen Workspaces neu öffnen.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Administrators can join a desktop to help even when it has been open for more than an hour.',
+          de: 'Administratoren können sich zum Helfen auch dann aufschalten, wenn ein Desktop schon länger als eine Stunde offen ist.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.31',
     date: '2026-12-23',
     title: {
