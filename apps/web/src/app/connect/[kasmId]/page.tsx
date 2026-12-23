@@ -1992,9 +1992,13 @@ export default function ConnectPage() {
             the top-left corner out of reach of any scroll. `touch-none` hands
             every gesture to the touch layer instead of the browser's own
             pan/zoom, and `overscroll-contain` keeps a swipe from triggering
-            pull-to-refresh mid-session. */}
+            pull-to-refresh mid-session.
+            Always left to right, whatever the language: a picture has no reading
+            direction, and laid out from the right a desktop larger than the
+            viewport is scaled down to somewhere off its left edge. */}
         <div
           ref={screenRef}
+          dir="ltr"
           className={cn(
             'relative isolate z-0 grid h-full w-full overflow-auto overscroll-contain [place-content:safe_center] [scrollbar-width:none] [&_canvas]:block [&::-webkit-scrollbar]:hidden',
             // Only claim the gestures where we actually handle them. In view-only
