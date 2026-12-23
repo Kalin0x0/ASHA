@@ -23,8 +23,12 @@ function harness() {
   } as unknown as HTMLTextAreaElement;
 
   const entry = attachTextEntry({ sink, tap: (k) => sent.push(k) });
+  /** Returns whether the event was stopped from bubbling on to `document`. */
   const fire = (type: string, props: Record<string, unknown> = {}) => {
-    for (const fn of listeners[type] ?? []) fn(props as unknown as Event);
+    let stopped = false;
+    const e = { ...props, stopPropagation: () => (stopped = true) };
+    for (const fn of listeners[type] ?? []) fn(e as unknown as Event);
+    return stopped;
   };
   return { entry, sink, sent, fire };
 }
@@ -118,6 +122,75 @@ describe('attachTextEntry', () => {
     const h = harness();
     h.sink.value = 'leftover';
     softKey(h, 'x');
+    expect(h.sink.value).toBe('');
+  });
+
+  it('keeps the sink text away from Guacamole.Keyboard on document', () => {
+    // The library types `input` and `compositionend` text itself; reaching it,
+    // every soft-keyboard character went out twice.
+    const h = harness();
+    expect(h.fire('input', { data: 'x', inputType: 'insertText', isComposing: false })).toBe(true);
+    expect(h.fire('compositionend', { data: 'x' })).toBe(true);
+  });
+
+  it('sends a word a soft keyboard composed once, when it is committed', () => {
+    const h = harness();
+    h.fire('keydown', { key: 'Unidentified', keyCode: 229, isComposing: false });
+    h.fire('compositionstart', { data: '' });
+    h.fire('input', { data: 'h', inputType: 'insertCompositionText', isComposing: true });
+    h.fire('input', { data: 'hi', inputType: 'insertCompositionText', isComposing: true });
+    expect(h.sent).toEqual([]);
+    h.fire('compositionend', { data: 'hi' });
+    expect(h.sent).toEqual([0x68, 0x69]);
+  });
+
+  it('leaves the word in the sink while it is being composed', () => {
+    // Emptying it makes the keyboard lose the word and type it again.
+    const h = harness();
+    h.fire('keydown', { key: 'Unidentified', keyCode: 229, isComposing: false });
+    h.fire('compositionstart', { data: '' });
+    h.sink.value = 'ha';
+    h.fire('input', { data: 'ha', inputType: 'insertCompositionText', isComposing: true });
+    h.entry.clear();
+    expect(h.sink.value).toBe('ha');
+    h.fire('compositionend', { data: 'ha' });
+    expect(h.sink.value).toBe('');
+  });
+
+  it('leaves a composition started by a named key to Guacamole', () => {
+    const h = harness();
+    h.fire('keydown', { key: 'Dead', keyCode: 220, isComposing: false });
+    h.fire('compositionstart', { data: '' });
+    h.fire('compositionend', { data: 'é' });
+    expect(h.sent).toEqual([]);
+  });
+
+  it('sends a dead-key character once when its text also arrives before compositionend', () => {
+    const h = harness();
+    h.fire('keydown', { key: 'Dead', keyCode: 229, isComposing: false });
+    h.fire('compositionstart', { data: '' });
+    h.fire('input', { data: '´', inputType: 'insertCompositionText', isComposing: true });
+    h.fire('keydown', { key: 'e', keyCode: 69, isComposing: true });
+    h.fire('input', { data: 'é', inputType: 'insertText', isComposing: false });
+    h.fire('compositionend', { data: 'é' });
+    expect(h.sent).toEqual([0xe9]);
+  });
+
+  it('does not send a committed word again when the browser repeats it as input', () => {
+    const h = harness();
+    h.fire('keydown', { key: 'Unidentified', keyCode: 229, isComposing: false });
+    h.fire('compositionstart', { data: '' });
+    h.fire('compositionend', { data: 'ok' });
+    h.fire('input', { data: 'ok', inputType: 'insertText', isComposing: false });
+    expect(h.sent).toEqual([0x6f, 0x6b]);
+  });
+
+  it('drains again once focus cuts a composition off', () => {
+    const h = harness();
+    h.fire('compositionstart', { data: '' });
+    h.sink.value = 'ha';
+    h.fire('blur');
+    h.entry.clear();
     expect(h.sink.value).toBe('');
   });
 

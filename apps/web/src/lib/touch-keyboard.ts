@@ -17,6 +17,11 @@
  * on `document` in the CAPTURE phase, so it runs BEFORE a target-phase listener
  * on the sink — every flag this file set was overwritten a moment later, and
  * Enter went out twice on every hardware keyboard.
+ *
+ * The library also types `input` and `compositionend` text on its own, in the
+ * BUBBLE phase on `document`. Left alone, every character a phone keyboard
+ * typed arrived twice: once from here, once from the library. The sink's text
+ * belongs to this bridge only, so those two events stop at the sink.
  */
 
 /** X11 keysyms used by the on-screen key bar and this bridge. */
@@ -63,6 +68,8 @@ export interface TextEntryOptions {
 }
 
 export interface TextEntry {
+  /** Empty the sink, unless a word is still being composed in it. */
+  clear: () => void;
   detach: () => void;
 }
 
@@ -70,10 +77,32 @@ export function attachTextEntry({ sink, tap }: TextEntryOptions): TextEntry {
   // State of the key currently in flight, read by the input events that follow.
   let sawKeydown = false;
   let unnamed = false;
+  // A word the keyboard is still composing lives in the sink. Emptying it then
+  // makes the keyboard lose the word and type it again with the next letter.
+  let composing = false;
+  // Whether this bridge sends the composed word: only when no named key started
+  // it — a phone keyboard or IME. A named key was already sent by Guacamole.
+  let composeOwned = false;
+  let typedWhileComposing = false;
+  // Some browsers repeat the committed word as a plain `input` after
+  // compositionend; that copy has already been sent.
+  let committed: string | null = null;
+
+  const typeText = (text: string) => {
+    for (const ch of text) {
+      const cp = ch.codePointAt(0);
+      if (cp !== undefined) tap(keysymFromCodePoint(cp));
+    }
+  };
+
+  const clear = () => {
+    if (!composing) sink.value = '';
+  };
 
   const onKeyDown = (e: Event) => {
     sawKeydown = true;
     unnamed = isUnnamedKey(e as KeyboardEvent);
+    committed = null;
   };
 
   // A key that produced no text at all (arrows, F-keys) must not leave its state
@@ -94,34 +123,72 @@ export function attachTextEntry({ sink, tap }: TextEntryOptions): TextEntry {
   };
 
   const onInput = (e: Event) => {
+    e.stopPropagation();
     const ie = e as InputEvent;
+    // The keyboard is still composing: the word stays in the sink until
+    // compositionend, which sends it.
+    if (ie.isComposing) return;
     const text = ie.data ?? sink.value;
-    // Always drain the sink: it exists only to make the soft keyboard appear,
-    // never to hold text.
-    sink.value = '';
+    // Drain the sink: it exists only to make the soft keyboard appear, never to
+    // hold text.
+    clear();
+    if (committed !== null && text === committed) {
+      committed = null;
+      return;
+    }
     if (!mine(ie)) return;
     // beforeinput already turned these into Return/BackSpace; the line feed they
     // also deliver would otherwise arrive a second time as a bare U+000A keysym.
     if (!text) return;
     if (ie.inputType?.startsWith('delete')) return;
     if (ie.inputType === 'insertLineBreak' || ie.inputType === 'insertParagraph') return;
-    for (const ch of text) {
-      const cp = ch.codePointAt(0);
-      if (cp !== undefined) tap(keysymFromCodePoint(cp));
-    }
+    if (composing) typedWhileComposing = true;
+    typeText(text);
+  };
+
+  const onCompositionStart = () => {
+    composing = true;
+    composeOwned = unnamed || !sawKeydown;
+    typedWhileComposing = false;
+    committed = null;
+  };
+
+  const onCompositionEnd = (e: Event) => {
+    e.stopPropagation();
+    const text = (e as CompositionEvent).data;
+    const owned = composeOwned && !typedWhileComposing;
+    composing = false;
+    composeOwned = false;
+    typedWhileComposing = false;
+    clear();
+    if (!owned || !text) return;
+    committed = text;
+    typeText(text);
+  };
+
+  // A composition cut off by losing focus must not keep the sink from draining.
+  const onBlur = () => {
+    composing = false;
   };
 
   sink.addEventListener('keydown', onKeyDown);
   sink.addEventListener('keyup', onKeyUp);
   sink.addEventListener('beforeinput', onBeforeInput);
   sink.addEventListener('input', onInput);
+  sink.addEventListener('compositionstart', onCompositionStart);
+  sink.addEventListener('compositionend', onCompositionEnd);
+  sink.addEventListener('blur', onBlur);
 
   return {
+    clear,
     detach: () => {
       sink.removeEventListener('keydown', onKeyDown);
       sink.removeEventListener('keyup', onKeyUp);
       sink.removeEventListener('beforeinput', onBeforeInput);
       sink.removeEventListener('input', onInput);
+      sink.removeEventListener('compositionstart', onCompositionStart);
+      sink.removeEventListener('compositionend', onCompositionEnd);
+      sink.removeEventListener('blur', onBlur);
     },
   };
 }

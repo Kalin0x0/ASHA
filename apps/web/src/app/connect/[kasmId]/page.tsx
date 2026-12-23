@@ -1188,8 +1188,10 @@ export default function ConnectPage() {
     document.addEventListener('visibilitychange', syncFromLocal);
     const clipPoll = window.setInterval(() => {
       // Keep the off-screen sink empty so absorbed keystrokes never accumulate,
-      // then run the best-effort local→remote sync.
-      if (sinkRef.current) sinkRef.current.value = '';
+      // then run the best-effort local→remote sync. A word still being composed
+      // stays: emptying it makes the phone keyboard type the word again.
+      if (textEntry) textEntry.clear();
+      else if (sinkRef.current) sinkRef.current.value = '';
       syncFromLocal();
     }, 1500);
 
