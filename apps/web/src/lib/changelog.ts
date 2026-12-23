@@ -38,6 +38,23 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.28',
+    date: '2026-12-23',
+    title: {
+      en: 'Phone keyboard types each character once',
+      de: 'Handy-Tastatur tippt jedes Zeichen einmal',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'On a phone, every letter, digit and space typed with the on-screen keyboard arrived twice in the desktop: hallo became hhaalllloo. Each character now arrives once. Keyboards that suggest words while you type no longer repeat the word either.',
+          de: 'Auf dem Handy kam jeder Buchstabe, jede Ziffer und jedes Leerzeichen der Bildschirmtastatur doppelt im Desktop an: aus hallo wurde hhaalllloo. Jedes Zeichen kommt jetzt einmal an. Auch Tastaturen, die beim Tippen Wörter vorschlagen, wiederholen das Wort nicht mehr.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.27',
     date: '2026-12-22',
     title: {
