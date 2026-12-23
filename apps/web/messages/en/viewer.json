@@ -202,7 +202,7 @@
       "hideKeyboard": "Hide keyboard",
       "resetZoom": "Fit to screen",
       "hintTitle": "Touch controls",
-      "hint": "Tap to click, hold for a right click, two fingers to zoom and scroll."
+      "hint": "Tap to click, hold for a right click, two fingers to zoom and scroll. Turn a phone sideways for full screen."
     },
     "credentials": {
       "title": "Sign in to Windows",
@@ -273,6 +273,7 @@
   "menu": {
     "show": "Show menu",
     "hide": "Hide menu",
-    "pin": "Keep menu visible"
+    "pin": "Keep menu visible",
+    "sideways": "Fullscreen in landscape"
   }
 }

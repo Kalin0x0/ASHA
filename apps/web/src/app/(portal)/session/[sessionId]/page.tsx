@@ -19,6 +19,7 @@ import {
   Power,
   Printer,
   RotateCw,
+  RotateCwSquare,
   Settings,
   Share2,
   Volume2,
@@ -51,10 +52,13 @@ import { ApiError } from '@/lib/api/client';
 import { isLive } from '@/lib/api/mode';
 import { canAccessAdmin } from '@/lib/nav';
 import { useAccount, useLaunchableWorkspaces, useSession } from '@/lib/hooks';
+import { attachPhoneTurn, enterFullscreen } from '@/lib/phone-turn';
 import { useSessionObserved } from '@/lib/realtime';
 import { planSessionExit } from '@/lib/session-exit';
 import { useKeepalive } from '@/lib/use-keepalive';
 import { isLikelyUnreachableUrl, withClipboard } from '@/lib/stream';
+import { touchChromeStyle, useTouchChrome } from '@/lib/touch-chrome';
+import { isTouchDevice } from '@/lib/touch-input';
 import { cn } from '@/lib/utils';
 import { INITIAL_VIEWER_MENU, menuDocked, menuFloating, menuHanging, viewerMenuReducer } from '@/lib/viewer-menu';
 
@@ -176,6 +180,11 @@ export default function StreamingViewerPage() {
   // and the frame resurfaces, which must be left too — not handed back to the
   // root as if the frame had asked for fullscreen.
   const exitingRef = useRef(false);
+  // Touch mode is decided after mount, like the portal below.
+  const [touch, setTouch] = useState(false);
+  useEffect(() => setTouch(isTouchDevice()), []);
+  const chrome = useTouchChrome(touch);
+  const { narrow, tight } = chrome;
 
   const workspaceName = session?.workspaceName ?? t('status.workspaceFallback');
   // Resolve the workspace's description to show under the title in the control bar.
@@ -670,14 +679,41 @@ export default function StreamingViewerPage() {
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
+  const leaveFullscreen = useCallback(() => {
+    exitingRef.current = true;
+    void document.exitFullscreen?.().catch(() => {});
+  }, []);
   const fullscreen = () => {
     // The toolbar is inside the fullscreen element now, so the same button has
     // to lead back out of it.
-    if (document.fullscreenElement) {
-      exitingRef.current = true;
-      void document.exitFullscreen?.().catch(() => {});
-    } else void rootRef.current?.requestFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) leaveFullscreen();
+    else if (typeof rootRef.current?.requestFullscreen === 'function') {
+      void enterFullscreen(rootRef.current).catch(() => {});
+    }
   };
+  // Turning a phone sideways takes the desktop fullscreen, turning it back ends
+  // that. Where the browser has no fullscreen, folding the bar away is what
+  // height there is to gain.
+  const streamingRef = useRef(false);
+  streamingRef.current = isRunning && !isRemoteDesktop;
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!mounted || !root) return;
+    let folded = false;
+    return attachPhoneTurn({
+      root,
+      ready: () => streamingRef.current,
+      leave: leaveFullscreen,
+      onRefused: () => {
+        folded = true;
+        dispatchMenu({ type: 'hide' });
+      },
+      onUpright: () => {
+        if (folded) dispatchMenu({ type: 'pin' });
+        folded = false;
+      },
+    });
+  }, [mounted, leaveFullscreen]);
   // Focus follows the bar only for the keyboard; a pointer is already where it
   // means to be.
   const showMenu = useCallback((viaKeyboard: boolean) => {
@@ -743,7 +779,11 @@ export default function StreamingViewerPage() {
   // bar and Back all dead while the desktop stays visible (see lib/z-layers.test).
   // Forcing it back on this root immunises the viewer against a stray lock.
   return createPortal(
-    <div ref={rootRef} className="on-dark pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950">
+    <div
+      ref={rootRef}
+      style={touchChromeStyle(chrome)}
+      className="on-dark pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950"
+    >
       {/* Control bar. Absolute already: showing or folding it never touches
           the stage, and only `docked` reserves the stream's top 56 px.
           `invisible` also stops its backdrop blur from rendering over the live
@@ -755,7 +795,7 @@ export default function StreamingViewerPage() {
           barPointer.current = e.pointerType;
         }}
         className={cn(
-          'absolute inset-x-0 top-0 z-20 flex h-14 items-center gap-3 px-3 transition-[translate,opacity,visibility] duration-200 ease-out-soft motion-reduce:transition-[opacity,visibility] sm:px-4',
+          'absolute inset-x-0 top-0 z-20 flex h-14 items-center gap-3 pl-[max(0.75rem,var(--cutout-left,0px))] pr-[max(0.75rem,var(--cutout-right,0px))] transition-[translate,opacity,visibility] duration-200 ease-out-soft [zoom:var(--viewer-zoom)] motion-reduce:transition-[opacity,visibility] sm:pl-[max(1rem,var(--cutout-left,0px))] sm:pr-[max(1rem,var(--cutout-right,0px))]',
           // Floating over the live stream it is solid, not glass: a 24 px
           // backdrop blur re-rendered under every frame of video costs more
           // than it is worth. And it hangs from the top edge instead of
@@ -774,14 +814,14 @@ export default function StreamingViewerPage() {
           onClick={() => void disconnect()}
           disabled={leaving}
           aria-label={t('toolbar.backToWorkspaces')}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-white/10 ps-2 pe-2.5 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground ring-gold-focus disabled:opacity-70"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-white/10 ps-2 pe-2.5 text-muted-foreground pointer-coarse:h-11 pointer-coarse:min-w-11 transition-colors hover:bg-white/10 hover:text-foreground ring-gold-focus disabled:opacity-70"
         >
           {leaving ? (
             <Loader2 className="size-[18px] animate-spin" />
           ) : (
             <ArrowLeft className="size-[18px] rtl:rotate-180" />
           )}
-          <span className="hidden text-sm font-medium sm:inline">
+          <span className={cn('hidden text-sm font-medium', !narrow && 'sm:inline')}>
             {leaving ? t('toolbar.pausing') : t('toolbar.backToWorkspaces')}
           </span>
         </button>
@@ -790,7 +830,7 @@ export default function StreamingViewerPage() {
             toolbar and truncate, instead of a long workspace description sizing
             this block off its content and squeezing the controls. */}
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <AshaMark className="size-7 shrink-0" />
+          {!tight && <AshaMark className="size-7 shrink-0" />}
           <div className="min-w-0 leading-tight">
             <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
               <span className="truncate">{workspaceName}</span>
@@ -806,7 +846,9 @@ export default function StreamingViewerPage() {
                     isError ? 'bg-destructive' : connected ? 'bg-success animate-pulse-ring' : 'bg-warning',
                   )}
                 />
-                {isError ? t('status.disconnected') : connected ? t('status.connected') : t('status.connecting')}
+                <span className={cn(tight && 'sr-only')}>
+                  {isError ? t('status.disconnected') : connected ? t('status.connected') : t('status.connecting')}
+                </span>
               </span>
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
@@ -815,7 +857,7 @@ export default function StreamingViewerPage() {
           </div>
         </div>
 
-        {connected && (
+        {connected && !tight && (
           <div className="ms-2 hidden shrink-0 items-center gap-1.5 rounded-md bg-anthracite-900/60 px-2.5 py-1 font-mono text-[11px] text-muted-foreground sm:flex">
             <Wifi className="size-3 text-success" />
             {t('status.live')} ·{' '}
@@ -881,7 +923,7 @@ export default function StreamingViewerPage() {
               <Monitor className={cn('size-4', resMenuOpen && 'text-gold-400')} />
             </ControlButton>
             {resMenuOpen && (
-              <div className="absolute end-0 top-9 z-40 w-48 overflow-hidden rounded-lg border border-white/10 bg-anthracite-900/95 py-1 shadow-[var(--shadow-lifted)] backdrop-blur">
+              <div className="absolute end-0 top-9 z-40 w-48 overflow-hidden pointer-coarse:top-12 rounded-lg border border-white/10 bg-anthracite-900/95 py-1 shadow-[var(--shadow-lifted)] backdrop-blur">
                 <p className="px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                   {t('toolbar.resolution')}
                 </p>
@@ -889,7 +931,7 @@ export default function StreamingViewerPage() {
                   <button
                     key={r.key}
                     onClick={() => applyResolution(r.w, r.h, t(`toolbar.resolutions.${r.key}`))}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-start text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground pointer-coarse:min-h-11 pointer-coarse:text-sm"
                   >
                     <Monitor className="size-3.5" /> {t(`toolbar.resolutions.${r.key}`)}
                   </button>
@@ -921,26 +963,34 @@ export default function StreamingViewerPage() {
           {!notMine && (
             <button
               onClick={() => void onTerminate()}
-              className="ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
+              className="ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
             >
-              <Power className="size-3.5" /> <span className="hidden sm:inline">{t('toolbar.end')}</span>
+              <Power className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('toolbar.end')}</span>
             </button>
           )}
         </div>
         {/* Outside the scrolling row, so a phone can never scroll them away. */}
         <div className="-ms-1 flex shrink-0 items-center gap-1">
           {floating && !menu.fullscreen && (
-            <ControlButton label={t('menu.pin')} onClick={pinMenu} className="size-11 sm:size-8">
+            <ControlButton label={t('menu.pin')} onClick={pinMenu} className="size-11 sm:size-8 pointer-coarse:size-11">
               <Pin className="size-4" />
             </ControlButton>
           )}
           {canFullscreen && (
             <ControlButton
-              label={menu.fullscreen ? t('toolbar.exitFullscreen') : t('toolbar.fullscreen')}
+              label={
+                menu.fullscreen ? t('toolbar.exitFullscreen') : narrow ? t('menu.sideways') : t('toolbar.fullscreen')
+              }
               onClick={fullscreen}
-              className="size-11 sm:size-8"
+              className="size-11 sm:size-8 pointer-coarse:size-11"
             >
-              {menu.fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              {menu.fullscreen ? (
+                <Minimize2 className="size-4" />
+              ) : narrow ? (
+                <RotateCwSquare className="size-4" />
+              ) : (
+                <Maximize2 className="size-4" />
+              )}
             </ControlButton>
           )}
           {/* A native title, because Radix tooltips are portaled to <body> and
@@ -953,9 +1003,9 @@ export default function StreamingViewerPage() {
             aria-label={t('menu.hide')}
             title={t('menu.hide')}
             onClick={(e) => hideMenu(e.detail === 0)}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ring-gold-focus sm:size-8"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground ring-gold-focus sm:size-8 pointer-coarse:size-11"
           >
-            <PanelTopClose className="size-4" />
+            <PanelTopClose className="size-4 pointer-coarse:size-5" />
           </button>
         </div>
       </div>
@@ -1012,7 +1062,7 @@ export default function StreamingViewerPage() {
           <div
             className={cn(
               'absolute inset-0 z-50 flex flex-col bg-anthracite-950/92 backdrop-blur',
-              menu.open && 'top-14',
+              menu.open && 'top-[calc(3.5rem*var(--viewer-zoom,1))]',
               // The notice stays on top; the Close and Print row moves below it.
               observed && 'pt-12',
             )}
@@ -1068,7 +1118,7 @@ export default function StreamingViewerPage() {
           <div
             className={cn(
               'absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-anthracite-950/85 backdrop-blur',
-              menu.open && 'top-14',
+              menu.open && 'top-[calc(3.5rem*var(--viewer-zoom,1))]',
             )}
           >
             {paused ? (
@@ -1106,7 +1156,7 @@ export default function StreamingViewerPage() {
       {observed && (
         <ObservationNotice
           observed={observed}
-          className={cn('absolute inset-x-0 z-50', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
+          className={cn('absolute inset-x-0 z-50 [zoom:var(--viewer-zoom)]', menu.open ? 'top-14' : 'top-[env(safe-area-inset-top,0px)]')}
         />
       )}
     </div>,
@@ -1139,7 +1189,8 @@ function ControlButton({
           aria-label={label}
           aria-disabled={disabled}
           className={cn(
-            'inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors ring-gold-focus',
+            // 44px under a finger, whatever the width: see ToolBtn in /connect.
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors ring-gold-focus pointer-coarse:size-11 pointer-coarse:[&_svg]:size-5',
             className,
             disabled
               ? 'cursor-not-allowed text-muted-foreground/30'
@@ -1220,7 +1271,13 @@ function LiveStream({
   };
 
   return (
-    <div className={cn('absolute inset-0', reserveTop && 'pt-14')}>
+    <div
+      className={cn(
+        // Sideways, the camera sits in the picture: keep the desktop clear of it.
+        'absolute inset-0 pl-[var(--cutout-left,0px)] pr-[var(--cutout-right,0px)]',
+        reserveTop && 'pt-[calc(3.5rem*var(--viewer-zoom,1))]',
+      )}
+    >
       <iframe
         ref={iframeRef}
         src={url}
@@ -1235,7 +1292,7 @@ function LiveStream({
         allow="clipboard-read; clipboard-write; autoplay; microphone; camera; display-capture"
       />
       {!ready && (
-        <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 bg-aurora', reserveTop && 'top-14')}>
+        <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 bg-aurora', reserveTop && 'top-[calc(3.5rem*var(--viewer-zoom,1))]')}>
           <Loader2 className="size-6 animate-spin text-gold-400" />
           <p className="text-sm text-muted-foreground">{loadingText}</p>
         </div>
@@ -1493,7 +1550,7 @@ function PlaceholderStream({
   const t = useTranslations('viewer');
 
   return (
-    <div className={cn('absolute inset-0', reserveTop && 'pt-14')}>
+    <div className={cn('absolute inset-0', reserveTop && 'pt-[calc(3.5rem*var(--viewer-zoom,1))]')}>
       <div className="relative size-full overflow-hidden bg-aurora">
         <div className="absolute inset-0 bg-grid opacity-20" />
         <AshaMark className="absolute left-1/2 top-1/2 size-[560px] -translate-x-1/2 -translate-y-1/2 opacity-[0.03]" />

@@ -40,7 +40,7 @@ export function CredentialPrompt({
       aria-modal="true"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-desc`}
-      className="w-[min(calc(100%-2rem),24rem)] p-6 text-start"
+      className="w-[min(calc(100%-2rem),24rem)] p-6 text-start [zoom:var(--viewer-zoom,1)]"
     >
       <form
         className="space-y-5"

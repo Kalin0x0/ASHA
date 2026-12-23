@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils';
  * afterwards, the way phone keyboards handle Shift. The C comes from the phone's
  * own keyboard, not from here, so the held state lives with the viewer (see
  * lib/sticky-modifiers).
+ *
+ * Upright the keys take two rows of seven, so that all of them are on screen;
+ * in a single row the arrows and Delete sat past the edge, where nobody looked.
+ * Sideways there is width for one row and no height for a second.
  */
 
 const MODIFIERS = [
@@ -35,15 +39,15 @@ function Key({
   children,
   onPress,
   active,
-  wide,
-  compact,
+  layout,
+  className,
   label,
 }: {
   children: React.ReactNode;
   onPress: () => void;
   active?: boolean;
-  wide?: boolean;
-  compact?: boolean;
+  layout: 'rows' | 'row' | 'compact';
+  className?: string;
   label: string;
 }) {
   return (
@@ -64,12 +68,13 @@ function Key({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onPress}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg border px-3 text-xs font-medium transition-colors ring-gold-focus',
-        compact ? 'h-9' : 'h-11',
-        wide && 'px-4',
+        'inline-flex items-center justify-center whitespace-nowrap rounded-lg border text-sm font-medium transition-colors ring-gold-focus',
+        layout === 'compact' ? 'h-10' : 'h-11',
+        layout === 'rows' ? 'min-w-0' : 'min-w-11 flex-auto px-2',
         active
           ? 'border-gold-500/45 bg-gold-500/20 text-gold-700 dark:text-gold-200'
-          : 'border-border-subtle bg-secondary text-muted-foreground active:bg-secondary/70',
+          : 'border-border-subtle bg-secondary text-foreground active:bg-secondary/70',
+        className,
       )}
     >
       {children}
@@ -83,7 +88,7 @@ export function TouchKeyBar({
   onKey,
   onCtrlAltDel,
   onHide,
-  compact = false,
+  layout = 'row',
 }: {
   /** Keysyms of the modifiers currently held. */
   held: number[];
@@ -91,32 +96,37 @@ export function TouchKeyBar({
   onKey: (keysym: number) => void;
   onCtrlAltDel: () => void;
   onHide: () => void;
-  /** Lower keys, for a phone held sideways where every pixel of height counts. */
-  compact?: boolean;
+  /** Two rows on an upright phone, one where there is width for it, and lower
+   *  keys on a phone held sideways, where every pixel of height counts. */
+  layout?: 'rows' | 'row' | 'compact';
 }) {
   const t = useTranslations('viewer');
 
   return (
     <div
+      // A keyboard reads left to right in every language.
+      dir="ltr"
       className={cn(
-        'flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-border-subtle bg-[var(--surface-1)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
-        compact ? 'py-1' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2',
+        'shrink-0 gap-1.5 border-t border-border-subtle bg-[var(--surface-1)] pl-[max(0.5rem,var(--cutout-left,0px))] pr-[max(0.5rem,var(--cutout-right,0px))] [zoom:var(--viewer-zoom,1)]',
+        layout === 'rows'
+          ? 'grid grid-cols-7'
+          : 'flex items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        layout === 'compact' ? 'py-1' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2',
       )}
     >
-      <Key compact={compact} label={t('connect.touch.hideKeyboard')} onPress={onHide}>
-        <ChevronDown className="size-4" />
+      <Key layout={layout} label={t('connect.touch.hideKeyboard')} onPress={onHide}>
+        <ChevronDown className="size-5" />
       </Key>
-      <span aria-hidden className="h-6 w-px shrink-0 bg-border-subtle" />
-      <Key compact={compact} label="Escape" onPress={() => onKey(KEYSYMS.ESCAPE)}>
+      <Key layout={layout} label="Escape" onPress={() => onKey(KEYSYMS.ESCAPE)}>
         Esc
       </Key>
-      <Key compact={compact} label="Tab" onPress={() => onKey(KEYSYMS.TAB)}>
+      <Key layout={layout} label="Tab" onPress={() => onKey(KEYSYMS.TAB)}>
         Tab
       </Key>
       {MODIFIERS.map((m) => (
         <Key
           key={m.label}
-          compact={compact}
+          layout={layout}
           label={m.label}
           active={held.includes(m.keysym)}
           onPress={() => onModifier(m.keysym)}
@@ -125,14 +135,14 @@ export function TouchKeyBar({
         </Key>
       ))}
       {ARROWS.map((a) => (
-        <Key key={a.label} compact={compact} label={a.label} onPress={() => onKey(a.keysym)}>
-          <a.icon className="size-4" />
+        <Key key={a.label} layout={layout} label={a.label} onPress={() => onKey(a.keysym)}>
+          <a.icon className="size-5" />
         </Key>
       ))}
-      <Key compact={compact} label="Delete" onPress={() => onKey(KEYSYMS.DELETE)}>
+      <Key layout={layout} label="Delete" onPress={() => onKey(KEYSYMS.DELETE)}>
         Del
       </Key>
-      <Key compact={compact} label={t('connect.toolbar.ctrlAltDel')} wide onPress={onCtrlAltDel}>
+      <Key layout={layout} label={t('connect.toolbar.ctrlAltDel')} className="col-span-2 text-[13px]" onPress={onCtrlAltDel}>
         Ctrl+Alt+Del
       </Key>
     </div>
