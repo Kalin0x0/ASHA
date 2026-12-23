@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.29** — The keyboard test panel used to find the phone keyboard problem is removed from the desktop viewer.
 - **1.3.28** — Letters, digits and spaces typed with a phone's on-screen keyboard reach the desktop once instead of twice.
 - **1.3.27** — Digits and operators typed on the number pad reach a Windows desktop once instead of twice.
 - **1.3.26** — Paste an image into a Windows desktop with Ctrl+V (or the toolbar Paste button); copying an image on the desktop also puts it on your own clipboard.
