@@ -38,6 +38,44 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.30',
+    date: '2026-12-23',
+    title: {
+      en: 'Desktops are easier to use on a phone',
+      de: 'Desktops lassen sich am Handy leichter bedienen',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Ctrl, Alt, Shift and Win from the key bar now apply to the next key only, including letters typed on the phone keyboard. Before, Ctrl stayed pressed and every following letter became a shortcut.',
+          de: 'Strg, Alt, Umschalt und Win aus der Tastenleiste gelten jetzt nur für die nächste Taste, auch für Buchstaben der Handy-Tastatur. Vorher blieb Strg gedrückt und jeder weitere Buchstabe wurde zum Tastenkürzel.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A double tap opens a file or folder even when the second tap lands slightly beside the first.',
+          de: 'Doppeltippen öffnet Dateien und Ordner auch dann, wenn der zweite Tipp etwas neben dem ersten landet.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'With the phone keyboard open, the desktop keeps its size and scrolls to the spot you last tapped instead of shrinking. It also stays visible when the phone is held sideways. Closing the keyboard with the Back button closes the key bar too.',
+          de: 'Bei offener Handy-Tastatur behält der Desktop seine Größe und rückt die zuletzt angetippte Stelle ins Bild, statt kleiner zu werden. Er bleibt auch im Querformat sichtbar. Schließt du die Tastatur mit der Zurück-Taste, verschwindet auch die Tastenleiste.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Hold your finger down and then move it to drag. The right-click menu now opens when you lift the finger without moving it.',
+          de: 'Finger gedrückt halten und dann bewegen zieht jetzt. Das Rechtsklick-Menü öffnet sich, wenn du den Finger ohne Bewegung wieder anhebst.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.29',
     date: '2026-12-23',
     title: {
