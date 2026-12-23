@@ -26,6 +26,7 @@ import {
 import { AuditService } from '../../common/audit.service';
 import type { AuthUser } from '../../common/decorators';
 import { fileTransferFromDlp, type FileTransferSwitches } from '../../common/file-transfer';
+import { guacJoinKey, PROXY_RECORD_TTL_SEC, proxyRecordKey } from '../../common/proxy-record';
 import { workspaceAccessWhere } from '../workspaces/workspace-access.where';
 import { RbacService } from '../../common/rbac.service';
 import { RedisService } from '../../common/redis.service';
@@ -430,10 +431,10 @@ export class SessionsService {
       // have lapsed while the session sat warm, and the claimer should be
       // stamped on it. Read-modify-write keeps agent-supplied fields (RDP/SSH
       // credentials) we can't reconstruct from the session row.
-      const key = `asha:proxy:session:${c.kasmId}`;
+      const key = proxyRecordKey(c.kasmId);
       const rec = await this.redis.get<Record<string, unknown>>(key);
       if (rec) {
-        await this.redis.set(key, { ...rec, userId: user.sub }, 3600);
+        await this.redis.set(key, { ...rec, userId: user.sub }, PROXY_RECORD_TTL_SEC);
       } else if (c.internalHost) {
         const claimed = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { dlp: true } });
         await this.redis.set(
@@ -453,7 +454,7 @@ export class SessionsService {
             status: 'RUNNING',
             fileTransfer: fileTransferFromDlp(claimed?.dlp),
           },
-          3600,
+          PROXY_RECORD_TTL_SEC,
         );
       }
 
@@ -1029,12 +1030,38 @@ export class SessionsService {
     const session = await this.findInOrg(id, user.orgId);
     this.assertCanAccess(session, user);
     await prisma.session.update({ where: { id: session.id }, data: { lastKeepaliveAt: new Date() } });
+    // An open stream outlives the proxy's records, a dropped one cannot come
+    // back without them: both have to last as long as somebody is there.
+    await this.holdProxyRecord(session, user);
+    if (session.kasmId) await this.redis.expire(guacJoinKey(session.kasmId), PROXY_RECORD_TTL_SEC);
     return { ok: true };
+  }
+
+  /**
+   * Keep a running fixed-server session dialable: renew its proxy record, or
+   * write it again if it is gone. A container's record carries credentials only
+   * its agent knew, so that one can be renewed but not rebuilt.
+   */
+  private async holdProxyRecord(
+    session: { id: string; orgId: string; userId: string | null; kasmId: string; serverId: string | null; status: string },
+    user: AuthUser,
+  ) {
+    if (!session.kasmId || !['RUNNING', 'DEGRADED'].includes(session.status)) return;
+    if (await this.redis.expire(proxyRecordKey(session.kasmId), PROXY_RECORD_TTL_SEC)) return;
+    if (!session.serverId || !this.servers) return;
+    // Writing it anew is connecting anew, so it takes the right to launch.
+    if (!user.isSystemAdmin) {
+      const granted = this.rbac ? await this.rbac.effectivePermissions(user.sub) : new Set<string>();
+      if (!granted.has('SESSION_LAUNCH') && !granted.has('*')) return;
+    }
+    await this.servers.restoreProxyRecord(session);
   }
 
   async connection(id: string, user: AuthUser) {
     const session = await this.findInOrg(id, user.orgId);
     this.assertCanAccess(session, user);
+    // Before the switches are read back from it further down.
+    await this.holdProxyRecord(session, user);
     const workspace = session.workspaceId
       ? await prisma.workspace.findUnique({ where: { id: session.workspaceId } })
       : null;

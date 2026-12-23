@@ -52,12 +52,12 @@ const watching = (...holds: Array<Partial<typeof HOLD>>) => ({
  */
 describe('SessionsService.connection — viewer notice', () => {
   let svc: SessionsService;
-  let redis: { get: ReturnType<typeof vi.fn> };
+  let redis: { get: ReturnType<typeof vi.fn>; expire: ReturnType<typeof vi.fn> };
   let watermarks: { resolveForSession: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    redis = { get: vi.fn().mockResolvedValue(null) };
+    redis = { get: vi.fn().mockResolvedValue(null), expire: vi.fn().mockResolvedValue(true) };
     watermarks = { resolveForSession: vi.fn().mockResolvedValue(null) };
     svc = new SessionsService(
       {} as never, // scheduler

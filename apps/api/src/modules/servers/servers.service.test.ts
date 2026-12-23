@@ -17,17 +17,20 @@ const { prismaMock, PrismaMock } = vi.hoisted(() => {
       server: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
       deploymentZone: { findFirst: vi.fn() },
       vMProvider: { findFirst: vi.fn() },
+      session: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+      workspace: { findMany: vi.fn() },
     },
   };
 });
 
 vi.mock('@asha/db', () => ({ prisma: prismaMock, Prisma: PrismaMock }));
 
+import { sealConfig } from '../../common/config-seal';
 import { ServersService } from './servers.service';
 
 const audit = { record: vi.fn().mockResolvedValue(undefined) };
 const jwt = { signAsync: vi.fn().mockResolvedValue('token') };
-const redis = { set: vi.fn().mockResolvedValue(undefined) };
+const redis = { set: vi.fn().mockResolvedValue(undefined), setIfAbsent: vi.fn().mockResolvedValue(true) };
 const env = {
   SECRET_SEAL_KEY: '0123456789abcdef0123456789abcdef',
   SESSION_TOKEN_SECRET: 'session-secret',
@@ -193,5 +196,73 @@ describe('ServersService — hypervisor link', () => {
     expect(prismaMock.server.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ vmProviderId: null, vmRef: null }) }),
     );
+  });
+});
+
+describe('ServersService — proxy record', () => {
+  let svc: ServersService;
+  const SERVER = {
+    id: 'srv1',
+    orgId: 'org1',
+    hostname: 'desk-1',
+    address: '192.0.2.10',
+    connectionType: 'RDP',
+    keyboardLayout: 'de-de-qwertz',
+    credentialRef: sealConfig({ username: 'demo', password: 'demo-pass', security: 'nla' }, env.SECRET_SEAL_KEY),
+    zone: null,
+  };
+  const SESSION = { id: 'sess1', orgId: 'org1', userId: 'u1', kasmId: 'kid1', serverId: 'srv1' };
+  const RECORD = {
+    sessionId: 'sess1',
+    kasmId: 'kid1',
+    orgId: 'org1',
+    userId: 'u1',
+    protocol: 'RDP',
+    internalHost: '192.0.2.10',
+    internalPort: 3389,
+    status: 'RUNNING',
+    rdpUser: 'demo',
+    rdpPassword: 'demo-pass',
+    sshUser: 'demo',
+    sshPassword: 'demo-pass',
+    security: 'nla',
+    keyboardLayout: 'de-de-qwertz',
+    fileTransfer: { upload: true, download: true },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc = new ServersService(audit as never, jwt as never, redis as never, env as never);
+    prismaMock.server.findFirst.mockResolvedValue(SERVER);
+    prismaMock.session.findFirst.mockResolvedValue(null);
+    prismaMock.session.create.mockResolvedValue(SESSION);
+    prismaMock.session.update.mockResolvedValue({});
+    prismaMock.workspace.findMany.mockResolvedValue([]);
+  });
+
+  it('restores exactly what connect wrote', async () => {
+    await svc.connect({ sub: 'u1', orgId: 'org1' } as never, 'srv1');
+    expect(redis.set).toHaveBeenCalledWith('asha:proxy:session:kid1', RECORD, 3600);
+
+    await expect(svc.restoreProxyRecord(SESSION)).resolves.toBe(true);
+    // Only into a gap: a connect that got there first has the fresher record.
+    expect(redis.setIfAbsent).toHaveBeenCalledWith('asha:proxy:session:kid1', RECORD, 3600);
+  });
+
+  it('keeps a direction shut that any workspace on the server shuts', async () => {
+    prismaMock.workspace.findMany.mockResolvedValue([{ dlp: {} }, { dlp: { uploads: false } }]);
+    await svc.restoreProxyRecord(SESSION);
+    expect(prismaMock.workspace.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { orgId: 'org1', serverId: 'srv1' } }),
+    );
+    expect(redis.setIfAbsent.mock.calls[0]![1].fileTransfer).toEqual({ upload: false, download: true });
+  });
+
+  it('writes nothing for a server that is gone or was never there', async () => {
+    await expect(svc.restoreProxyRecord({ ...SESSION, serverId: null })).resolves.toBe(false);
+    prismaMock.server.findFirst.mockResolvedValue(null);
+    await expect(svc.restoreProxyRecord(SESSION)).resolves.toBe(false);
+    expect(prismaMock.server.findFirst).toHaveBeenLastCalledWith({ where: { id: 'srv1', orgId: 'org1' } });
+    expect(redis.setIfAbsent).not.toHaveBeenCalled();
   });
 });

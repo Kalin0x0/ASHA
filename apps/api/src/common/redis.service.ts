@@ -71,6 +71,31 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * Set a JSON value only while the key does not exist, so a repair can never
+   * overwrite a fresher write. False when the key was there, or Redis is down.
+   */
+  async setIfAbsent(key: string, value: unknown, ttlSec: number): Promise<boolean> {
+    if (!this.connected) return false;
+    try {
+      return (await this.client.set(key, JSON.stringify(value), 'EX', ttlSec, 'NX')) === 'OK';
+    } catch (e) {
+      this.logger.warn(`setIfAbsent failed: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  /** Restart a key's TTL (seconds). False when there is no such key, or Redis is down. */
+  async expire(key: string, ttlSec: number): Promise<boolean> {
+    if (!this.connected) return false;
+    try {
+      return (await this.client.expire(key, ttlSec)) === 1;
+    } catch (e) {
+      this.logger.warn(`expire failed: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
   /** Delete a key. No-op when Redis is down. */
   async del(key: string): Promise<void> {
     if (!this.connected) return;

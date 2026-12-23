@@ -12,9 +12,10 @@ import { Prisma, prisma } from '@asha/db';
 import { sessionConnectionUrl } from '@asha/proxy-labels';
 import { AuditService } from '../../common/audit.service';
 import { mergeSealedConfig, sealConfig, unsealConfig } from '../../common/config-seal';
-import { fileTransferFromDlp } from '../../common/file-transfer';
+import { fileTransferFromDlp, type FileTransferSwitches } from '../../common/file-transfer';
 import type { AuthUser } from '../../common/decorators';
 import { ENV } from '../../common/env.module';
+import { PROXY_RECORD_TTL_SEC, proxyRecordKey } from '../../common/proxy-record';
 import { RedisService } from '../../common/redis.service';
 import { buildRdpFile, type RdpFileOptions } from './rdp-file';
 
@@ -170,13 +171,6 @@ export class ServersService {
     const server = await prisma.server.findFirst({ where: { id, orgId: user.orgId }, include: { zone: true } });
     if (!server) throw new NotFoundException('Server not found');
 
-    const creds = server.credentialRef
-      ? (unsealConfig(server.credentialRef, this.env.SECRET_SEAL_KEY) as {
-          username?: string;
-          password?: string;
-          security?: string;
-        })
-      : {};
     const connectionType = CONN_BY_SERVER[server.connectionType] ?? 'GUAC_RDP';
     const port = PORT_BY_SERVER[server.connectionType] ?? 3389;
 
@@ -232,31 +226,12 @@ export class ServersService {
     await prisma.session.update({ where: { id: session.id }, data: { connectionUrl } });
 
     // The connection-proxy reads this Redis record (by kasmId) to bridge to guacd.
+    // Files move through the ASHA drive as the launching workspace's DLP
+    // switches say, or both ways for a direct server connect.
     await this.redis.set(
-      `asha:proxy:session:${session.kasmId}`,
-      {
-        sessionId: session.id,
-        kasmId: session.kasmId,
-        orgId: user.orgId,
-        userId: user.sub,
-        protocol: server.connectionType, // 'RDP' | 'VNC' | 'SSH'
-        internalHost: server.address,
-        internalPort: port,
-        status: 'RUNNING',
-        rdpUser: creds.username,
-        rdpPassword: creds.password,
-        sshUser: creds.username,
-        sshPassword: creds.password,
-        security: creds.security,
-        // Which keyboard THIS host is set up with. The proxy has only the
-        // installation-wide default to fall back on, and one default cannot
-        // be right for hosts that are configured differently.
-        ...(server.keyboardLayout ? { keyboardLayout: server.keyboardLayout } : {}),
-        // Which way files may move through the ASHA drive: the launching
-        // workspace's DLP switches, or both ways for a direct server connect.
-        fileTransfer: fileTransferFromDlp(opts.dlp),
-      },
-      3600,
+      proxyRecordKey(session.kasmId),
+      this.proxyRecord(server, session, fileTransferFromDlp(opts.dlp)),
+      PROXY_RECORD_TTL_SEC,
     );
 
     await this.audit.record({
@@ -268,6 +243,75 @@ export class ServersService {
       metadata: { sessionId: session.id },
     });
     return { sessionId: session.id, kasmId: session.kasmId, connectionUrl, connectionType };
+  }
+
+  /**
+   * Put back the proxy record of a running session that lost it — the viewer
+   * slept past its TTL, or Redis came back empty. Without it the proxy answers
+   * every redial with "session not found", however often the viewer tries.
+   * Never replaces a record that is there. False when nothing was written.
+   */
+  async restoreProxyRecord(session: {
+    id: string;
+    orgId: string;
+    userId: string | null;
+    kasmId: string;
+    serverId: string | null;
+  }): Promise<boolean> {
+    if (!session.serverId) return false;
+    const server = await prisma.server.findFirst({ where: { id: session.serverId, orgId: session.orgId } });
+    if (!server) return false;
+    // The row does not say which workspace opened this session, and a record
+    // that says nothing allows files both ways. So the strictest workspace on
+    // this server decides, rather than a repair handing out a blocked direction.
+    const workspaces = await prisma.workspace.findMany({
+      where: { orgId: session.orgId, serverId: server.id },
+      select: { dlp: true },
+    });
+    const switches = workspaces.map((w) => fileTransferFromDlp(w.dlp));
+    return this.redis.setIfAbsent(
+      proxyRecordKey(session.kasmId),
+      this.proxyRecord(server, session, {
+        upload: switches.every((s) => s.upload),
+        download: switches.every((s) => s.download),
+      }),
+      PROXY_RECORD_TTL_SEC,
+    );
+  }
+
+  /** What the connection-proxy needs to reach a fixed server for this session. */
+  private proxyRecord(
+    server: { address: string; connectionType: string; credentialRef: string | null; keyboardLayout: string | null },
+    session: { id: string; kasmId: string; orgId: string; userId: string | null },
+    fileTransfer: FileTransferSwitches,
+  ) {
+    const creds = server.credentialRef
+      ? (unsealConfig(server.credentialRef, this.env.SECRET_SEAL_KEY) as {
+          username?: string;
+          password?: string;
+          security?: string;
+        })
+      : {};
+    return {
+      sessionId: session.id,
+      kasmId: session.kasmId,
+      orgId: session.orgId,
+      userId: session.userId,
+      protocol: server.connectionType, // 'RDP' | 'VNC' | 'SSH'
+      internalHost: server.address,
+      internalPort: PORT_BY_SERVER[server.connectionType] ?? 3389,
+      status: 'RUNNING',
+      rdpUser: creds.username,
+      rdpPassword: creds.password,
+      sshUser: creds.username,
+      sshPassword: creds.password,
+      security: creds.security,
+      // Which keyboard THIS host is set up with. The proxy has only the
+      // installation-wide default to fall back on, and one default cannot
+      // be right for hosts that are configured differently.
+      ...(server.keyboardLayout ? { keyboardLayout: server.keyboardLayout } : {}),
+      fileTransfer,
+    };
   }
 
   /**

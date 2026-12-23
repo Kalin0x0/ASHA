@@ -46,7 +46,7 @@ describe('SessionsService — stream token freshness', () => {
     svc = new SessionsService(
       {} as never, // scheduler
       // connection() reads the observation notice back from Redis
-      { get: vi.fn().mockResolvedValue(null) } as never, // redis
+      { get: vi.fn().mockResolvedValue(null), expire: vi.fn().mockResolvedValue(true) } as never, // redis
       { record: vi.fn() } as never, // audit
       undefined, undefined, undefined, undefined, undefined, undefined, undefined,
       jwt as never,
