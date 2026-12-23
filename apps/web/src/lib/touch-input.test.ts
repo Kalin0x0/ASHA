@@ -8,7 +8,7 @@ import { attachTouchInput, type TouchMouseState } from './touch-input';
  */
 type Handlers = Record<string, (e: TouchEvent) => void>;
 
-function harness({ remote = { w: 1000, h: 800 }, scale = 0.5, viewportSize = { w: 500, h: 400 } } = {}) {
+function harness({ remote = { w: 1000, h: 800 }, scale = 0.5, viewportSize = { w: 500, h: 400 }, pageScale = 1 } = {}) {
   const handlers: Handlers = {};
   const sent: TouchMouseState[] = [];
   let current = scale;
@@ -45,6 +45,7 @@ function harness({ remote = { w: 1000, h: 800 }, scale = 0.5, viewportSize = { w
       current = s;
     },
     getFitScale: () => Math.min(viewportSize.w / remote.w, viewportSize.h / remote.h),
+    getPageScale: () => pageScale,
   });
 
   const fire = (type: string, points: Array<{ x: number; y: number }>) => {
@@ -54,7 +55,14 @@ function harness({ remote = { w: 1000, h: 800 }, scale = 0.5, viewportSize = { w
     } as unknown as TouchEvent);
   };
 
-  return { fire, sent, detach, scale: () => current, viewport };
+  const tap = (x: number, y: number) => {
+    fire('touchstart', [{ x, y }]);
+    vi.advanceTimersByTime(60);
+    fire('touchend', []);
+  };
+  const presses = () => sent.filter((s) => s.left).map((s) => [s.x, s.y]);
+
+  return { fire, tap, presses, sent, detach, scale: () => current, viewport };
 }
 
 describe('attachTouchInput', () => {
@@ -88,15 +96,95 @@ describe('attachTouchInput', () => {
     expect(h.sent).toHaveLength(0);
   });
 
-  it('turns a long press into a right click', () => {
+  it('turns a long press into a right click once the finger lifts', () => {
     const h = harness();
     h.fire('touchstart', [{ x: 40, y: 40 }]);
     vi.advanceTimersByTime(600);
+    // Not yet: the finger may still be about to drag.
+    expect(h.sent).toHaveLength(0);
 
-    expect(h.sent.map((s) => s.right)).toEqual([false, true, false]);
-    // Releasing afterwards must not add a left click on top of it.
     h.fire('touchend', []);
-    expect(h.sent).toHaveLength(3);
+    expect(h.sent.map((s) => s.right)).toEqual([false, true, false]);
+    // And no left click on top of it.
+    expect(h.presses()).toHaveLength(0);
+  });
+
+  it('drags after holding instead of opening a context menu', () => {
+    const h = harness();
+    h.fire('touchstart', [{ x: 100, y: 100 }]);
+    vi.advanceTimersByTime(800);
+    h.fire('touchmove', [{ x: 160, y: 100 }]);
+    h.fire('touchend', []);
+
+    expect(h.sent.some((s) => s.right)).toBe(false);
+    expect(h.sent.map((s) => [s.x, s.left])).toEqual([
+      [200, false],
+      [200, true],
+      [320, true],
+      [320, false],
+    ]);
+  });
+
+  it('puts the second tap of a double tap on the pixel of the first', () => {
+    const h = harness();
+    h.tap(100, 100);
+    vi.advanceTimersByTime(120);
+    h.tap(112, 91);
+    expect(h.presses()).toEqual([
+      [200, 200],
+      [200, 200],
+    ]);
+  });
+
+  it('keeps two taps apart when they are far away or slow', () => {
+    const h = harness();
+    h.tap(100, 100);
+    h.tap(140, 100);
+    vi.advanceTimersByTime(700);
+    h.tap(145, 100);
+    expect(h.presses()).toEqual([
+      [200, 200],
+      [280, 200],
+      [290, 200],
+    ]);
+  });
+
+  it('does not pull a tap back to where a drag or a right click happened', () => {
+    const h = harness();
+    h.tap(100, 100);
+    h.fire('touchstart', [{ x: 100, y: 100 }]);
+    vi.advanceTimersByTime(520);
+    h.fire('touchend', []);
+    h.tap(110, 100);
+    expect(h.presses()).toEqual([
+      [200, 200],
+      [220, 200],
+    ]);
+  });
+
+  it('allows a finger the same wobble on a page shown as a desktop site', () => {
+    // Zoomed out to 0.42, 24 CSS px are what 10 are on a normal mobile page.
+    const h = harness({ pageScale: 0.42 });
+    h.fire('touchstart', [{ x: 100, y: 100 }]);
+    h.fire('touchmove', [{ x: 124, y: 100 }]);
+    h.fire('touchend', []);
+    h.tap(150, 100);
+    expect(h.presses()).toEqual([
+      [200, 200],
+      [200, 200],
+    ]);
+  });
+
+  it('clicks nothing when the system takes the touch away, and lets go of a drag', () => {
+    const h = harness();
+    h.fire('touchstart', [{ x: 100, y: 390 }]);
+    h.fire('touchcancel', []);
+    expect(h.sent).toHaveLength(0);
+
+    h.fire('touchstart', [{ x: 100, y: 100 }]);
+    h.fire('touchmove', [{ x: 200, y: 100 }]);
+    h.fire('touchcancel', []);
+    expect(h.sent.at(-1)?.left).toBe(false);
   });
 
   it('drags with the button held from the point the finger landed', () => {
@@ -177,8 +265,7 @@ describe('attachTouchInput', () => {
   });
 
   it('clicks a tap held longer than the tap window but released before the long press', () => {
-    // The gap between TAP_MS (260) and LONG_PRESS_MS (500): a motionless press
-    // released in there committed to nothing and used to send absolutely nothing.
+    // A motionless press of 260 to 500 ms used to send absolutely nothing.
     const h = harness();
     h.fire('touchstart', [{ x: 100, y: 100 }]);
     vi.advanceTimersByTime(400);
