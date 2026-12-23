@@ -38,6 +38,51 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.31',
+    date: '2026-12-23',
+    title: {
+      en: 'Full screen in landscape and bigger buttons on a phone',
+      de: 'Vollbild im Querformat und größere Knöpfe am Handy',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'Turn the phone sideways and the desktop fills the whole screen; turn it back and the toolbar returns. If your phone does not rotate by itself, the new button in the toolbar does the same. On an iPhone the toolbar folds away instead, because the browser has no full screen.',
+          de: 'Dreh das Handy quer, und der Desktop füllt den ganzen Bildschirm. Drehst du zurück, ist die Leiste wieder da. Dreht sich dein Handy nicht von selbst, hilft der neue Knopf in der Leiste. Am iPhone klappt stattdessen die Leiste weg, weil der Browser dort kein Vollbild kennt.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'Buttons and menus in the viewer are large enough for a finger, also in landscape and with "Desktop site" switched on in the browser.',
+          de: 'Knöpfe und Menüs im Viewer sind groß genug für den Finger, auch im Querformat und wenn im Browser „Desktopwebsite“ eingeschaltet ist.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'The key bar above the phone keyboard now has two rows in portrait, so the arrows, Delete and Ctrl+Alt+Del are visible without swiping.',
+          de: 'Die Tastenleiste über der Handy-Tastatur hat hochkant jetzt zwei Reihen. Pfeile, Entf und Strg+Alt+Entf sind ohne Wischen zu sehen.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'With ASHA set to Persian, desktops stayed black on a phone.',
+          de: 'War ASHA auf Persisch eingestellt, blieben Desktops am Handy schwarz.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'The phone keyboard no longer opens by itself when you open a desktop.',
+          de: 'Die Handy-Tastatur geht nicht mehr von selbst auf, wenn du einen Desktop öffnest.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.30',
     date: '2026-12-23',
     title: {
