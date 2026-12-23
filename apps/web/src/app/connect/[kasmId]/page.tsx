@@ -334,9 +334,6 @@ export default function ConnectPage() {
   const lastPressRef = useRef<{ x: number; y: number } | null>(null);
   const closeKeyboardRef = useRef<() => void>(() => {});
   const fullscreenForKeyboardRef = useRef(false);
-  // Read inside the connection effect, which must not depend on either value.
-  const touchRef = useRef(false);
-  touchRef.current = touch;
   // Pinch zoom. `userZoomed` stops the automatic fit from undoing a zoom the
   // user chose when the remote or the window resizes.
   const [zoom, setZoom] = useState(1);
@@ -1224,7 +1221,10 @@ export default function ConnectPage() {
       // is open. Without this, "hide keyboard" blurred the sink and the blur
       // handler below refocused it a tick later, so the keyboard never closed.
       // (Ctrl+V, the reason the sink is kept focused, needs a hardware keyboard.)
-      if (touchRef.current && !kbOpenRef.current) return;
+      // Asked here rather than read from the `touch` state: that settles after
+      // mount, too late for the first call, which raised the phone's keyboard
+      // with every desktop that was opened.
+      if (isTouchDevice() && !kbOpenRef.current) return;
       try {
         sinkRef.current?.focus({ preventScroll: true });
       } catch {
