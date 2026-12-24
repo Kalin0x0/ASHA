@@ -10,6 +10,7 @@ const { prismaMock } = vi.hoisted(() => ({
     refreshToken: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
       create: vi.fn(),
@@ -48,6 +49,7 @@ function makeService(jwtVerify: () => Promise<{ sub: string }>) {
 describe('AuthService.refresh — rotation & replay detection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.refreshToken.findMany.mockResolvedValue([]);
   });
 
   it('rotates a valid token and carries the family forward', async () => {
@@ -195,6 +197,64 @@ describe('AuthService.refresh — rotation & replay detection', () => {
     expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
   });
 
+  /** A token rotated `agoMs` ago, and what became of the tokens minted since. */
+  function rotated(agoMs: number, since: { revokedAt: Date | null }[]) {
+    prismaMock.refreshToken.findUnique.mockResolvedValue({
+      id: 'rt1',
+      userId: 'u1',
+      family: 'fam-1',
+      revokedAt: new Date(Date.now() - agoMs),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    prismaMock.refreshToken.findMany.mockResolvedValue(since);
+    prismaMock.user.findUnique.mockResolvedValue(ACTIVE_USER);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.refreshToken.create.mockResolvedValue({});
+  }
+
+  it('answers a rotation again when its first answer got lost', async () => {
+    const { svc } = makeService(async () => ({ sub: 'u1' }));
+    // A reload or a dropped line: rotated a minute ago, the successor never used.
+    rotated(60_000, [{ revokedAt: null }]);
+
+    await expect(svc.refresh('good-token')).resolves.toMatchObject({ accessToken: 'signed-token' });
+
+    expect(prismaMock.refreshToken.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ family: 'fam-1' }) }),
+    );
+    expect(prismaMock.refreshToken.updateMany).not.toHaveBeenCalled();
+    expect(audit.record).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'auth.refresh_retry_graced' }));
+  });
+
+  it.each([
+    ['the successor has been used, so the client had it', 60_000, [{ revokedAt: new Date() }, { revokedAt: null }]],
+    ['the rotation is too long ago', 121_000, [{ revokedAt: null }]],
+    ['the sign-in was ended, not rotated', 1_000, []],
+    ['the sign-in was ended after the rotation', 1_000, [{ revokedAt: new Date() }]],
+  ])('still burns the family when %s', async (_why, agoMs, since) => {
+    const { svc } = makeService(async () => ({ sub: 'u1' }));
+    rotated(agoMs, since);
+
+    await expect(svc.refresh('spent-token')).rejects.toThrow(UnauthorizedException);
+
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { family: 'fam-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'auth.refresh_replay_detected' }));
+    expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
+  });
+
+  it('does not answer again for an account that has been disabled since', async () => {
+    const { svc } = makeService(async () => ({ sub: 'u1' }));
+    rotated(1_000, [{ revokedAt: null }]);
+    prismaMock.user.findUnique.mockResolvedValue({ ...ACTIVE_USER, status: 'DISABLED' });
+
+    await expect(svc.refresh('good-token')).rejects.toThrow('User unavailable');
+    expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
+  });
+
   it('rejects a token that was never issued', async () => {
     const { svc } = makeService(async () => ({ sub: 'u1' }));
     prismaMock.refreshToken.findUnique.mockResolvedValue(null);
@@ -236,5 +296,34 @@ describe('AuthService.refresh — rotation & replay detection', () => {
     prismaMock.user.findUnique.mockResolvedValue({ ...ACTIVE_USER, status: 'SUSPENDED' });
     await expect(svc.refresh('good-token')).rejects.toThrow(UnauthorizedException);
     expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.logout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('ends the whole sign-in, including a token renewed on the way out', async () => {
+    const { svc } = makeService(async () => ({ sub: 'u1' }));
+    prismaMock.refreshToken.findFirst.mockResolvedValue({ family: 'fam-1' });
+
+    await svc.logout('u1', 'spent-token');
+
+    expect(prismaMock.refreshToken.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: 'u1', tokenHash: 'hash:spent-token' } }),
+    );
+    expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', family: 'fam-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it("leaves everything alone for a token that is not the caller's", async () => {
+    const { svc } = makeService(async () => ({ sub: 'u1' }));
+    prismaMock.refreshToken.findFirst.mockResolvedValue(null);
+    await svc.logout('u1', 'someone-elses');
+    await svc.logout('u1');
+    expect(prismaMock.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });
