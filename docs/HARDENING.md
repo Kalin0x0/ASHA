@@ -110,6 +110,21 @@ Fixed in this round:
 Still open from this round: SSO, LDAP and passkey sign-ins do not enforce
 `security.requireMfa`, and LDAP does not ask for an enrolled TOTP either.
 
+## Sign-in round (2026-12-24)
+
+- A spent refresh token is answered once more for two minutes after its rotation,
+  as long as nothing minted since has been used, and recorded as
+  `auth.refresh_retry_graced`. A reload or a dropped line loses the first answer
+  after the rotation is done, and treating the retry as theft signed the user out.
+  The price is that a token stolen in those two minutes is served as well. After
+  that, or once the successor has been rotated, the family still burns.
+- Signing out revokes the whole rotation family instead of the one token sent.
+- Access tokens name their sign-in (`sid`, the rotation family). The
+  connection-proxy leaves it in Redis while the owner's desktop is open, and the
+  idle reaper spares such a session only while that family is live and the account
+  active. A sign-out, a password change or a disabled account therefore still ends
+  an open desktop within the idle limit, as before.
+
 ## Still open — not claimed fixed
 
 - Browser refresh/access-token storage: migrate localStorage credentials to an
