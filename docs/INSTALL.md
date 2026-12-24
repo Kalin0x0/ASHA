@@ -239,9 +239,12 @@ for the full annotated list):
 The installer writes only those. One optional key matters for Windows
 desktops: `GUAC_RDP_SERVER_LAYOUT` is the keyboard layout the RDP bridge
 announces to a host — the layout of the HOST, not of the person connecting.
-The browser sends the character a key produced, so the user's own keyboard
-is already accounted for; what guacd still needs to know is which keys
-produce that character on the machine at the other end.
+On fixed RDP servers, text is sent as the characters the user's own keyboard
+types, whatever layout the host is using. The announced layout still decides
+which keys are pressed for shortcuts (Ctrl+Z), for a few characters such as €,
+and for users who choose **The desktop's own layout** in the viewer's control
+panel, which is the way to go for hosts that take keys only, such as older
+xrdp versions.
 
 Where hosts differ, set it per host: **Infrastructure → Servers → Edit →
 Keyboard layout of this host**. `GUAC_RDP_SERVER_LAYOUT` answers only for
@@ -268,7 +271,8 @@ transfer is in the audit log. Direct server connections always allow both.
 | **Stuck at "Allocating an agent"** | The agent and API must share `ASHA_AGENT_ENROLLMENT_TOKEN` (the installer keeps them in sync); check `docker compose logs agent`. |
 | **A "demo mode" panel instead of a desktop** | The web app is in `mock` mode — re-run with `--mode live` (the default) and rebuild. |
 | **Daemon not reachable** | Start Docker: `sudo systemctl enable --now docker`, then re-run. |
-| **Windows desktop types the wrong characters** | Its layout does not match what the bridge announces. Set **Keyboard layout of this host** on that server (Infrastructure → Servers); a user can correct their own session in the viewer's control panel meanwhile. |
+| **RDP desktop types the wrong characters or mixes up shortcuts** | Its layout does not match what the bridge announces. Set **Keyboard layout of this host** on that server (Infrastructure → Servers). In the viewer's control panel, **Keyboard → Same as my keyboard** types regardless of the layout. |
+| **RDP desktop does not react to letters at all** | It only takes keys, not characters. Choose **Keyboard → The desktop's own layout** in the viewer's control panel; the choice is remembered. |
 
 ## 9. Security notes
 
