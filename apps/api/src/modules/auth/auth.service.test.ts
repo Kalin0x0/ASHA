@@ -255,6 +255,16 @@ describe('AuthService.refresh — rotation & replay detection', () => {
     expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
   });
 
+  it('names the sign-in in the access token', async () => {
+    const { svc, jwt } = makeService(async () => ({ sub: 'u1' }));
+    rotated(1_000, [{ revokedAt: null }]);
+    await svc.refresh('good-token');
+    expect(jwt.signAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: 'u1', sid: 'fam-1' }),
+      expect.objectContaining({ secret: 'a' }),
+    );
+  });
+
   it('rejects a token that was never issued', async () => {
     const { svc } = makeService(async () => ({ sub: 'u1' }));
     prismaMock.refreshToken.findUnique.mockResolvedValue(null);

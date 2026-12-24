@@ -583,6 +583,10 @@ export class AuthService {
       orgId: user.orgId,
       email: user.email,
       isSystemAdmin: user.isSystemAdmin,
+      // Which sign-in this belongs to. The connection-proxy passes it on with an
+      // open desktop, so that ending the sign-in also ends the desktop's claim to
+      // be in use (see SessionReaperService.stillOpen).
+      sid: family,
     };
     const accessToken = await this.jwt.signAsync(payload, {
       secret: this.env.JWT_ACCESS_SECRET,

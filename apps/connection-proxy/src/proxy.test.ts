@@ -1,10 +1,10 @@
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import jwt from 'jsonwebtoken';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TokenPayload } from './auth.js';
 import { proxyEnv } from './env.js';
-import { bindViewToGrant, handleUpgrade, resolveStreamMode } from './proxy.js';
+import { bindViewToGrant, handleUpgrade, reportOpenStream, resolveStreamMode } from './proxy.js';
 import type { SessionRecord, SessionStore, WatchRecordStore } from './session-store.js';
 
 const token = (over: Partial<TokenPayload> = {}): TokenPayload => ({
@@ -103,6 +103,7 @@ function fakeStore(watchActive: boolean | null) {
     get: vi.fn(async () => SESSION),
     isWatchActive: vi.fn(async () => watchActive),
     isGrantActive: vi.fn(async () => watchActive),
+    markStreamOpen: vi.fn(async (_kasmId: string, _sid: string) => undefined),
   };
 }
 
@@ -190,5 +191,51 @@ describe('a view socket lives no longer than the grant that opened it', () => {
     ws.close(1000);
     await vi.advanceTimersByTimeAsync(60_000);
     expect((store.isGrantActive as ReturnType<typeof vi.fn>).mock.calls.length).toBe(reads);
+  });
+});
+
+describe('an open desktop reports itself', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('every minute it stays up, and not after it closed', async () => {
+    const ws = new FakeSocket();
+    const store = { markStreamOpen: vi.fn(async () => undefined) };
+    reportOpenStream(ws as never, 'k1', 'fam-1', store);
+
+    // A dial that fails right away is not a desktop in use.
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(store.markStreamOpen).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(121_000);
+    expect(store.markStreamOpen).toHaveBeenCalledTimes(3);
+    expect(store.markStreamOpen).toHaveBeenCalledWith('k1', 'fam-1');
+
+    ws.close(1000);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(store.markStreamOpen).toHaveBeenCalledTimes(3);
+  });
+
+  /** What a viewer with these claims reported after a minute and a half on a socket that stays up. */
+  async function reportedBy(claims: Record<string, unknown>) {
+    const store = fakeStore(true);
+    const { ws, done } = upgrade(store, claims);
+    // The test session has no host, so its handler hangs up; this socket does not.
+    ws.close = () => {};
+    await done;
+    await vi.advanceTimersByTimeAsync(90_000);
+    return store.markStreamOpen.mock.calls;
+  }
+
+  it("for the owner's sign-in only, never for an observer", async () => {
+    expect(await reportedBy({ sub: 'u2', orgId: 'o1', sid: 'fam-1' })).toEqual([['k1', 'fam-1']]);
+    expect(await reportedBy({ ...watchClaims, sid: 'fam-1' })).toEqual([]);
+    // Impersonation and older tokens name no sign-in that could be checked later.
+    expect(await reportedBy({ sub: 'u2', orgId: 'o1' })).toEqual([]);
   });
 });

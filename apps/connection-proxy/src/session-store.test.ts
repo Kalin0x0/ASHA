@@ -5,6 +5,7 @@ const { redisMock } = vi.hoisted(() => ({
     on: vi.fn(),
     connect: vi.fn(async () => undefined),
     exists: vi.fn(async () => 1),
+    set: vi.fn(async () => 'OK'),
     quit: vi.fn(async () => undefined),
   },
 }));
@@ -55,5 +56,28 @@ describe('isWatchActive — whether the API still holds an observation window', 
     const store = new SessionStore();
     expect(await store.isWatchActive('k1')).toBeNull();
     expect(redisMock.exists).not.toHaveBeenCalled();
+  });
+});
+
+describe('markStreamOpen — the owner has the desktop on screen', () => {
+  beforeEach(() => {
+    redisMock.set.mockClear();
+  });
+
+  it('leaves a mark that runs out by itself, under the key the API reads', async () => {
+    const store = await connectedStore();
+    await store.markStreamOpen('k1', 'fam-1');
+    expect(redisMock.set).toHaveBeenCalledWith('asha:proxy:open:k1', '{"sid":"fam-1"}', 'EX', 180);
+  });
+
+  it('never takes the stream down with it', async () => {
+    const store = await connectedStore();
+    redisMock.set.mockRejectedValueOnce(new Error('READONLY'));
+    await expect(store.markStreamOpen('k1', 'fam-1')).resolves.toBeUndefined();
+  });
+
+  it('does not queue up marks while Redis is away', async () => {
+    await new SessionStore().markStreamOpen('k1', 'fam-1');
+    expect(redisMock.set).not.toHaveBeenCalled();
   });
 });

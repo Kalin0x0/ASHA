@@ -71,6 +71,14 @@ const WATCH_KEY = (kasmId: string) => `asha:obs:watch:${kasmId}`;
  */
 const CONTROL_KEY = (kasmId: string) => `asha:obs:control:${kasmId}`;
 
+/**
+ * The owner's desktop is open right now. The API's idle reaper reads it before it
+ * ends a session whose viewer has stopped sending keepalives.
+ */
+const OPEN_KEY = (kasmId: string) => `asha:proxy:open:${kasmId}`;
+/** Outlives a missed report or two, and the gap while a viewer redials. */
+const OPEN_TTL_SEC = 180;
+
 /** Most transfer entries kept waiting for the API; older ones are dropped. */
 const TRANSFER_AUDIT_CAP = 10_000;
 
@@ -96,7 +104,12 @@ export interface WatchRecordStore {
   isGrantActive(kasmId: string, mode: StreamMode): Promise<boolean | null>;
 }
 
-export class SessionStore implements GuacUuidStore, WatchRecordStore {
+/** The part of the store an owner's stream reports itself open to. */
+export interface OpenStreamStore {
+  markStreamOpen(kasmId: string, sid: string): Promise<void>;
+}
+
+export class SessionStore implements GuacUuidStore, WatchRecordStore, OpenStreamStore {
   private redis: Redis;
   /** In-process short-lived cache to reduce Redis round-trips under high concurrency. */
   private cache = new Map<string, { record: SessionRecord; expiresAt: number }>();
@@ -194,6 +207,16 @@ export class SessionStore implements GuacUuidStore, WatchRecordStore {
   async clearGuacUuid(kasmId: string, uuid: string): Promise<void> {
     if ((await this.getGuacUuid(kasmId)) !== uuid) return;
     await this.redis.del(GUAC_KEY(kasmId)).catch(() => undefined);
+  }
+
+  /**
+   * Note that the owner's stream is up, and which sign-in opened it. It is left
+   * to run out rather than deleted on close: a redial overlaps the old socket,
+   * whose close would take the new one's mark along. Never rejects.
+   */
+  async markStreamOpen(kasmId: string, sid: string): Promise<void> {
+    if (!this.healthy) return;
+    await this.redis.set(OPEN_KEY(kasmId), JSON.stringify({ sid }), 'EX', OPEN_TTL_SEC).catch(() => undefined);
   }
 
   /**
