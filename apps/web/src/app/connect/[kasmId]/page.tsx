@@ -51,6 +51,7 @@ import {
   isRemoteLayout,
   LAYOUT_CHOICES,
   LAYOUT_INHERIT,
+  LAYOUT_LOCAL,
   layoutParam,
   type RemoteLayout,
 } from '@/lib/keyboard-layout';
@@ -75,6 +76,7 @@ import { attachPhoneTurn, enterFullscreen } from '@/lib/phone-turn';
 import { touchChromeStyle, useTouchChrome } from '@/lib/touch-chrome';
 import { attachTouchInput, isTouchDevice } from '@/lib/touch-input';
 import { forwardsToRemote, isMetaKeysym, keepsBrowserDefault, remoteKeysym } from '@/lib/remote-keys';
+import { createKeyTranslator, type KeyTranslator, type PhysicalKey } from '@/lib/typed-keys';
 import { attachTextEntry } from '@/lib/touch-keyboard';
 import { imageTooLarge, MAX_CLIPBOARD_IMAGE_BYTES, pickImageBlob, pickImageMime } from '@/lib/clipboard-image';
 import { useRealtimeEvents } from '@/lib/realtime';
@@ -263,13 +265,17 @@ export default function ConnectPage() {
   const [perfMode, setPerfMode] = useState(
     () => typeof window !== 'undefined' && window.localStorage.getItem('asha-rdp-perf') === '1',
   );
-  // Keyboard layout of the REMOTE desktop, overruling what its Server row says.
-  // Deliberately NOT persisted: the layout describes a machine, and the machine's
-  // record is where a lasting answer belongs — this is the one-click correction
-  // for the connection in front of the user, and it lasts as long as it does.
-  // Changing it reconnects: RDP settles the layout in the handshake and never
-  // revisits it.
-  const [layoutChoice, setLayoutChoice] = useState<string>(LAYOUT_INHERIT);
+  // How typing reaches an RDP desktop: as the characters the local keyboard types
+  // (the default), or as keys of the desktop's own layout — the one on its Server
+  // row, or one picked here to overrule it. Which of the two is the user's way of
+  // working and is remembered. A picked layout is NOT: it describes a machine, and
+  // the machine's record is where a lasting answer belongs. Picking one reconnects:
+  // RDP settles the layout in the handshake and never revisits it.
+  const [layoutChoice, setLayoutChoice] = useState<string>(() =>
+    typeof window !== 'undefined' && window.localStorage.getItem('asha-desktop-keys') === '1'
+      ? LAYOUT_INHERIT
+      : LAYOUT_LOCAL,
+  );
   // Forced resolution (null = fit the viewport). Changing it reconnects.
   const [resOverride, setResOverride] = useState<{ w: number; h: number } | null>(null);
   const [resMenuOpen, setResMenuOpen] = useState(false);
@@ -342,6 +348,9 @@ export default function ConnectPage() {
   // sends, so that a letter typed on the phone's keyboard completes a shortcut.
   const [heldModifiers, setHeldModifiers] = useState<number[]>([]);
   const modifiersRef = useRef<StickyModifiers | null>(null);
+  // Every key goes out through this, from the keyboard, the phone's and the bar.
+  const keysRef = useRef<KeyTranslator>(createKeyTranslator());
+  const asCharacterRef = useRef(false);
   // Where the desktop was last pressed, in remote pixels: most likely the field
   // that is about to be typed into.
   const lastPressRef = useRef<{ x: number; y: number } | null>(null);
@@ -381,6 +390,9 @@ export default function ConnectPage() {
   // stream is already open, so this hides the control rather than deciding what
   // goes in the URL: making the URL wait would reconnect every desktop once.
   const layoutApplies = (session?.connectionType ?? 'RDP').toUpperCase() === 'RDP';
+  // Characters only go to a fixed RDP server: a container's own RDP service may
+  // not take them, and it would drop them without a word.
+  asCharacterRef.current = layoutChoice === LAYOUT_LOCAL && layoutApplies && session?.serverBacked === true;
   const connected = state === 'connected';
   // The ASHA drive. guacd announces it as a filesystem once the RDP session is
   // up, and only to the owner; the switches are the workspace's, read back
@@ -934,6 +946,16 @@ export default function ConnectPage() {
           onLongPress: () => navigator.vibrate?.(12),
         });
 
+    // Which key it was. The library only passes on the character, and it listens on
+    // `document`, so `window` hears the event first.
+    let lastKey: PhysicalKey | null = null;
+    const noteKey = (e: KeyboardEvent) => {
+      lastKey = { keyCode: e.keyCode, code: e.code };
+    };
+    window.addEventListener('keydown', noteKey, true);
+    const keys = createKeyTranslator();
+    keysRef.current = keys;
+
     // Keyboard → server (whole document so shortcuts reach the desktop).
     const keyboard = new Guacamole.Keyboard(document);
     // Guacamole throws synchronously (InvalidStateError: WebSocket still in
@@ -980,7 +1002,7 @@ export default function ConnectPage() {
         // AltGr is local: forwarding it makes guacd apply the modifier twice and
         // the character never arrives. See lib/remote-keys.
         if (!forwardsToRemote(keysym)) return true;
-        const out = remoteKeysym(keysym, isMac);
+        const out = keys.down(remoteKeysym(keysym, isMac), { asCharacter: asCharacterRef.current, key: lastKey });
         if (PASTE_MODS.has(out)) modActive = true;
         // Ctrl/Cmd+V: don't send V yet — let the browser `paste` event fire and
         // push the local clipboard to the desktop first; the paste handler then
@@ -1010,7 +1032,7 @@ export default function ConnectPage() {
       keyboard.onkeyup = (keysym) => {
         if (credentialPromptRef.current) return true;
         if (!forwardsToRemote(keysym)) return true;
-        const out = remoteKeysym(keysym, isMac);
+        const out = keys.up(remoteKeysym(keysym, isMac));
         if (PASTE_MODS.has(out)) modActive = false;
         heldKeys.delete(out);
         safeKey(0, out);
@@ -1047,8 +1069,8 @@ export default function ConnectPage() {
         sink: sinkRef.current,
         tap: (keysym) => {
           if (credentialPromptRef.current) return;
-          safeKey(1, keysym);
-          safeKey(0, keysym);
+          safeKey(1, keys.down(keysym, { asCharacter: asCharacterRef.current }));
+          safeKey(0, keys.up(keysym));
           modifiersRef.current?.keySent(keysym);
         },
       });
@@ -1299,6 +1321,7 @@ export default function ConnectPage() {
       if (pendingPasteV) clearTimeout(pendingPasteV);
       detachTouch?.();
       textEntry?.detach();
+      window.removeEventListener('keydown', noteKey, true);
       setDisplayScaleRef.current = null;
       fitScaleRef.current = null;
       display.onresize = null;
@@ -1344,7 +1367,14 @@ export default function ConnectPage() {
     });
   }, []);
 
-  const pickLayout = useCallback((choice: string) => setLayoutChoice(choice), []);
+  const pickLayout = useCallback((choice: string) => {
+    setLayoutChoice(choice);
+    try {
+      window.localStorage.setItem('asha-desktop-keys', choice === LAYOUT_LOCAL ? '0' : '1');
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
 
   const reconnect = useCallback(() => {
     setErrMsg('');
@@ -1485,8 +1515,11 @@ export default function ConnectPage() {
   const pressKey = useCallback(
     (pressed: 0 | 1, keysym: number) => {
       if (monitor) return;
+      const out = pressed
+        ? keysRef.current.down(keysym, { asCharacter: asCharacterRef.current })
+        : keysRef.current.up(keysym);
       try {
-        clientRef.current?.sendKeyEvent(pressed, keysym);
+        clientRef.current?.sendKeyEvent(pressed, out);
       } catch {
         /* tunnel not open — ignore */
       }
@@ -2335,12 +2368,10 @@ function ControlPanel({
 }
 
 /**
- * The keyboard layout of the REMOTE DESKTOP — not of the keyboard in front of
- * the user, which the browser has already accounted for by sending characters
- * rather than key positions. Normally the machine's own record answers, and
- * this is the escape hatch: a desktop typing rubbish is put right here in one
- * click instead of waiting for an admin. Three rounds of this bug went by
- * without anyone having that option.
+ * How typing reaches the desktop. By default it types what the local keyboard
+ * types. The rest is for whoever switches the input language inside the desktop,
+ * or uses a program that only listens to keys: the desktop's own layout, as its
+ * server record has it or corrected here for this session.
  */
 function LayoutPicker({ choice, onPick }: { choice: string; onPick: (choice: string) => void }) {
   const t = useTranslations('viewer');
@@ -2351,7 +2382,9 @@ function LayoutPicker({ choice, onPick }: { choice: string; onPick: (choice: str
   const name = (layout: RemoteLayout) => tc(`keyboardLayouts.${layout}`);
   const subtitle = isRemoteLayout(choice)
     ? t('connect.layout.chosen', { layout: name(choice) })
-    : t('connect.layout.inherit');
+    : choice === LAYOUT_LOCAL
+      ? t('connect.layout.local')
+      : t('connect.layout.inherit');
 
   return (
     <div>
@@ -2384,7 +2417,11 @@ function LayoutPicker({ choice, onPick }: { choice: string; onPick: (choice: str
                   )}
                 >
                   <Check className={cn('size-3.5 shrink-0', !active && 'opacity-0')} />
-                  {option === LAYOUT_INHERIT ? t('connect.layout.inherit') : name(option)}
+                  {option === LAYOUT_LOCAL
+                    ? t('connect.layout.local')
+                    : option === LAYOUT_INHERIT
+                      ? t('connect.layout.inherit')
+                      : name(option)}
                 </button>
               );
             })}

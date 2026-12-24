@@ -6,8 +6,13 @@
  * already accounted for before anything leaves the browser. What is still open
  * is the far end: guacd's `server-layout` decides which scancodes reproduce
  * that character, and Windows turns those scancodes back into a character with
- * whatever layout IT is configured for. The round trip only comes out even when
- * `server-layout` matches the remote machine.
+ * whatever layout IT is using. The round trip only comes out even when
+ * `server-layout` matches the remote machine, and it stops doing so the moment
+ * somebody switches the input language there.
+ *
+ * Text therefore no longer makes that trip by default (`LAYOUT_LOCAL`, see
+ * lib/typed-keys). The layout still decides which keys a shortcut presses, and
+ * everything for whoever chooses to type with the desktop's own layout.
  *
  * So this value describes a machine, and it belongs on that machine's record —
  * `Server.keyboardLayout`, set by whoever knows what the host is. What the
@@ -51,11 +56,14 @@ export const REMOTE_LAYOUTS = [
 
 export type RemoteLayout = (typeof REMOTE_LAYOUTS)[number];
 
-/** The choice that sends nothing and leaves the server's own setting standing. */
+/** The default: type the characters the local keyboard types. */
+export const LAYOUT_LOCAL = 'local';
+
+/** Type with the keys of the desktop's own layout, as its server record has it. */
 export const LAYOUT_INHERIT = 'inherit';
 
-/** What the viewer offers: keep the server's setting, or overrule it. */
-export const LAYOUT_CHOICES = [LAYOUT_INHERIT, ...REMOTE_LAYOUTS] as const;
+/** What the viewer offers: the local keyboard, the server's setting, or overrule it. */
+export const LAYOUT_CHOICES = [LAYOUT_LOCAL, LAYOUT_INHERIT, ...REMOTE_LAYOUTS] as const;
 
 export function isRemoteLayout(value: string | null | undefined): value is RemoteLayout {
   return value !== null && value !== undefined && (REMOTE_LAYOUTS as readonly string[]).includes(value);
@@ -65,7 +73,7 @@ export function isRemoteLayout(value: string | null | undefined): value is Remot
  * The layout to put in the stream URL, or null to send none. Null is the normal
  * case: the proxy then answers with `Server.keyboardLayout` and, failing that,
  * the installation default — which is how every viewer behaved before this
- * control existed. Anything that is not a layout guacd knows reads as inherit
+ * control existed. Anything that is not a layout guacd knows sends nothing
  * rather than travelling on to a connect parameter.
  */
 export function layoutParam(choice: string | null | undefined): RemoteLayout | null {

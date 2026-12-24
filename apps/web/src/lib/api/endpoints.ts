@@ -38,6 +38,8 @@ export interface ApiSession {
   /** Null once the session's zone has been deleted (history keeps the row). */
   zoneId: string | null;
   agentId: string | null;
+  /** The fixed RDP/VNC/SSH server this session is on; null for a container. */
+  serverId?: string | null;
   status: SessionStatus;
   connectionType: string;
   workspaceName: string | null;

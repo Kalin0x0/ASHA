@@ -161,10 +161,11 @@
       "endSubtitle": "Diesen Desktop herunterfahren"
     },
     "layout": {
-      "title": "Tastaturbelegung der Gegenstelle",
-      "inherit": "Wie für diesen Desktop hinterlegt",
+      "title": "Tastatur",
+      "local": "Wie meine Tastatur",
+      "inherit": "Belegung des Desktops",
       "chosen": "{layout} · für diese Sitzung geändert",
-      "hint": "Die Tastatur, die der entfernte Desktop bei sich annimmt — nicht die, auf der Sie tippen. Nur ändern, wenn der Desktop falsche Zeichen schreibt; die Sitzung verbindet sich dabei neu."
+      "hint": "Der Desktop schreibt, was Ihre Tastatur schreibt. Wählen Sie die Belegung des Desktops, wenn Sie die Sprache im Desktop selbst umschalten oder ein Programm dort nicht auf Ihre Tasten reagiert. Bei einer bestimmten Belegung verbindet sich die Sitzung neu."
     },
     "state": {
       "connectingTitle": "Verbindung wird aufgebaut",

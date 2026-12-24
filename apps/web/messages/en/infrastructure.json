@@ -68,7 +68,7 @@
       "passwordOptional": "Password (optional)",
       "keyboardLayout": "Keyboard layout of this host",
       "keyboardLayoutUnset": "Not set (installation default)",
-      "keyboardLayoutHelp": "The layout the host itself is configured with. The browser sends the character a key produced, so the layout of the person connecting is already accounted for; this is what tells the RDP bridge which keys produce that character over there. Wrong, and the desktop types something else.",
+      "keyboardLayoutHelp": "The layout the host itself is configured with. Text arrives as the characters people type, whatever is set here. The layout decides which keys are pressed for shortcuts such as Ctrl+Z and for the € sign, and for all typing by anyone who picks the desktop's own layout in the viewer.",
       "rdpSecurity": "RDP security",
       "keepCurrent": "Keep current",
       "rdpSecurityOptions": {

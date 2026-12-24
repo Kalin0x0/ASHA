@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { isRemoteLayout, LAYOUT_CHOICES, LAYOUT_INHERIT, layoutParam, REMOTE_LAYOUTS } from './keyboard-layout';
+import {
+  isRemoteLayout,
+  LAYOUT_CHOICES,
+  LAYOUT_INHERIT,
+  LAYOUT_LOCAL,
+  layoutParam,
+  REMOTE_LAYOUTS,
+} from './keyboard-layout';
 
 describe('layoutParam — what the viewer puts in the stream URL', () => {
-  it('sends nothing for the default choice, so the server row decides', () => {
+  it('sends nothing unless a layout was picked, so the server row decides', () => {
     // The viewer knowing better than the machine's own record is the exception,
     // not the rule: without a deliberate correction the URL looks exactly as it
-    // did before this control existed.
+    // did before this control existed. Both answers look the same, so changing
+    // between them does not reconnect the desktop.
+    expect(layoutParam(LAYOUT_LOCAL)).toBeNull();
     expect(layoutParam(LAYOUT_INHERIT)).toBeNull();
   });
 
@@ -32,9 +41,10 @@ describe('the layouts the viewer offers', () => {
     for (const layout of REMOTE_LAYOUTS) expect(isRemoteLayout(layout)).toBe(true);
   });
 
-  it('offers "keep the server setting" first and never as a layout', () => {
-    expect(LAYOUT_CHOICES[0]).toBe(LAYOUT_INHERIT);
+  it('offers the local keyboard first, then the server setting, and neither as a layout', () => {
+    expect(LAYOUT_CHOICES.slice(0, 2)).toEqual([LAYOUT_LOCAL, LAYOUT_INHERIT]);
+    expect(isRemoteLayout(LAYOUT_LOCAL)).toBe(false);
     expect(isRemoteLayout(LAYOUT_INHERIT)).toBe(false);
-    expect(LAYOUT_CHOICES).toHaveLength(REMOTE_LAYOUTS.length + 1);
+    expect(LAYOUT_CHOICES).toHaveLength(REMOTE_LAYOUTS.length + 2);
   });
 });
