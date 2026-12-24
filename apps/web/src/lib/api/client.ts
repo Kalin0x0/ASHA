@@ -2,6 +2,7 @@
 
 import {
   type AuthTokens,
+  adoptStoredAuth,
   clearAuth,
   getAccessToken,
   getRefreshToken,
@@ -72,12 +73,23 @@ function withTimeout(opts: RequestOptions): { signal?: AbortSignal; done: () => 
   };
 }
 
-// Single-flight refresh: concurrent 401s share one refresh round-trip.
-let refreshing: Promise<boolean> | null = null;
+/**
+ * How an attempt to renew the sign-in ended. Only `refused` is an answer about
+ * the sign-in itself. A reload, a lost line, a gateway restarting or a rate limit
+ * say nothing about it, and used to sign people out all the same.
+ */
+type Renewal = 'renewed' | 'refused' | 'unavailable';
 
-async function refreshTokens(): Promise<boolean> {
+// Single-flight refresh: concurrent 401s share one refresh round-trip.
+let refreshing: Promise<Renewal> | null = null;
+
+/** Renew the sign-in after the API turned `rejected` down. */
+async function refreshTokens(rejected: string | null): Promise<Renewal> {
+  // Another tab, or a request ahead of this one, may have done it already.
+  adoptStoredAuth();
+  if (getAccessToken() !== rejected) return 'renewed';
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
+  if (!refreshToken) return 'refused';
   const clock = withTimeout({});
   try {
     const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
@@ -86,21 +98,45 @@ async function refreshTokens(): Promise<boolean> {
       body: JSON.stringify({ refreshToken }),
       signal: clock.signal,
     });
-    if (!res.ok) return false;
+    if (res.status === 401) {
+      adoptStoredAuth();
+      return getRefreshToken() === refreshToken ? 'refused' : 'renewed';
+    }
+    if (!res.ok) return 'unavailable';
     const tokens = (await res.json()) as AuthTokens;
-    setTokens(tokens);
-    return true;
+    // Signed out, or in as somebody else, while the answer was on its way.
+    if (getRefreshToken() === refreshToken) setTokens(tokens);
+    return 'renewed';
   } catch {
-    return false;
+    return 'unavailable';
   } finally {
     clock.done();
   }
 }
 
-async function ensureRefreshed(): Promise<boolean> {
-  refreshing ??= refreshTokens().finally(() => {
-    refreshing = null;
-  });
+/**
+ * Pause between renewals that get no answer, doubling up to the cap. A page asks
+ * for a dozen things at once and every one of them would try again, while the API
+ * allows ten renewals and sign-ins a minute for everybody behind one address.
+ */
+const RENEWAL_PAUSE_MS = 1_000;
+const RENEWAL_PAUSE_MAX_MS = 10_000;
+let unanswered = 0;
+let pausedUntil = 0;
+
+async function ensureRefreshed(rejected: string | null): Promise<Renewal> {
+  if (!refreshing && Date.now() < pausedUntil && getAccessToken() === rejected) return 'unavailable';
+  refreshing ??= refreshTokens(rejected)
+    .then((renewal) => {
+      unanswered = renewal === 'unavailable' ? unanswered + 1 : 0;
+      pausedUntil = unanswered
+        ? Date.now() + Math.min(RENEWAL_PAUSE_MS * 2 ** (unanswered - 1), RENEWAL_PAUSE_MAX_MS)
+        : 0;
+      return renewal;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
   return refreshing;
 }
 
@@ -128,19 +164,20 @@ async function rawFetch(path: string, opts: RequestOptions, token: string | null
 
 /**
  * Typed API request. Attaches the bearer token, and on a 401 attempts a single
- * token refresh and retries once. A failed refresh clears auth so the app can
- * redirect to login.
+ * token refresh and retries once. A refused refresh clears auth so the app can
+ * redirect to login; one that got no answer leaves it for the next request.
  */
 export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  let res = await rawFetch(path, opts, getAccessToken());
+  const token = getAccessToken();
+  let res = await rawFetch(path, opts, token);
 
   if (res.status === 401 && opts.auth !== false && getRefreshToken()) {
-    const ok = await ensureRefreshed();
-    if (ok) {
-      res = await rawFetch(path, opts, getAccessToken());
-    } else {
-      clearAuth();
+    const renewal = await ensureRefreshed(token);
+    if (renewal === 'unavailable') {
+      throw new ApiError(503, 'Your sign-in could not be renewed. Please try again.');
     }
+    if (renewal === 'renewed') res = await rawFetch(path, opts, getAccessToken());
+    else clearAuth();
   }
 
   if (!res.ok) {
