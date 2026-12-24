@@ -68,7 +68,7 @@
       "passwordOptional": "Passwort (optional)",
       "keyboardLayout": "Tastaturbelegung dieses Hosts",
       "keyboardLayoutUnset": "Nicht gesetzt (Standard der Installation)",
-      "keyboardLayoutHelp": "Die Belegung, mit der der Host selbst eingerichtet ist. Der Browser schickt das Zeichen, das eine Taste erzeugt hat — die Tastatur der Person, die sich verbindet, ist also schon berücksichtigt. Hier steht, welche Tasten dieses Zeichen drüben erzeugen. Falsch gesetzt, schreibt der Desktop etwas anderes.",
+      "keyboardLayoutHelp": "Die Belegung, mit der der Host selbst eingerichtet ist. Text kommt so an, wie er getippt wird, egal was hier steht. Die Belegung bestimmt, welche Tasten bei Kürzeln wie Strg+Z und beim €-Zeichen gedrückt werden, und das ganze Tippen für alle, die im Viewer die Belegung des Desktops wählen.",
       "rdpSecurity": "RDP-Sicherheit",
       "keepCurrent": "Unverändert lassen",
       "rdpSecurityOptions": {

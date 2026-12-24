@@ -161,10 +161,11 @@
       "endSubtitle": "Shut this desktop down"
     },
     "layout": {
-      "title": "Remote keyboard layout",
-      "inherit": "As configured for this desktop",
+      "title": "Keyboard",
+      "local": "Same as my keyboard",
+      "inherit": "The desktop's own layout",
       "chosen": "{layout} · overridden for this session",
-      "hint": "The keyboard the remote desktop believes it has — not the one you are typing on. Change it only if the desktop types the wrong characters; the session reconnects when you do."
+      "hint": "The desktop types what your keyboard types. Choose the desktop's own layout if you switch the language inside the desktop, or if a program there does not react to your keys. Picking a specific layout reconnects the session."
     },
     "state": {
       "connectingTitle": "Establishing connection",
