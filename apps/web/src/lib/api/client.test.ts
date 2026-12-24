@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiFetch } from './client';
-import { clearAuth, setAuth } from './auth-store';
+import { clearAuth, getAccessToken, getAuth, getRefreshToken, setAuth } from './auth-store';
 
 /**
  * `fetch` never times out on its own. A request to an API that accepts the
@@ -95,5 +95,108 @@ describe('apiFetch timeouts', () => {
     // A leaked 30s timer would keep the event loop (and, in a browser, the tab's
     // timer budget) busy for every request the app ever makes.
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+/**
+ * A renewal that did not get through says nothing about the sign-in. Taking it
+ * for a refusal is what threw people out of the dashboard on every lost line,
+ * gateway restart and reload that happened to meet one.
+ */
+describe('apiFetch and the sign-in', () => {
+  const originalFetch = globalThis.fetch;
+  const user = { id: 'u', orgId: 'o', email: 'u@x', username: 'u', displayName: null, isSystemAdmin: false };
+  const pair = (n: number) => ({ accessToken: `a${n}`, refreshToken: `r${n}`, expiresIn: 900, tokenType: 'Bearer' });
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  /** An API that knows only the access token `good`, and answers a renewal with `renew`. */
+  function api(good: string, renew: () => Response | Promise<Response>) {
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
+      const path = url.replace(/^.*\/api\/v1/, '');
+      calls.push(path);
+      if (path === '/auth/refresh') return renew();
+      return init.headers.authorization === `Bearer ${good}` ? json({ ok: true }) : json({ message: 'Unauthorized' }, 401);
+    }) as unknown as typeof fetch;
+    return calls;
+  }
+
+  // Every test starts an hour after the last one: past any pause it left behind.
+  let clock = Date.now();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: (clock += 3_600_000) });
+    setAuth(pair(1), user);
+  });
+
+  afterEach(() => {
+    clearAuth();
+    vi.useRealTimers();
+    globalThis.fetch = originalFetch;
+  });
+
+  it.each([
+    ['the line drops', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the page is reloaded', () => Promise.reject(new DOMException('aborted', 'AbortError'))],
+    ['the gateway is restarting', () => new Response('Bad Gateway', { status: 502 })],
+    ['the route is gone for a moment', () => new Response('404 page not found', { status: 404 })],
+    ['too many people renew at once', () => json({ message: 'Too many requests' }, 429)],
+    ['the answer is cut off', () => new Response('{"accessTok', { status: 200 })],
+  ])('keeps the sign-in when %s', async (_what, renew) => {
+    api('a2', renew);
+    await expect(apiFetch('/sessions')).rejects.toMatchObject({ name: 'ApiError', status: 503 });
+    expect(getAuth()).toEqual({ tokens: pair(1), user });
+  });
+
+  it('renews with the next request once the API is back', async () => {
+    let up = false;
+    api('a2', () => (up ? json(pair(2)) : new Response('', { status: 503 })));
+    await expect(apiFetch('/sessions')).rejects.toBeInstanceOf(ApiError);
+    up = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(apiFetch('/sessions')).resolves.toEqual({ ok: true });
+    expect(getRefreshToken()).toBe('r2');
+  });
+
+  it('does not ask again for every request while there is no answer', async () => {
+    const calls = api('a2', () => new Response('', { status: 429 }));
+    const renewals = () => calls.filter((path) => path === '/auth/refresh').length;
+    for (let i = 0; i < 12; i++) await apiFetch('/sessions').catch(() => undefined);
+    expect(renewals()).toBe(1);
+
+    // A dashboard left open through a minute of it, polling every second.
+    for (let i = 0; i < 60; i++) {
+      await vi.advanceTimersByTimeAsync(1_000);
+      await apiFetch('/sessions').catch(() => undefined);
+    }
+    expect(renewals()).toBeLessThanOrEqual(10);
+    expect(getRefreshToken()).toBe('r1');
+  });
+
+  it('signs out when the server refuses the sign-in', async () => {
+    api('a2', () => json({ message: 'Refresh token expired' }, 401));
+    await expect(apiFetch('/sessions')).rejects.toMatchObject({ status: 401 });
+    expect(getAuth()).toEqual({ tokens: null, user: null });
+  });
+
+  it('does not renew again for a request that was sent before the renewal', async () => {
+    const calls = api('a2', () => json(pair(2)));
+    let release: (r: Response) => void = () => {};
+    const slow = new Promise<Response>((resolve) => (release = resolve));
+    vi.mocked(globalThis.fetch).mockReturnValueOnce(slow);
+    const late = apiFetch('/late');
+    await apiFetch('/sessions');
+    release(json({ message: 'Unauthorized' }, 401));
+    await expect(late).resolves.toEqual({ ok: true });
+    expect(calls.filter((path) => path === '/auth/refresh')).toHaveLength(1);
+  });
+
+  it('does not bring a sign-in back that was ended during the renewal', async () => {
+    api('a2', () => {
+      clearAuth();
+      return json(pair(2));
+    });
+    await expect(apiFetch('/sessions')).rejects.toBeInstanceOf(ApiError);
+    expect(getAccessToken()).toBeNull();
   });
 });
