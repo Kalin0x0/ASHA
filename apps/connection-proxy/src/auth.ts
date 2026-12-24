@@ -17,6 +17,8 @@ export interface TokenPayload {
   orgId: string;
   iat: number;
   exp: number;
+  /** The sign-in an access token belongs to. Absent on tokens that cannot be renewed. */
+  sid?: string;
   /**
    * Watch-token claims. The API mints these for one session and one observer
    * after the RBAC/audit path, so they are bound to a single kasmId and never

@@ -2,6 +2,8 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { ACTIVE_SESSION_STATUSES } from '@asha/contracts';
 import { prisma } from '@asha/db';
+import { openStreamKey } from '../../common/proxy-record';
+import { RedisService } from '../../common/redis.service';
 import { TariffsService } from '../tariffs/tariffs.service';
 import { SessionsService } from './sessions.service';
 
@@ -30,6 +32,8 @@ export class SessionReaperService {
     // Optional so unit tests can construct the reaper without tariffs; when
     // present, active sessions are metered against their holder's budget.
     @Optional() private readonly tariffs?: TariffsService,
+    // Optional for the same reason; without it only keepalives count as use.
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   /**
@@ -252,15 +256,48 @@ export class SessionReaperService {
         // DESIGN — their lifecycle belongs to the staging reconciler alone.
         userId: { not: null },
       },
-      select: { id: true, orgId: true, zoneId: true, containerId: true, kasmId: true, agentId: true },
+      select: { id: true, orgId: true, zoneId: true, containerId: true, kasmId: true, agentId: true, userId: true },
     });
-    for (const s of due) {
+    let count = 0;
+    for (const { userId, ...s } of due) {
+      if (await this.stillOpen(s, userId)) continue;
       await this.sessions.destroy(s, 'idle_timeout');
+      count++;
     }
-    if (due.length > 0) {
-      this.logger.warn(`Reaped ${due.length} abandoned session(s) idle past ${max}m (no keepalive)`);
+    if (count > 0) {
+      this.logger.warn(`Reaped ${count} abandoned session(s) idle past ${max}m (no keepalive)`);
     }
-    return due.length;
+    return count;
+  }
+
+  /**
+   * Whether a session without keepalives is nevertheless on somebody's screen.
+   * The heartbeat needs the browser's sign-in, the desktop's stream only needed
+   * it to open: a viewer that lost the one kept working on the other, and had the
+   * desktop taken away in the middle of it two hours later.
+   *
+   * It counts for as long as the sign-in that opened the desktop does. After a
+   * sign-out, a password change or a disabled account it is idle, as before.
+   */
+  private async stillOpen(session: { id: string; kasmId: string | null }, userId: string | null): Promise<boolean> {
+    if (!this.redis || !session.kasmId || !userId) return false;
+    const stream = await this.redis.get<{ sid?: string }>(openStreamKey(session.kasmId));
+    if (!stream?.sid) return false;
+    const signedIn = await prisma.refreshToken.findFirst({
+      where: {
+        userId,
+        family: stream.sid,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { status: 'ACTIVE' },
+      },
+      select: { id: true },
+    });
+    if (!signedIn) return false;
+    // Idle time starts over from here, not from the last heartbeat: otherwise the
+    // session is gone the moment the viewer closes or redials.
+    await prisma.session.update({ where: { id: session.id }, data: { lastKeepaliveAt: new Date() } });
+    return true;
   }
 
   /**
@@ -387,9 +424,10 @@ export class SessionReaperService {
           // reconciler owns their lifecycle, not the per-workspace idle policy.
           userId: { not: null },
         },
-        select: { id: true, orgId: true, zoneId: true, containerId: true, kasmId: true, agentId: true },
+        select: { id: true, orgId: true, zoneId: true, containerId: true, kasmId: true, agentId: true, userId: true },
       });
-      for (const s of idle) {
+      for (const { userId, ...s } of idle) {
+        if (await this.stillOpen(s, userId)) continue;
         await this.sessions.destroy(s, 'idle_timeout');
         count++;
       }

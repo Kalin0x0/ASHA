@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
-    session: { findMany: vi.fn() },
+    session: { findMany: vi.fn(), update: vi.fn() },
+    refreshToken: { findFirst: vi.fn() },
     workspace: { findMany: vi.fn() },
     agent: { deleteMany: vi.fn() },
   },
@@ -250,5 +251,75 @@ describe('SessionReaperService', () => {
     expect(idleQuery!.where!.status!.in).not.toContain('PAUSED');
     // It must still reap the states that DO have a live viewer.
     expect(idleQuery!.where!.status!.in).toEqual(expect.arrayContaining(['RUNNING', 'DEGRADED']));
+  });
+});
+
+/**
+ * Keepalives need the browser's sign-in; the stream only needed it to open. A
+ * viewer that lost the sign-in kept its desktop and then had it ended as idle
+ * two hours later, with somebody working on it.
+ */
+describe('SessionReaperService — a desktop that is still open', () => {
+  const silent = { id: 's1', orgId: 'o1', zoneId: null, containerId: null, kasmId: 'k1', agentId: null, userId: 'u1' };
+  let sessions: { destroy: ReturnType<typeof vi.fn>; finalizeDestroyed: ReturnType<typeof vi.fn> };
+  let redis: { get: ReturnType<typeof vi.fn> };
+  let svc: SessionReaperService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessions = { destroy: vi.fn().mockResolvedValue(undefined), finalizeDestroyed: vi.fn() };
+    redis = { get: vi.fn().mockResolvedValue({ sid: 'fam-1' }) };
+    svc = new SessionReaperService(sessions as never, undefined, redis as never);
+    prismaMock.session.findMany.mockReset().mockResolvedValue([]);
+    prismaMock.workspace.findMany.mockResolvedValue([]);
+    prismaMock.refreshToken.findFirst.mockResolvedValue({ id: 'rt1' });
+  });
+
+  it('is not abandoned, and its idle time starts over', async () => {
+    prismaMock.session.findMany.mockResolvedValueOnce([silent]);
+
+    expect(await svc.reapAbandoned()).toBe(0);
+
+    expect(redis.get).toHaveBeenCalledWith('asha:proxy:open:k1');
+    expect(sessions.destroy).not.toHaveBeenCalled();
+    expect(prismaMock.session.update).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      data: { lastKeepaliveAt: expect.any(Date) },
+    });
+  });
+
+  it("is not idle under its workspace's own timeout either", async () => {
+    prismaMock.workspace.findMany.mockResolvedValue([{ id: 'ws1', idleTimeoutMinutes: 15 }]);
+    prismaMock.session.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([silent]);
+    await svc.reap();
+    expect(sessions.destroy).not.toHaveBeenCalled();
+  });
+
+  it('counts only while the sign-in that opened it stands', async () => {
+    prismaMock.session.findMany.mockResolvedValueOnce([silent]);
+    // Signed out, password changed, or the account disabled.
+    prismaMock.refreshToken.findFirst.mockResolvedValue(null);
+
+    expect(await svc.reapAbandoned()).toBe(1);
+
+    expect(prismaMock.refreshToken.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          family: 'fam-1',
+          revokedAt: null,
+          expiresAt: { gt: expect.any(Date) },
+          user: { status: 'ACTIVE' },
+        },
+      }),
+    );
+    expect(sessions.destroy).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }), 'idle_timeout');
+  });
+
+  it('ends a session nobody has open', async () => {
+    prismaMock.session.findMany.mockResolvedValueOnce([silent]);
+    redis.get.mockResolvedValue(null);
+    expect(await svc.reapAbandoned()).toBe(1);
+    expect(prismaMock.session.update).not.toHaveBeenCalled();
   });
 });

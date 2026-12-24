@@ -5,7 +5,7 @@ import { AuthError, type StreamMode, type TokenPayload, verifyToken } from './au
 import { handleGuacamole } from './handlers/guacamole.js';
 import { handleKasmVNC } from './handlers/kasmvnc.js';
 import { handleSSH } from './handlers/ssh.js';
-import type { SessionRecord, SessionStore, WatchRecordStore } from './session-store.js';
+import type { OpenStreamStore, SessionRecord, SessionStore, WatchRecordStore } from './session-store.js';
 
 const log = createLogger('proxy:ws');
 
@@ -28,6 +28,9 @@ const REASON_REVOKED = `${CLOSE_WATCH_REVOKED} Observation stopped`;
 
 /** How often a view socket re-reads the watch record that authorizes it. */
 const WATCH_POLL_MS = 5_000;
+
+/** How often an owner's stream reports that it is still open. */
+const OPEN_REPORT_MS = 60_000;
 
 /** Extract kasmId from request URL pattern: /session/:kasmId (kasmId is a CUID). */
 function extractKasmId(url: string | undefined): string | null {
@@ -132,6 +135,23 @@ export function bindViewToGrant(
   ws.on('error', clear);
 }
 
+/**
+ * Tell the API that the owner's desktop is on screen, for as long as it is.
+ *
+ * The viewer's keepalive says the same, but over the API and with an access token
+ * that has to be renewed every fifteen minutes. When that failed the stream ran
+ * on, and the idle reaper ended a desktop somebody was working on.
+ *
+ * The first report comes after a minute, not at once: a viewer redialling a host
+ * that is down gets a socket each time too, and that is not a desktop in use.
+ */
+export function reportOpenStream(ws: WebSocket, kasmId: string, sid: string, store: OpenStreamStore): void {
+  const timer = setInterval(() => void store.markStreamOpen(kasmId, sid), OPEN_REPORT_MS);
+  const stop = () => clearInterval(timer);
+  ws.on('close', stop);
+  ws.on('error', stop);
+}
+
 function extractToken(req: IncomingMessage): string | null {
   const raw = req.url?.split('?')[1];
   if (!raw) return null;
@@ -211,6 +231,8 @@ export async function handleUpgrade(
       return;
     }
     bindViewToGrant(ws, kasmId, expiresAt, store, mode);
+  } else if (tokenPayload.sid) {
+    reportOpenStream(ws, kasmId, tokenPayload.sid, store);
   }
 
   log.info({ kasmId, sessionId: session.sessionId, protocol: session.protocol, userId: tokenPayload.sub, mode }, 'WebSocket connected');
