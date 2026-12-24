@@ -38,6 +38,15 @@ const TOTP_PERIOD_MS = 30_000;
  */
 const REFRESH_RACE_GRACE_MS = 10_000;
 
+/**
+ * How long after a rotation its answer may be asked for again. A reload or a
+ * dropped line loses the answer after the rotation is done, and the browser has
+ * nothing to come back with but the token it just spent. Long enough for a
+ * request to time out and the viewer's next keepalive to follow, and no longer:
+ * a stolen token is worth as much as the real one until this has passed.
+ */
+const REFRESH_RETRY_GRACE_MS = 120_000;
+
 /** Backup codes handed out per enrollment; a new set replaces the old one. */
 const RECOVERY_CODE_COUNT = 10;
 
@@ -263,8 +272,10 @@ export class AuthService {
     // presented again. The legitimate client holds the *successor* token, so a
     // hit here means the token leaked and an attacker is replaying it. Burn the
     // entire rotation family — both the thief's and the victim's tokens — which
-    // forces a fresh login and contains the breach.
-    if (stored.revokedAt) {
+    // forces a fresh login and contains the breach. Unless the successor may
+    // never have reached that client: see rotationWentUnanswered.
+    const unanswered = !!stored.revokedAt && (await this.rotationWentUnanswered(stored, stored.revokedAt));
+    if (stored.revokedAt && !unanswered) {
       await prisma.refreshToken.updateMany({
         where: { family: stored.family, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -299,12 +310,24 @@ export class AuthService {
     // above — burning the family, signing the user out of every tab, and filing a
     // theft alert that in fact describes ordinary use. The product opens that
     // second tab itself, so this was reachable without an attacker.
-    const claimed = await prisma.refreshToken.updateMany({
-      where: { id: stored.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    // A repeated request has nothing left to claim: the rotation is done.
+    const claimed = unanswered
+      ? null
+      : await prisma.refreshToken.updateMany({
+          where: { id: stored.id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
 
-    if (claimed.count === 0) {
+    if (unanswered) {
+      await this.audit.record({
+        orgId: user.orgId,
+        actorUserId: stored.userId,
+        action: 'auth.refresh_retry_graced',
+        metadata: { family: stored.family },
+      });
+    }
+
+    if (claimed?.count === 0) {
       // Somebody rotated this exact token between our read and our write. If the
       // family still holds a live token minted moments ago, that was the other tab:
       // a race, not a theft. Mint alongside it and leave the family standing.
@@ -344,10 +367,37 @@ export class AuthService {
     return this.issueTokens(user, stored.family);
   }
 
+  /**
+   * Whether a spent token may be back because the answer to its rotation got
+   * lost. It is, as far as anyone can tell from here, while the rotation is
+   * recent and what it handed out has not been used: a client that rotated the
+   * successor clearly had it. A sign-out or a password change revokes the
+   * successor as well, so neither can be talked back into a live session.
+   */
+  private async rotationWentUnanswered(
+    stored: { userId: string; family: string },
+    rotatedAt: Date,
+  ): Promise<boolean> {
+    if (Date.now() - rotatedAt.getTime() > REFRESH_RETRY_GRACE_MS) return false;
+    const since = await prisma.refreshToken.findMany({
+      where: { userId: stored.userId, family: stored.family, createdAt: { gte: rotatedAt } },
+      select: { revokedAt: true },
+    });
+    return since.length > 0 && since.every((token) => token.revokedAt === null);
+  }
+
   async logout(userId: string, refreshToken?: string) {
-    if (refreshToken) {
+    const presented = refreshToken
+      ? await prisma.refreshToken.findFirst({
+          where: { userId, tokenHash: hashToken(refreshToken) },
+          select: { family: true },
+        })
+      : null;
+    // The whole family, not just this token: signing out with an expired access
+    // token renews it on the way, and the token that came of that is not this one.
+    if (presented) {
       await prisma.refreshToken.updateMany({
-        where: { userId, tokenHash: hashToken(refreshToken) },
+        where: { userId, family: presented.family, revokedAt: null },
         data: { revokedAt: new Date() },
       });
     }
@@ -526,7 +576,7 @@ export class AuthService {
    */
   private async issueTokens(
     user: { id: string; orgId: string; email: string; isSystemAdmin: boolean },
-    family?: string,
+    family: string = randomToken(8),
   ) {
     const payload = {
       sub: user.id,
@@ -551,7 +601,7 @@ export class AuthService {
       data: {
         userId: user.id,
         tokenHash: hashToken(refreshToken),
-        family: family ?? randomToken(8),
+        family,
         expiresAt: new Date(Date.now() + this.env.JWT_REFRESH_TTL * 1000),
       },
     });
