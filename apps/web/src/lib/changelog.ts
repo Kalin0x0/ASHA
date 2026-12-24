@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.33',
+    date: '2026-12-24',
+    title: {
+      en: 'The desktop types what your keyboard types',
+      de: 'Der Desktop schreibt, was deine Tastatur schreibt',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Windows desktops now type the characters your own keyboard types, even when a different keyboard language is active in the desktop. Before, Y and Z were swapped, symbols were wrong, or letters came out in another script.',
+          de: 'Windows-Desktops schreiben jetzt die Zeichen, die deine eigene Tastatur schreibt, auch wenn im Desktop eine andere Tastatursprache aktiv ist. Vorher waren Y und Z vertauscht, Sonderzeichen falsch oder die Buchstaben kamen in einer anderen Schrift an.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Shortcuts such as Ctrl+C and Ctrl+V also work while your keyboard is set to Persian, Arabic or Cyrillic.',
+          de: 'Kürzel wie Strg+C und Strg+V funktionieren auch, während deine Tastatur auf Persisch, Arabisch oder Kyrillisch steht.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'If you switch the language inside the desktop instead, open the control panel and set "Keyboard" to "The desktop\'s own layout". Your choice is remembered.',
+          de: 'Schaltest du die Sprache lieber im Desktop selbst um, stelle in der Steuerung unter „Tastatur“ auf „Belegung des Desktops“. Deine Wahl bleibt gespeichert.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.32',
     date: '2026-12-23',
     title: {
