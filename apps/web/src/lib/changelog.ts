@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.34',
+    date: '2026-12-24',
+    title: {
+      en: 'You stay signed in',
+      de: 'Du bleibst angemeldet',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'A lost line, a VPN switch or reloading the page no longer signs you out of the dashboard. ASHA tries again and only asks you to sign in when your sign-in has really ended.',
+          de: 'Ein Verbindungsabriss, ein VPN-Wechsel oder das Neuladen der Seite meldet dich nicht mehr vom Dashboard ab. ASHA versucht es noch einmal und fragt nur dann nach der Anmeldung, wenn sie wirklich beendet ist.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A desktop you are working on is no longer ended as inactive after two hours.',
+          de: 'Ein Desktop, an dem du gerade arbeitest, wird nicht mehr nach zwei Stunden als inaktiv beendet.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Several ASHA tabs share one sign-in: when one of them renews it, the others carry on with it.',
+          de: 'Mehrere ASHA-Tabs teilen sich eine Anmeldung: Erneuert ein Tab sie, arbeiten die anderen damit weiter.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.33',
     date: '2026-12-24',
     title: {
