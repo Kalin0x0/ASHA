@@ -274,6 +274,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.3.34** — You stay signed in through a lost line, a VPN switch or a reload, and a desktop you are working on is no longer ended as inactive.
 - **1.3.33** — Windows desktops type what the local keyboard types, whatever keyboard language is active in the desktop, and shortcuts work under Persian, Arabic and Cyrillic layouts.
 - **1.3.32** — Desktops reconnect by themselves after a lost line, a network change or a VPN switch, also when they have been open for more than an hour.
 - **1.3.31** — Turning a phone sideways shows the desktop full screen, the viewer's buttons are finger-sized everywhere, all extra keys are on screen, and desktops no longer come up black on a phone in Persian.
