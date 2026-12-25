@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { FileCog, Home, Loader2, Package, Plus, Shield, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -22,6 +23,8 @@ const TARGETS = ['CONTAINER', 'WINDOWS'] as const;
 const SCOPES = ['USER', 'GROUP', 'WORKSPACE'] as const;
 
 export default function FileMappingsPage() {
+  const queryNotice=useQueryNotice(['storage', 'files']);
+  const ux = useAudit();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -35,7 +38,12 @@ export default function FileMappingsPage() {
   const [destPath, setDestPath] = useState('');
   const [owner, setOwner] = useState('');
   const [group, setGroup] = useState('');
-  const [mode, setMode] = useState('0644');
+  const [mode,setMode]=useState('0644');
+  const validMode=!mode||/^[0-7]{3,4}$/.test(mode);
+  const permissions=mode.slice(-3).split('').map((digit,i)=>{
+    const rights=[ux('read'),ux('write'),ux('execute')].filter((_,j)=>Number(digit)&(4>>j));
+    return [ux('owner'),ux('group'),ux('others')][i]+' · '+(rights.join(', ')||'—');
+  });
   const [scope, setScope] = useState<(typeof SCOPES)[number]>('WORKSPACE');
   const [isHomeProfile, setIsHomeProfile] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -85,6 +93,7 @@ export default function FileMappingsPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -108,11 +117,11 @@ export default function FileMappingsPage() {
             <EmptyState icon={FileCog} title={t('fileMappings.empty.title')} description={t('fileMappings.empty.description')} />
           ) : (
             files.map((f) => (
-              <div key={f.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={f.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <FileCog className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{f.name}</p>
-                  <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground rtl:text-end">
+                  <p dir="ltr" className="break-all text-left font-mono text-xs text-muted-foreground">
                     {f.sourcePath} <span className="text-gold-300">→</span> {f.destPath}
                   </p>
                 </div>
@@ -182,11 +191,11 @@ export default function FileMappingsPage() {
           </div>
           <div>
             <Label>{t('fileMappings.form.sourcePath')}</Label>
-            <Input placeholder="secrets://pki/corp-root-ca.crt" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} />
+            <Input dir="ltr" placeholder="secrets://pki/corp-root-ca.crt" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.destPath')}</Label>
-            <Input placeholder="/usr/local/share/ca-certificates/corp.crt" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
+            <Input dir="ltr" placeholder="/usr/local/share/ca-certificates/corp.crt" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.owner')}</Label>
@@ -198,7 +207,8 @@ export default function FileMappingsPage() {
           </div>
           <div>
             <Label>{t('fileMappings.form.mode')}</Label>
-            <Input placeholder="0644" value={mode} onChange={(e) => setMode(e.target.value)} />
+            <Input dir="ltr" aria-invalid={!validMode} placeholder="0644" value={mode} onChange={(e) => setMode(e.target.value)} />
+            <p role="status" className="text-xs">{validMode?permissions.join(' / '):t('fileMappings.toasts.modeInvalid')}</p>
           </div>
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">
@@ -215,7 +225,7 @@ export default function FileMappingsPage() {
         <Button
           size="sm"
           onClick={() => void onCreate()}
-          disabled={!name || !sourcePath || !destPath || create.isPending}
+          disabled={!validMode || !name || !sourcePath || !destPath || create.isPending}
         >
           {create.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('fileMappings.addButton')}

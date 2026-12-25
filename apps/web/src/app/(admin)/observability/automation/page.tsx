@@ -1,5 +1,6 @@
 'use client';
 
+import {useQueryNotice} from '@/components/audit-ui';
 import {
   CalendarClock,
   ChevronDown,
@@ -64,6 +65,7 @@ function useRelTime() {
 }
 
 export default function AutomationPage() {
+  const queryNotice=useQueryNotice(['maintenance']);
   const t = useTranslations('automation');
   const tasks = useMaintenanceTasks();
   const [dialog, setDialog] = useState<{ open: boolean; task: MaintenanceTaskRow | null }>({
@@ -81,6 +83,7 @@ export default function AutomationPage() {
     };
   }, [tasks]);
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -104,8 +107,8 @@ export default function AutomationPage() {
         {tasks.length === 0 ? (
           <EmptyState icon={CalendarClock} title={t('empty.title')} description={t('empty.description')} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div tabIndex={0} className="overflow-x-auto">
+            <table className="compact-rows compact-53 w-full text-sm">
               <thead>
                 <tr className="table-head">
                   <th className="px-5 py-3 text-start font-medium">{t('table.task')}</th>
@@ -158,9 +161,10 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
   };
 
   const onRun = async () => {
+    if(!await confirm({title:t('actions.runNow')+' · '+task.name,description:t(`types.${task.type}.description`)+' · '+scheduleLabel()}))return;
     setBusy(true);
     try {
-      const res = await run(task.id);
+      const res = await run(task.id); setExpanded(true);
       const summary = res && 'summary' in res ? res.summary : undefined;
       toast.success(t('toast.ran'), { description: summary });
     } catch {
@@ -197,7 +201,7 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
   return (
     <>
       <tr className="table-row align-middle">
-        <td className="px-5 py-3">
+        <td data-label={t('table.task')} className="px-5 py-3">
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
@@ -229,11 +233,11 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
           </button>
         </td>
 
-        <td className="hidden whitespace-nowrap px-5 py-3 text-muted-foreground md:table-cell">
+        <td data-label={t('table.schedule')} className="hidden whitespace-nowrap px-5 py-3 text-muted-foreground md:table-cell">
           {scheduleLabel()}
         </td>
 
-        <td className="hidden whitespace-nowrap px-5 py-3 lg:table-cell">
+        <td data-label={t('table.lastRun')} className="hidden whitespace-nowrap px-5 py-3 lg:table-cell">
           {task.lastStatus ? (
             <span className="flex items-center gap-2">
               <Badge variant={runVariant[task.lastStatus]}>{t(`status.${task.lastStatus}`)}</Badge>
@@ -244,12 +248,12 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
           )}
         </td>
 
-        <td className="hidden whitespace-nowrap px-5 py-3 text-muted-foreground lg:table-cell">
+        <td data-label={t('table.nextRun')} className="hidden whitespace-nowrap px-5 py-3 text-muted-foreground lg:table-cell">
           {task.enabled ? (rel(task.nextRunAt) ?? '—') : <span className="text-muted-foreground/60">—</span>}
         </td>
 
-        <td className="px-5 py-3">
-          <div className="flex items-center justify-end gap-1">
+        <td data-label={t('table.actions')} className="px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-1">
             <Button variant="ghost" size="sm" onClick={onRun} loading={busy} aria-label={t('actions.runNow')}>
               <Play className="size-4" />
               <span className="hidden sm:inline">{t('actions.runNow')}</span>

@@ -253,6 +253,7 @@ export function canAccessAdmin(perms: string[] | undefined, isSystemAdmin: boole
  */
 export function canAccessRoute(pathname: string, perms: string[] | undefined, isSystemAdmin: boolean): boolean {
   if (isSystemAdmin) return true;
+  if (/^\/sessions\/[^/]+$/.test(pathname) && !findNavItem(pathname)) return !!perms?.includes('SESSION_VIEW_ANY');
   const match = findNavItem(pathname);
   if (!match) return true;
   const set = new Set(perms ?? []);
@@ -306,4 +307,24 @@ export function findNavItem(pathname: string): { group: NavGroup; item: NavItem 
     }
   }
   return best;
+}
+
+/** Only return paths inside this client. Never turn the sign-in page into an open redirect. */
+export function landingPage(perms: string[] | undefined, admin: boolean, requested?: string | null) {
+  const elevated = canAccessAdmin(perms, admin);
+  if (requested && /^\/(?![\/\\])/.test(requested) && !requested.includes('\\') && !Array.from(requested).some(c=>c.charCodeAt(0)<32)) {
+    const path = new URL(requested, 'https://asha.invalid').pathname;
+    if (path === '/' || /^\/(session|connect|observe|share|cast)\/[^/]+$/.test(path)) return requested;
+    if (elevated && (findNavItem(path) || /^\/sessions\/[^/]+$/.test(path)) && canAccessRoute(path, perms, admin)) return requested;
+  }
+  if (!elevated) return '/';
+  if (canAccessRoute('/dashboard', perms, admin)) return '/dashboard';
+  return adminToolGroups(perms, admin)[0]?.items[0]?.href ?? '/';
+}
+
+export function sessionLanding(perms: string[] | undefined, admin: boolean) {
+  for (const path of ['/sessions/monitor', '/sessions/history']) {
+    if (canAccessRoute(path, perms, admin)) return path;
+  }
+  return landingPage(perms, admin);
 }

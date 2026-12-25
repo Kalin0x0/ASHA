@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import type { WsServerEvent } from '@asha/events';
 import { AppWindow, ArrowLeft, Eye, Loader2, MonitorX } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -59,6 +60,7 @@ const AGE_TICK_MS = 1_000;
  * from the wall cannot become invisible by leaving it.
  */
 export default function ObserveSessionPage() {
+  const ux = useAudit();
   const params = useParams<{ sessionId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -206,6 +208,7 @@ export default function ObserveSessionPage() {
   if (sample?.image) frameRef.current = sample;
 
   const view = resolveLiveView({ sample, frame: frameRef.current, capability, waitingSince, now });
+  const captured = Date.parse(frameRef.current?.capturedAt ?? '');
   const appClass = formatAppClass(sample?.appClass);
   const degraded = view.status === 'degraded' ? degradedReason(view.detail ?? '') : undefined;
 
@@ -287,16 +290,10 @@ export default function ObserveSessionPage() {
           />
           {t(`observe.status.${view.status}`)}
         </span>
-        <span className="inline-flex min-w-0 flex-1 items-center gap-2">
+        {view.src && Number.isFinite(captured) && <span>{ux('lastFrame',{seconds:Math.max(0,Math.floor((now-captured)/1000))})}</span>}
+        <span className="inline-flex min-w-0 flex-auto items-center gap-2">
           <AppWindow className="size-3.5 shrink-0 text-muted-foreground" />
-          <span
-            // Window titles run long ("Angebot-2026-114.odt — LibreOffice
-            // Writer"); the bar truncates, the tooltip keeps the whole thing.
-            title={sample?.title}
-            className={cn('min-w-0 truncate', !sample?.title && 'text-muted-foreground')}
-          >
-            {sample?.title ?? t('observe.noWindow')}
-          </span>
+          <span dir="auto" className="max-h-24 overflow-auto break-all" tabIndex={0}>{sample?.title ?? t('observe.noWindow')}</span>
           {appClass && (
             <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
               {appClass}

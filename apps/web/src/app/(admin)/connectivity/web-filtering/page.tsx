@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Filter, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,6 +24,7 @@ import { isLive } from '@/lib/api/mode';
 const CATEGORIES = ['ads', 'malware', 'adult', 'social', 'gambling', 'streaming', 'phishing'];
 
 export default function WebFilteringPage() {
+  const ux = useAudit();
   const t = useTranslations('connectivity');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -33,12 +35,15 @@ export default function WebFilteringPage() {
   const [blocked, setBlocked] = useState<string[]>(['ads', 'malware', 'phishing']);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setFilters(await getWebFilters());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('webFiltering.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -59,7 +64,7 @@ export default function WebFilteringPage() {
       const categories = Object.fromEntries(blocked.map((c) => [c, true]));
       await createWebFilter({ name, categories, enabled: false });
       toast.success(t('webFiltering.toasts.created'), { description: t('webFiltering.toasts.createdDescription') });
-      setName('');
+      setName('');setBlocked(['ads','malware','phishing']);
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t('webFiltering.toasts.createFailed'));
@@ -98,8 +103,10 @@ export default function WebFilteringPage() {
   const blockedCount = (f: ApiWebFilter) =>
     Object.values(f.categories ?? {}).filter(Boolean).length;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('webFiltering.title')}
         description={t('webFiltering.description')}
@@ -130,9 +137,9 @@ export default function WebFilteringPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('webFiltering.empty')}</p>
           ) : (
             filters.map((f) => (
-              <div key={f.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={f.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Filter className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{f.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{t('webFiltering.policyMeta', { count: blockedCount(f), ttl: f.cacheTtl })}</p>
                 </div>
@@ -140,7 +147,7 @@ export default function WebFilteringPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === f.id} onClick={() => void onToggle(f)}>
                   {f.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === f.id} onClick={() => void onDelete(f.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === f.id} onClick={() => void onDelete(f.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -160,7 +167,7 @@ export default function WebFilteringPage() {
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => (
               <button
-                key={c}
+                key={c} aria-pressed={blocked.includes(c)}
                 onClick={() => toggleCat(c)}
                 className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
                   blocked.includes(c)
@@ -173,6 +180,7 @@ export default function WebFilteringPage() {
             ))}
           </div>
         </div>
+        <p role="status">{ux('blocked')} · {blocked.length} / {CATEGORIES.length} · {ux('inactive')}</p>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('webFiltering.addButton')}

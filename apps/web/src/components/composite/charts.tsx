@@ -23,7 +23,7 @@ const TONE = {
   info: ['var(--tone-info-bright)', 'var(--tone-info-deep)'],
 } as const;
 
-export function AreaTrend({ data, height = 260 }: { data: KpiSeriesPoint[]; height?: number }) {
+export function AreaTrend({ data, height = 260, label, unit }: { data: KpiSeriesPoint[]; height?: number; label?: string; unit?:string }) {
   const t = useTranslations('dashboard');
   const id = useId().replace(/:/g, '');
   return (
@@ -49,7 +49,7 @@ export function AreaTrend({ data, height = 260 }: { data: KpiSeriesPoint[]; heig
           </filter>
         </defs>
         <CartesianGrid vertical={false} stroke="var(--border-subtle)" strokeDasharray="0" />
-        <XAxis dataKey="t" hide />
+        <XAxis dataKey="t" minTickGap={45} tick={{fontSize:10,fill:"var(--muted-foreground)"}} interval="preserveStartEnd" />
         <YAxis
           tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
           axisLine={false}
@@ -68,11 +68,11 @@ export function AreaTrend({ data, height = 260 }: { data: KpiSeriesPoint[]; heig
           }}
           labelStyle={{ color: 'var(--muted-foreground)' }}
           itemStyle={{ color: 'var(--foreground)' }}
-          labelFormatter={() => t('charts.sessionsTooltip')}
+          labelFormatter={(time) => String(time)}
         />
         <Area
           type="monotone"
-          dataKey="value"
+          dataKey="value" name={label ?? t('charts.sessionsTooltip')} unit={unit}
           stroke={`url(#stroke-${id})`}
           strokeWidth={2.5}
           fill={`url(#fill-${id})`}

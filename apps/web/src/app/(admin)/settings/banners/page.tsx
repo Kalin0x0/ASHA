@@ -1,5 +1,7 @@
 'use client';
 
+import {useGroups,useWorkspaces,useUsers} from '@/lib/hooks';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Flag, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,6 +24,7 @@ import { isLive } from '@/lib/api/mode';
 const SCOPES = ['WORKSPACE', 'GROUP', 'USER'] as const;
 
 export default function BannersPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
   const confirm = useConfirm();
@@ -29,6 +32,8 @@ export default function BannersPage() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [scope, setScope] = useState<(typeof SCOPES)[number]>('WORKSPACE');
+  const groups=useGroups(), workspaces=useWorkspaces(), users=useUsers();
+  const targets=scope==='GROUP'?groups.map(v=>[v.id,v.name] as const):scope==='USER'?users.map(v=>[v.id,v.email] as const):workspaces.map(v=>[v.id,v.friendlyName] as const);
   const [refId, setRefId] = useState('');
   const [bannerText, setBannerText] = useState('');
   const [bannerColor, setBannerColor] = useState('#160f24');
@@ -36,12 +41,15 @@ export default function BannersPage() {
   const [opacity, setOpacity] = useState(0.15);
   const [saving, setSaving] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setBanners(await getBanners());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('banners.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -53,6 +61,7 @@ export default function BannersPage() {
   }, [refresh]);
 
   const onSave = async () => {
+    if(!targets.some(([id])=>id===refId)){toast.error(ux('selectTarget'));return;}
     if (!bannerText && !watermarkText) {
       toast.error(t('banners.toasts.missingText'));
       return;
@@ -101,8 +110,10 @@ export default function BannersPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('banners.title')}
         description={t('banners.description')}
@@ -164,7 +175,7 @@ export default function BannersPage() {
             <Label>{t('banners.fields.scope')}</Label>
             <select
               value={scope}
-              onChange={(e) => setScope(e.target.value as (typeof SCOPES)[number])}
+              onChange={(e) => {setScope(e.target.value as (typeof SCOPES)[number]);setRefId('')}}
               className="native-select w-full"
             >
               {SCOPES.map((s) => (
@@ -176,7 +187,7 @@ export default function BannersPage() {
           </div>
           <div>
             <Label>{t('banners.fields.targetId')}</Label>
-            <Input placeholder={t('banners.placeholders.targetId')} value={refId} onChange={(e) => setRefId(e.target.value)} />
+            <datalist id="targets">{targets.map(([id,name])=><option key={id} value={id}>{name}</option>)}</datalist><Input list="targets" aria-label={ux('selectTarget')} placeholder={ux('selectTarget')} value={refId} onChange={(e) => setRefId(e.target.value)} />
           </div>
           <div>
             <Label>{t('banners.fields.bannerText')}</Label>
@@ -206,6 +217,10 @@ export default function BannersPage() {
             />
           </div>
         </div>
+        <div className="space-y-2"><p>{ux('preview')} · {scope} · {targets.find(([id])=>id===refId)?.[1]??ux('selectTarget')}</p>
+        <div className="grid grid-cols-2 gap-2">{['#fff','#160f24'].map(bg=><div key={bg} className="rounded-lg p-3" style={{backgroundColor:bg,color:bg==='#fff'?'#160f24':'#fff'}}>
+          <p className="p-2 text-white" style={{backgroundColor:bannerColor}}>{bannerText}</p><p className="py-5 text-center" style={{opacity}}>{watermarkText.replaceAll('{{user.email}}','demo@example.test')}</p>
+        </div>)}</div></div>
         <Button size="sm" onClick={() => void onSave()} disabled={!isLive || saving}>
           {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {tCommon('actions.save')}

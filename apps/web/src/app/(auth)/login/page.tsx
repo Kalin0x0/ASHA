@@ -40,7 +40,7 @@ import {
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 import { computeDeviceFingerprint } from '@/lib/device-fingerprint';
-import { canAccessAdmin } from '@/lib/nav';
+import { landingPage } from '@/lib/nav';
 import {
   type SignInFailure,
   type SignInStep,
@@ -181,7 +181,7 @@ export default function LoginPage() {
   const finish = () => {
     setPassword('');
     const user = getAuth().user;
-    router.push(canAccessAdmin(user?.permissions, user?.isSystemAdmin ?? false) ? '/dashboard' : '/');
+    router.replace(landingPage(user?.permissions, !!user?.isSystemAdmin, new URLSearchParams(location.search).get('next')));
   };
 
   const settle = (kind: ScreenError | null) => {

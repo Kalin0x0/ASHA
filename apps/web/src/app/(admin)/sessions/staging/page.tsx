@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { AlertTriangle, Layers, Loader2, Minus, Plus, Trash2, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
 import { Input, Label } from '@/components/ui/input';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+
 import { cn } from '@/lib/utils';
 import {
   type ApiStaging,
@@ -74,6 +75,7 @@ function ReadinessPill({
 }
 
 export default function StagingPage() {
+  const ux = useAudit();
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -87,6 +89,7 @@ export default function StagingPage() {
   const [desired, setDesired] = useState(1);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -97,7 +100,9 @@ export default function StagingPage() {
       setZones(zs);
       if (!workspaceId && ws.length > 0) setWorkspaceId(ws[0]!.id);
       if (!zoneId && zs.length > 0) setZoneId(zs[0]!.id);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('staging.toastLoadFailed'));
     } finally {
       setLoading(false);
@@ -136,6 +141,7 @@ export default function StagingPage() {
   };
 
   const onAdjust = async (s: ApiStaging, delta: number) => {
+    if (!(await confirm({title: wsName(s)+' · '+s.desiredSessions+' → '+Math.max(0,s.desiredSessions+delta)}))) return;
     setBusyId(s.id);
     try {
       await updateStaging(s.id, { desiredSessions: Math.max(0, s.desiredSessions + delta) });
@@ -177,8 +183,10 @@ export default function StagingPage() {
   const wsName = (s: ApiStaging) => s.workspace?.friendlyName || s.workspace?.name || s.workspaceId;
   const zoneName = (id: string) => zones.find((z) => z.id === id)?.name ?? id;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('staging.title')}
         description={t('staging.description')}
@@ -210,9 +218,9 @@ export default function StagingPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('staging.empty')}</p>
           ) : (
             staging.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Layers className="size-4 shrink-0 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{wsName(s)}</p>
                   <p className="truncate text-xs text-muted-foreground">{zoneName(s.zoneId)}</p>
                 </div>
@@ -227,22 +235,17 @@ export default function StagingPage() {
                   warmingLabel={t('staging.warmingPill', { count: s.warmingCount ?? 0 })}
                 />
                 {s.lastError && s.enabled && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning">
-                        <AlertTriangle className="size-3" />
-                        {t('staging.stalled')}
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-xs">{s.lastError}</TooltipContent>
-                  </Tooltip>
+                  <details className="max-w-sm text-xs text-warning">
+                    <summary className="cursor-pointer"><AlertTriangle className="inline size-3" /> {t('staging.stalled')}</summary>
+                    <p className="break-all">{s.lastError}</p>
+                  </details>
                 )}
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon-sm" disabled={busyId === s.id} onClick={() => void onAdjust(s, -1)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={ux('decrease')+' · '+wsName(s)} disabled={busyId === s.id || s.desiredSessions<=0} onClick={() => void onAdjust(s, -1)}>
                     <Minus className="size-4" />
                   </Button>
                   <span className="w-8 text-center font-medium tnum">{s.desiredSessions}</span>
-                  <Button variant="ghost" size="icon-sm" disabled={busyId === s.id} onClick={() => void onAdjust(s, 1)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={ux('increase')+' · '+wsName(s)} disabled={busyId === s.id} onClick={() => void onAdjust(s, 1)}>
                     <Plus className="size-4" />
                   </Button>
                 </div>
@@ -250,7 +253,7 @@ export default function StagingPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === s.id} onClick={() => void onToggle(s)}>
                   {s.enabled ? t('staging.pause') : t('staging.resume')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === s.id} onClick={() => void onDelete(s.id)}>
+                <Button variant="ghost" size="icon-sm" aria-label={ux('remove')+' · '+wsName(s)} disabled={busyId === s.id} onClick={() => void onDelete(s.id)}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>

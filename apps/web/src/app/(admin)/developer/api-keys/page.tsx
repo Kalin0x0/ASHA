@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,6 +24,8 @@ import { isLive } from '@/lib/api/mode';
 const SCOPE_OPTIONS = ['SCIM', 'SESSION_LAUNCH', 'REPORTING_VIEW', 'WORKSPACE_MANAGE'];
 
 export default function ApiKeysPage() {
+  const ux = useAudit();
+  const copy = useCopy();
   const t = useTranslations('developer');
   const tCommon = useTranslations('common');
   const confirm = useConfirm();
@@ -35,17 +38,20 @@ export default function ApiKeysPage() {
   const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setKeys(await getApiKeys());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('apiKeys.loadError'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -99,8 +105,10 @@ export default function ApiKeysPage() {
 
   const active = keys.filter((k) => !k.revokedAt);
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('apiKeys.title')}
         description={t('apiKeys.description')}
@@ -117,18 +125,15 @@ export default function ApiKeysPage() {
         <Card elevation={1} className="space-y-2 border-gold-500/30 bg-gold-500/5 p-4">
           <p className="text-sm font-medium text-gold-300">{t('apiKeys.newKeyBanner')}</p>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate font-mono text-xs">{revealed}</code>
+            <input readOnly dir="ltr" aria-label={ux('copy')} value={revealed} className="min-w-0 flex-1 bg-transparent font-mono text-xs" onFocus={e=>e.currentTarget.select()}/>
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(revealed);
-                toast.success(t('apiKeys.copiedToClipboard'));
-              }}
+              onClick={() => void copy(revealed)}
             >
               <Copy className="size-3.5" /> {tCommon('actions.copy')}
             </Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => setRevealed(null)}>
+            <Button variant="ghost" size="icon-sm" aria-label={ux('again')} onClick={() => { if(window.confirm(ux('again'))) setRevealed(null); }}>
               <Check className="size-4" />
             </Button>
           </div>
@@ -150,9 +155,9 @@ export default function ApiKeysPage() {
             <EmptyState icon={KeyRound} title={t('apiKeys.emptyTitle')} description={t('apiKeys.emptyDescription')} />
           ) : (
             keys.map((k) => (
-              <div key={k.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={k.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <KeyRound className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{k.name}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">{k.prefix}…</p>
                 </div>

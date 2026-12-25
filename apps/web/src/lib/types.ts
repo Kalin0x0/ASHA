@@ -254,7 +254,7 @@ export interface RecordingRow {
   startedAt: string;
 }
 
-export type SessionEndReason = 'USER' | 'TIMEOUT' | 'ADMIN' | 'ERROR';
+export type SessionEndReason = 'UNKNOWN' | 'USER' | 'TIMEOUT' | 'ADMIN' | 'ERROR';
 
 export interface HistoryRow {
   id: string;

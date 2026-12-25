@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { reportClientError } from '@/lib/error-report';
 
 /**
@@ -15,7 +15,15 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [lang,setLang]=useState<'de'|'en'|'fa'>('en');
+  const [title,description,reference,retry]={
+    en:['Something went wrong','An unexpected error occurred. Please try again.','Reference','Try again'],
+    de:['Etwas ist schiefgegangen','Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.','Referenz','Erneut versuchen'],
+    fa:['خطایی رخ داد','یک خطای غیرمنتظره رخ داد. دوباره تلاش کنید.','شناسه','تلاش دوباره'],
+  }[lang];
   useEffect(() => {
+    const locale=document.cookie.match(/(?:^|; *)asha-locale=(de|en|fa)/)?.[1]??navigator.language.slice(0,2);
+    if(locale==='de'||locale==='fa')setLang(locale);
     reportClientError({
       errorName: error.name || 'Error',
       message: error.message || 'Fatal render error',
@@ -26,7 +34,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en">
+    <html lang={lang} dir={lang==='fa'?'rtl':'ltr'}>
       <body
         style={{
           margin: 0,
@@ -56,13 +64,13 @@ export default function GlobalError({
           >
             ⚠
           </div>
-          <h1 style={{ fontSize: 20, fontWeight: 500, margin: '0 0 8px' }}>Something went wrong</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 500, margin: '0 0 8px' }}>{title}</h1>
           <p style={{ fontSize: 14, color: '#c9c2d7', margin: '0 0 16px' }}>
-            An unexpected error occurred and was reported automatically.
+            {description}
           </p>
           {error.digest && (
             <p style={{ fontSize: 12, color: '#a49cba', fontFamily: 'ui-monospace, monospace' }}>
-              Reference: {error.digest}
+              {reference} · {error.digest}
             </p>
           )}
           <button
@@ -78,7 +86,7 @@ export default function GlobalError({
               cursor: 'pointer',
             }}
           >
-            Try again
+            {retry}
           </button>
         </div>
       </body>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { BrainCircuit, FileCode2, Repeat2, Search, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -11,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { useBugFixes } from '@/lib/hooks';
 
 export default function KnowledgeBasePage() {
+  const queryNotice=useQueryNotice(['bug-fixes']);
+  const ux = useAudit();
   const t = useTranslations('support.knowledge');
   const tFix = useTranslations('support.fix');
   const locale = useLocale();
@@ -27,6 +30,7 @@ export default function KnowledgeBasePage() {
 
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />
@@ -41,7 +45,7 @@ export default function KnowledgeBasePage() {
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length===0 && query ? <div role="status">{ux('noMatch')} “{query}” <button className="underline" onClick={()=>setQuery('')}>{ux('reset')}</button></div> : filtered.length === 0 ? (
         <Card elevation={1}>
           <EmptyState icon={BrainCircuit} title={t('empty.title')} description={t('empty.description')} />
         </Card>
@@ -77,7 +81,7 @@ export default function KnowledgeBasePage() {
               {f.filesTouched.length > 0 && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   {f.filesTouched.map((file) => (
-                    <span key={file} className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                    <span key={file} dir="ltr" className="flex break-all items-center gap-1 font-mono text-[11px] text-muted-foreground">
                       <FileCode2 className="size-3 shrink-0" /> {file}
                     </span>
                   ))}
@@ -86,9 +90,7 @@ export default function KnowledgeBasePage() {
 
               <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
                 {f.tags.map((tag) => (
-                  <Badge key={tag} variant="outline">
-                    {tag}
-                  </Badge>
+                  <button key={tag} type="button" onClick={()=>setQuery(tag)}><Badge variant="outline">{tag}</Badge></button>
                 ))}
                 <span className="ms-auto flex items-center gap-3 text-xs text-muted-foreground">
                   {f.reusedCount > 0 && (

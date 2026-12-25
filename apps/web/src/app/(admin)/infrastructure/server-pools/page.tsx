@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadNotice, type LoadState } from '@/components/audit-ui';
+import { useAudit } from '@/components/audit-ui';
 import { Gauge, Loader2, Network, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -33,17 +35,20 @@ export default function ServerPoolsPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
 
+  const [loadState, setLoadState] = useState<LoadState>(isLive ? 'pending' : 'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setPools(await getPools());
+      setLoadState('ready');
     } catch {
+      setLoadState((previous) => (previous === 'ready' || previous === 'stale' ? 'stale' : 'failed'));
       toast.error(t('serverPools.toasts.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -97,27 +102,33 @@ export default function ServerPoolsPage() {
     }
   };
 
+  if (loadState === 'pending' || loadState === 'failed')
+    return <LoadNotice state={loadState} retry={() => void refresh()} />;
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('serverPools.title')}
-        description={t('serverPools.description')}
-      />
+      {loadState === 'stale' && <LoadNotice state={loadState} retry={() => void refresh()} />}
+      <PageHeader title={t('serverPools.title')} description={t('serverPools.description')} />
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t.rich('serverPools.liveOnly', {
-            code: (chunks) => (
-              <code className="code-chip text-xs">{chunks}</code>
-            ),
+            code: (chunks) => <code className="code-chip text-xs">{chunks}</code>,
           })}
         </Card>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('serverPools.stats.pools')} value={pools.length} icon={Network} primary />
-        <StatCard label={t('serverPools.stats.autoscaled')} value={pools.filter((p) => p.autoscaleConfig).length} icon={Gauge} />
-        <StatCard label={t('serverPools.stats.members')} value={pools.reduce((a, p) => a + (p._count?.members ?? 0), 0)} icon={Network} />
+        <StatCard
+          label={t('serverPools.stats.autoscaled')}
+          value={pools.filter((p) => p.autoscaleConfig).length}
+          icon={Gauge}
+        />
+        <StatCard
+          label={t('serverPools.stats.members')}
+          value={pools.reduce((a, p) => a + (p._count?.members ?? 0), 0)}
+          icon={Network}
+        />
       </div>
 
       <Card elevation={1} className="overflow-hidden">
@@ -130,28 +141,48 @@ export default function ServerPoolsPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('serverPools.empty')}</p>
           ) : (
             pools.map((p) => (
-              <div key={p.id}>
+              <div key={p.id} id={'pool-' + p.id} className="scroll-mt-24 target:ring-2 target:ring-gold-500">
                 <div className="flex items-center gap-3 px-5 py-3 text-sm">
                   <Network className="size-4 text-gold-300" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-sm:basis-1/2">
                     <p className="truncate font-medium">{p.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{t('serverPools.memberCount', { count: p._count?.members ?? 0 })}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {t('serverPools.memberCount', { count: p._count?.members ?? 0 })}
+                    </p>
                   </div>
                   <Badge variant="outline">{t(`serverPools.kinds.${p.kind}`)}</Badge>
                   {p.autoscaleConfig ? (
-                    <Badge variant="gold">{t('serverPools.autoscaleBadge', { mode: t(`serverPools.modes.${p.autoscaleConfig.mode}`) })}</Badge>
+                    <Badge variant="gold">
+                      {t('serverPools.autoscaleBadge', { mode: t(`serverPools.modes.${p.autoscaleConfig.mode}`) })}
+                    </Badge>
                   ) : (
                     <Badge variant="outline">{t('serverPools.manual')}</Badge>
                   )}
                   {p.autoscaleConfig && (
-                    <Button variant="ghost" size="icon-sm" title={t('serverPools.editAutoscale')} onClick={() => setEditing(editing === p.id ? null : p.id)}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title={t('serverPools.editAutoscale')}
+                      onClick={() => setEditing(editing === p.id ? null : p.id)}
+                    >
                       <Settings2 className={`size-4 ${editing === p.id ? 'text-gold-300' : ''}`} />
                     </Button>
                   )}
-                  <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggleAutoscale(p)}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyId === p.id}
+                    onClick={() => void onToggleAutoscale(p)}
+                  >
                     {p.autoscaleConfig ? t('serverPools.disableAs') : t('serverPools.enableAs')}
                   </Button>
-                  <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={busyId === p.id}
+                    onClick={() => void onDelete(p.id)}
+                    aria-label={tc('actions.delete')}
+                  >
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
@@ -196,6 +227,7 @@ export default function ServerPoolsPage() {
 
 function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () => void }) {
   const t = useTranslations('infrastructure');
+  const ux = useAudit();
   const cfg = pool.autoscaleConfig!;
   const [mode, setMode] = useState(cfg.mode);
   const [minStandby, setMinStandby] = useState(cfg.minStandby);
@@ -203,7 +235,13 @@ function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () =
   const [perServer, setPerServer] = useState(cfg.perServerSessionLimit);
   const [saving, setSaving] = useState(false);
 
+  const badMin = !Number.isSafeInteger(minStandby) || minStandby < 0 || minStandby > maxInstances;
+  const badMax = !Number.isSafeInteger(maxInstances) || maxInstances < 1 || minStandby > maxInstances;
+  const badLimit = !Number.isSafeInteger(perServer) || perServer < 1;
+  const invalid = badMin || badMax || badLimit;
+  const prefix = 'pool-' + pool.id + '-';
   const save = async () => {
+    if (invalid) return;
     setSaving(true);
     try {
       await upsertAutoscale(pool.id, {
@@ -225,8 +263,11 @@ function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () =
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div>
-          <Label className="text-xs">{t('serverPools.editor.mode')}</Label>
+          <Label htmlFor={prefix + 'mode'} className="text-xs">
+            {t('serverPools.editor.mode')}
+          </Label>
           <select
+            id={prefix + 'mode'}
             value={mode}
             onChange={(e) => setMode(e.target.value as typeof mode)}
             className="native-select w-full"
@@ -237,19 +278,62 @@ function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () =
           </select>
         </div>
         <div>
-          <Label className="text-xs">{t('serverPools.editor.minStandby')}</Label>
-          <Input type="number" min={0} value={minStandby} onChange={(e) => setMinStandby(Number(e.target.value))} />
+          <Label htmlFor={prefix + 'minStandby'} className="text-xs">
+            {t('serverPools.editor.minStandby')}
+          </Label>
+          <Input
+            type="number"
+            min={0}
+            id={prefix + 'minStandby'}
+            aria-invalid={badMin}
+            aria-describedby={prefix + 'capacity'}
+            className="aria-invalid:border-destructive"
+            value={minStandby}
+            onChange={(e) => setMinStandby(Number(e.target.value))}
+          />
         </div>
         <div>
-          <Label className="text-xs">{t('serverPools.editor.maxInstances')}</Label>
-          <Input type="number" min={1} value={maxInstances} onChange={(e) => setMaxInstances(Number(e.target.value))} />
+          <Label htmlFor={prefix + 'maxInstances'} className="text-xs">
+            {t('serverPools.editor.maxInstances')}
+          </Label>
+          <Input
+            type="number"
+            min={1}
+            id={prefix + 'maxInstances'}
+            aria-invalid={badMax}
+            aria-describedby={prefix + 'capacity'}
+            className="aria-invalid:border-destructive"
+            value={maxInstances}
+            onChange={(e) => setMaxInstances(Number(e.target.value))}
+          />
         </div>
         <div>
-          <Label className="text-xs">{t('serverPools.editor.perServerLimit')}</Label>
-          <Input type="number" min={1} value={perServer} onChange={(e) => setPerServer(Number(e.target.value))} />
+          <Label htmlFor={prefix + 'perServer'} className="text-xs">
+            {t('serverPools.editor.perServerLimit')}
+          </Label>
+          <Input
+            type="number"
+            min={1}
+            id={prefix + 'perServer'}
+            aria-invalid={badLimit}
+            aria-describedby={prefix + 'capacity'}
+            className="aria-invalid:border-destructive"
+            value={perServer}
+            onChange={(e) => setPerServer(Number(e.target.value))}
+          />
         </div>
       </div>
-      <Button size="sm" onClick={() => void save()} disabled={saving}>
+      <p id={prefix + 'capacity'} role="status" className={invalid ? 'text-sm text-destructive' : 'text-sm'}>
+        {invalid
+          ? ux('capacityError')
+          : ux('capacity', {
+              mode: t(`serverPools.modes.${mode}`),
+              standby: minStandby,
+              max: maxInstances,
+              total: maxInstances * perServer,
+            })}
+      </p>
+      <Button size="sm" onClick={() => void save()} disabled={saving || invalid}>
         {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Gauge className="size-3.5" />}
         {t('serverPools.editor.savePolicy')}
       </Button>

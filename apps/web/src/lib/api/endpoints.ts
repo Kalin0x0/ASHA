@@ -719,6 +719,7 @@ export const deletePersistentProfile = (id: string) =>
 // ── Recordings ───────────────────────────────────────────────────────────────
 
 export interface ApiRecording {
+  session?: {workspaceName:string|null;user:{displayName:string|null;username:string}|null};
   id: string;
   sessionId: string;
   protocol: 'KASMVNC' | 'RDP' | 'VNC' | 'SSH';
@@ -1081,6 +1082,7 @@ export interface ApiMetricSeries {
   series: Array<{ hour: string; avg: number }>;
 }
 export interface ApiAuditEntry {
+  actorApiKeyId?:string|null;
   id: string;
   action: string;
   actorUserId: string | null;
@@ -1200,6 +1202,11 @@ export interface ApiLogForwarder {
   config: Record<string, unknown>;
   createdAt: string;
 }
+export const testLogForwarder = (id: string) =>
+  apiFetch<{ testId: string; at: string; deliveryConfirmed: boolean }>(
+    '/log-forwarders/' + encodeURIComponent(id) + '/test',
+    { method: 'POST' },
+  );
 export const getLogForwarders = () => apiFetch<ApiLogForwarder[]>('/log-forwarders');
 export const createLogForwarder = (body: {
   name: string;
@@ -1299,6 +1306,8 @@ export const deleteStaging = (id: string) =>
 // ── Casting ───────────────────────────────────────────────────────────────────
 
 export interface ApiCasting {
+  key: string;
+  groupId?: string | null;
   id: string;
   workspaceId: string;
   allowAnonymous: boolean;

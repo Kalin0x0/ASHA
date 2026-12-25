@@ -1,5 +1,7 @@
 'use client';
 
+import {useAuth} from '@/lib/api/auth-context';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Fingerprint, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -21,22 +23,27 @@ import {
 import { isLive } from '@/lib/api/mode';
 
 export default function SecurityPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const tc = useTranslations('common');
   const confirm = useConfirm();
   const locale = useLocale();
+  const {user}=useAuth();
   const [passkeys, setPasskeys] = useState<ApiPasskey[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deviceName, setDeviceName] = useState('');
   const [enrolling, setEnrolling] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setPasskeys(await getPasskeys());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('security.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -66,7 +73,7 @@ export default function SecurityPage() {
 
   const onDelete = async (id: string) => {
     const passkey = passkeys.find((p) => p.id === id);
-    if (!(await confirm({ title: tc('confirm.deleteNamed', { name: passkey?.deviceName ?? '' }) }))) return;
+    if (!(await confirm({ description:[user?.email,ux('remaining')+' · '+Math.max(0,passkeys.length-1),ux('fallback')].join(' · '),title: tc('confirm.deleteNamed', { name: passkey?.deviceName ?? '' }) }))) return;
     setBusyId(id);
     try {
       await deletePasskey(id);
@@ -79,10 +86,12 @@ export default function SecurityPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
-        title={t('security.title')}
+        title={t('security.title')} titleAside={<span className="text-sm">{ux('useAccount')} · {user?.email}</span>}
         description={t('security.description')}
       />
 

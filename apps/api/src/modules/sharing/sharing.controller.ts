@@ -22,6 +22,42 @@ import { SharingService } from './sharing.service';
 export class SharingController {
   constructor(private readonly sharing: SharingService) {}
 
+  @ApiBearerAuth()
+  @RequirePermissions('SESSION_VIEW_ANY')
+  @Get('session-shares')
+  active(@CurrentUser() user: AuthUser) {
+    return this.sharing.active(user.orgId);
+  }
+
+  @ApiBearerAuth()
+  @RequirePermissions('SESSION_VIEW')
+  @Post('share/:shareKey/join-authenticated')
+  joinAuthenticated(@CurrentUser() user: AuthUser, @Param('shareKey') key: string) {
+    return this.sharing.join(key, {}, user.sub, user.orgId);
+  }
+
+  @Public()
+  @Get('share/:shareKey/preview')
+  preview(@Param('shareKey') key: string) {
+    return this.sharing.preview(key);
+  }
+
+  @RequirePermissions('SESSION_VIEW')
+  @Get('share/:shareKey/chat')
+  messages(@CurrentUser() user: AuthUser, @Param('shareKey') key: string) {
+    return this.sharing.listMessages(key, user.sub, user.orgId);
+  }
+
+  @RequirePermissions('SESSION_VIEW')
+  @Post('share/:shareKey/chat')
+  send(
+    @CurrentUser() user: AuthUser,
+    @Param('shareKey') key: string,
+    @Body(new ZodPipe(postChatMessageSchema)) dto: PostChatMessageDto,
+  ) {
+    return this.sharing.postMessage(key, dto, { id: user.sub, orgId: user.orgId, name: user.email.split('@')[0] });
+  }
+
   // ── Owner endpoints ───────────────────────────────────────────────────────
 
   @ApiBearerAuth()

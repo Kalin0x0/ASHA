@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { GoneException, Injectable, NotFoundException } from '@nestjs/common';
 import type { CreateCastingDto, UpdateCastingDto } from '@asha/contracts';
 import { prisma } from '@asha/db';
 import { AuditService } from '../../common/audit.service';
@@ -12,6 +12,52 @@ import { AuditService } from '../../common/audit.service';
 @Injectable()
 export class CastingService {
   constructor(private readonly audit: AuditService) {}
+
+  // The key may disclose a display name only when public preview was explicitly enabled.
+  async preview(key: string) {
+    const row = await prisma.castingConfig.findFirst({
+      where: {
+        key,
+        allowAnonymous: true,
+        requireAuth: false,
+        groupId: null,
+        workspace: { enabled: true },
+      },
+      select: { enabled: true, workspace: { select: { friendlyName: true } } },
+    });
+    if (row && !row.enabled) throw new GoneException('Cast disabled');
+    return { name: row?.workspace.friendlyName };
+  }
+
+  async target(orgId: string, userId: string, key: string) {
+    // Older versions copied the configuration id. It is never a public credential.
+    const cast = await prisma.castingConfig.findFirst({
+      where: { orgId, OR: [{ key }, { id: key }], workspace: { orgId, enabled: true } },
+      select: {
+        enabled: true,
+        groupId: true,
+        maxConcurrent: true,
+        workspace: { select: { id: true, friendlyName: true, type: true } },
+      },
+    });
+    if (
+      !cast ||
+      (cast.groupId &&
+        !(await prisma.userGroup.findFirst({
+          where: { orgId, userId, groupId: cast.groupId },
+          select: { id: true },
+        })))
+    )
+      throw new NotFoundException('Cast unavailable');
+    if (!cast.enabled) throw new GoneException('Cast disabled');
+    const ws = cast.workspace;
+    const available =
+      cast.maxConcurrent == null ||
+      (await prisma.session.count({
+        where: { orgId, workspaceId: ws.id, status: { notIn: ['DESTROYED', 'ERROR'] } },
+      })) < cast.maxConcurrent;
+    return { name: ws.friendlyName, workspaceId: ws.id, type: ws.type, available };
+  }
 
   list(orgId: string) {
     return prisma.castingConfig.findMany({

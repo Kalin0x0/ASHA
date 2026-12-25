@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { Bot, Bug, ExternalLink, Loader2, MessageSquarePlus, MessageSquareWarning, Send, Trash2, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -33,6 +34,8 @@ const SELECT =
   'h-8 rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-xs outline-none ring-gold-focus';
 
 export default function FeedbackTriagePage() {
+  const queryNotice=useQueryNotice(['feedback', 'all']);
+  const ux = useAudit();
   const t = useTranslations('feedback');
   const items = useFeedback();
   const users = useUsers();
@@ -59,20 +62,20 @@ export default function FeedbackTriagePage() {
     return c;
   }, [items]);
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('triage.title')} description={t('triage.description')} />
 
-      <Card elevation={1} className="flex items-start gap-3 p-4">
-        <Bot className="mt-0.5 size-5 shrink-0 text-gold-300" />
-        <p className="text-sm text-muted-foreground">{t('triage.memoryNote')}</p>
-      </Card>
+      <details className="rounded-lg border border-border p-3 text-sm"><summary className="cursor-pointer"><Bot className="inline size-4"/> {ux('details')}</summary>
+        <p className="mt-2 text-muted-foreground">{t('triage.memoryNote')}</p>
+      </details>
 
       <div className="flex flex-wrap gap-1.5">
         {(['ALL', ...STATUSES] as const).map((s) => (
           <button
             key={s}
-            onClick={() => setFilter(s)}
+            aria-pressed={filter===s} onClick={() => setFilter(s)}
             className={cn(
               'rounded-full border px-3 py-1 text-xs font-medium transition-colors ring-gold-focus',
               filter === s
@@ -86,15 +89,14 @@ export default function FeedbackTriagePage() {
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && (
         <EmptyState icon={MessageSquareWarning} title={t('triage.emptyTitle')} description={t('triage.emptyDescription')} />
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((item) => (
-            <FeedbackCard key={item.id} item={item} nameFor={nameFor} onOpenImage={setLightbox} />
-          ))}
-        </div>
       )}
+      <div className="space-y-3">
+        {items.map(item => <div key={item.id} hidden={!filtered.includes(item)}>
+          <FeedbackCard item={item} nameFor={nameFor} onOpenImage={setLightbox} />
+        </div>)}
+      </div>
 
       <Dialog open={!!lightbox} onOpenChange={(o) => !o && setLightbox(null)}>
         <DialogContent className="max-w-3xl">
@@ -131,6 +133,7 @@ function FeedbackCard({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const ux=useTranslations('common.audit');
   const dirty = note.trim().length > 0 || status !== item.status;
 
   const onDelete = async () => {
@@ -235,7 +238,8 @@ function FeedbackCard({
           }}
         />
         <div className="flex items-center gap-2">
-          <select className={SELECT} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
+          {dirty && <span role="status" className="text-xs text-warning">{ux('draft')}</span>}
+          <select aria-label={tc('labels.status')} className={SELECT} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {t(`status.${s}`)}

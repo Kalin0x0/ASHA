@@ -30,7 +30,9 @@ export class RecordingsService {
       where: { orgId },
       orderBy: { startedAt: 'desc' },
       take: 200,
-      include: { _count: { select: { artifacts: true } } },
+      include: { _count: { select: { artifacts: true } }, session: {select: {
+        workspaceName:true, user:{select:{displayName:true, username:true}},
+      }} },
     });
   }
 

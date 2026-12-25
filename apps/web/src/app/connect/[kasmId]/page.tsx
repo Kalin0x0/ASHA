@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import Guacamole, { type Client as GuacClient } from 'guacamole-common-js';
 import {
   ArrowLeft,
@@ -185,10 +186,14 @@ function sendCredentials(client: GuacClient, requiredArgs: readonly string[], ac
 /** Full-viewport Guacamole (RDP/VNC/SSH) remote-desktop viewer. The proxy drives
  *  the guacd handshake server-side; here we just stream + relay input. */
 export default function ConnectPage() {
+  const ux = useAudit();
   const params = useParams<{ kasmId: string }>();
   const router = useRouter();
   const confirm = useConfirm();
   const t = useTranslations('viewer');
+  // Localized callbacks should not reconnect a live desktop on locale changes.
+  const viewerMessages = useRef(t);
+  useEffect(() => { viewerMessages.current = t; }, [t]);
   const kasmId = params?.kasmId ?? '';
   // View-only "watch" mode (admin monitoring): the stream renders but no
   // keyboard/mouse/clipboard input is forwarded, so the user isn't disturbed.
@@ -894,7 +899,7 @@ export default function ConnectPage() {
       setRequiredArgs(null);
       setErrMsg(
         status?.code === GUAC_STATUS_UNAUTHORIZED
-          ? t('connect.credentials.rejected')
+          ? viewerMessages.current('connect.credentials.rejected')
           : status?.message || 'The remote connection failed.',
       );
       setState('error');
@@ -1204,11 +1209,11 @@ export default function ConnectPage() {
           pendingPasteV = null;
         }
         if (imageTooLarge(image.size)) {
-          toast.error(t('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
+          toast.error(viewerMessages.current('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
           return;
         }
         sendClipboardImageRef.current?.(image, image.type, {
-          onError: () => toast.error(t('connect.toasts.imageFailed')),
+          onError: () => toast.error(viewerMessages.current('connect.toasts.imageFailed')),
         });
         return;
       }
@@ -1285,8 +1290,9 @@ export default function ConnectPage() {
       if (refocusTimer) clearTimeout(refocusTimer);
       refocusTimer = setTimeout(focusSink, 0);
     };
+    const inputSink = sinkRef.current;
     if (!monitor) {
-      sinkRef.current?.addEventListener('blur', onSinkBlur);
+      inputSink?.addEventListener('blur', onSinkBlur);
       screen.addEventListener('mousedown', focusSink);
       focusSink();
     }
@@ -1314,7 +1320,7 @@ export default function ConnectPage() {
       document.removeEventListener('visibilitychange', syncFromLocal);
       document.removeEventListener('paste', onPaste);
       clearInterval(clipPoll);
-      sinkRef.current?.removeEventListener('blur', onSinkBlur);
+      inputSink?.removeEventListener('blur', onSinkBlur);
       screen.removeEventListener('mousedown', focusSink);
       focusSinkRef.current = null;
       if (refocusTimer) clearTimeout(refocusTimer);
@@ -1917,8 +1923,8 @@ export default function ConnectPage() {
         <div className="min-w-0 flex-1 leading-tight">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             {/* An upright phone has room for the buttons or for this line. */}
-            {!(narrow && zoomed) && <span className="truncate">{workspaceName}</span>}
-            <StatusPill state={state} dotOnly={tight} />
+            {!(narrow && (zoomed || !connected)) && <span className="truncate">{workspaceName}</span>}
+            <StatusPill state={state} dotOnly={tight && connected} />
           </p>
           {!narrow && (
             <p className="truncate text-[11px] text-muted-foreground">
@@ -2008,7 +2014,7 @@ export default function ConnectPage() {
                         isActive ? 'text-gold-300' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
-                      <Monitor className="size-3.5" /> {r.label}
+                      <Monitor className="size-3.5" /> {r.w ? r.label : ux('fit')}
                     </button>
                   );
                 })}
@@ -2060,7 +2066,7 @@ export default function ConnectPage() {
             className={cn(narrow && 'hidden')}
           />
           {(state === 'disconnected' || state === 'error') && (
-            <Button variant="outline" size="sm" onClick={retryNow} className="ms-1">
+            <Button variant="outline" size="sm" onClick={retryNow} aria-label={t('connect.toolbar.reconnect')} className="order-first shrink-0" >
               <RefreshCw className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.reconnect')}</span>
             </Button>
           )}
@@ -2074,7 +2080,7 @@ export default function ConnectPage() {
               size="sm"
               onClick={() => void endSession()}
               disabled={ending}
-              title={t('connect.toolbar.endSession')}
+              aria-label={t('connect.toolbar.endSession')} title={t('connect.toolbar.endSession')}
               className="ms-1"
             >
               {ending ? <Loader2 className="size-3.5 animate-spin" /> : <Power className="size-3.5" />}{' '}
@@ -2510,17 +2516,18 @@ function PanelRow({
 }
 
 function StatusPill({ state, dotOnly = false }: { state: ViewState; dotOnly?: boolean }) {
+  const ux = useAudit();
   const map: Record<ViewState, { label: string; dot: string; text: string }> = {
-    connecting: { label: 'Connecting', dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
-    credentials: { label: 'Sign-in', dot: 'bg-gold-400', text: 'text-gold-300' },
-    connected: { label: 'Connected', dot: 'bg-emerald-400', text: 'text-emerald-300' },
-    disconnected: { label: 'Disconnected', dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
-    error: { label: 'Error', dot: 'bg-destructive', text: 'text-destructive' },
+    connecting: { label: ux('remoteConnecting'), dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
+    credentials: { label: ux('remoteCredentials'), dot: 'bg-gold-400', text: 'text-gold-300' },
+    connected: { label: ux('remoteConnected'), dot: 'bg-emerald-400', text: 'text-emerald-300' },
+    disconnected: { label: ux('remoteDisconnected'), dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
+    error: { label: ux('remoteError'), dot: 'bg-destructive', text: 'text-destructive' },
   };
   const s = map[state];
   if (dotOnly) {
     return (
-      <span className="inline-flex shrink-0 items-center">
+      <span role="status" title={s.label} className="inline-flex shrink-0 items-center">
         <span className={`size-2 rounded-full ${s.dot}`} />
         <span className="sr-only">{s.label}</span>
       </span>

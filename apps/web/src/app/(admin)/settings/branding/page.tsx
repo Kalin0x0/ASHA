@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Palette, Save } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,18 +13,23 @@ import { type ApiBranding, getBranding, upsertBranding } from '@/lib/api/endpoin
 import { isLive } from '@/lib/api/mode';
 
 export default function BrandingPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
+  const [badImages,setBadImages]=useState<string[]>([]);
   const [branding, setBranding] = useState<ApiBranding | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setBranding(await getBranding());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('branding.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -46,6 +52,9 @@ export default function BrandingPage() {
 
   const set = (patch: Partial<ApiBranding>) => setBranding({ ...b, ...patch });
 
+  const badPicture=(url:string)=>setBadImages(prev=>prev.includes(url)?prev:[...prev,url]);
+  const invalidColor=![b.primaryColor,b.accentColor].every(hex=>/^#[0-9a-f]{6}$/i.test(hex));
+  const invalidImages=[b.logoUrl,b.loginBackgroundUrl,b.faviconUrl].filter(url=>url && badImages.includes(url));
   const onSave = async () => {
     setSaving(true);
     try {
@@ -67,13 +76,15 @@ export default function BrandingPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('branding.title')}
         description={t('branding.description')}
         actions={
-          <Button size="sm" onClick={() => void onSave()} disabled={!isLive || saving}>
+          <Button size="sm" onClick={() => void onSave()} disabled={!isLive || saving || invalidColor || !b.productName.trim()}>
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
             {tCommon('actions.save')}
           </Button>
@@ -145,6 +156,14 @@ export default function BrandingPage() {
 
         <Card elevation={1} className="space-y-4 p-5">
           <h2 className="font-display text-lg font-medium">{t('branding.preview')}</h2>
+          <div className="grid gap-2 sm:grid-cols-2">{['#171126','#fff'].map(bg=><div key={bg} style={{backgroundColor:bg,color:bg==='#fff'?'#171126':'#fff'}} className="relative overflow-hidden rounded-xl border border-border p-3">
+            {b.loginBackgroundUrl && <img className="absolute inset-0 size-full object-cover opacity-20" src={b.loginBackgroundUrl} onError={()=>badPicture(b.loginBackgroundUrl!)} alt={ux('badImage')} referrerPolicy="no-referrer"/>}
+            <div className="relative flex items-center gap-2">{b.faviconUrl && <img alt={ux('badImage')} src={b.faviconUrl} onError={()=>badPicture(b.faviconUrl!)} referrerPolicy="no-referrer" className="size-5"/>}<b>{b.productName}</b></div>
+            <div className="relative my-3 rounded-lg p-2 text-center" style={{backgroundColor:b.primaryColor,color:b.accentColor}}>{b.productName}</div>
+            {b.logoUrl && <img alt={ux('badImage')} src={b.logoUrl} onError={()=>badPicture(b.logoUrl!)} className="relative h-9 max-w-full object-contain" referrerPolicy="no-referrer"/>}
+          </div>)}</div>
+          {invalidImages.length>0&&<p role="alert" className="break-all">{ux('badImage')} · {invalidImages.join(' · ')}</p>}
+          {invalidColor?<p role="alert">{ux('invalid')} · #RRGGBB</p>:contrast(b.primaryColor,b.accentColor)<4.5&&<p role="alert">{ux('contrast')}</p>}
           <div className="overflow-hidden rounded-lg border border-border-subtle">
             <div className="flex items-center gap-2 p-4" style={{ background: b.primaryColor }}>
               {b.logoUrl ? (
@@ -166,4 +185,13 @@ export default function BrandingPage() {
       </div>
     </div>
   );
+}
+
+function contrast(a:string,b:string) {
+  const lum=(color:string)=>{
+    const rgb=(color.match(/[a-f0-9]{2}/gi)??[]).map(hex=>parseInt(hex,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+    return 0.2126*rgb[0]! + 0.7152*rgb[1]! + 0.0722*rgb[2]!;
+  };
+  const x=lum(a),y=lum(b);
+  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { HardDrive, Loader2, MonitorPlay, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -43,6 +44,7 @@ const LAYOUT_UNSET = '';
 const SELECT = 'native-select w-full';
 
 export default function ServersPage() {
+  const ux = useAudit();
   const t = useTranslations('infrastructure.servers');
   const [servers, setServers] = useState<ApiServer[]>([]);
   const [zones, setZones] = useState<ApiZone[]>([]);
@@ -84,6 +86,7 @@ export default function ServersPage() {
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const router = useRouter();
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -93,7 +96,9 @@ export default function ServersPage() {
       setZones(z);
       setVmProviders(p);
       if (!zoneId && z.length > 0) setZoneId(z[0]!.id);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -210,14 +215,16 @@ export default function ServersPage() {
 
   const zoneName = (id: string) => zones.find((z) => z.id === id)?.name ?? id;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('title')}
         description={t('description')}
       />
 
-      <AgentInstallCard />
+      <details id="install-agent" className="space-y-3"><summary className="cursor-pointer text-sm">{ux('installAgent')}</summary><AgentInstallCard /></details>
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
@@ -245,9 +252,9 @@ export default function ServersPage() {
             <EmptyState icon={HardDrive} title={t('empty.title')} description={t('empty.description')} />
           ) : (
             servers.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <HardDrive className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{s.hostname}</p>
                   <p className="truncate text-xs text-muted-foreground">{s.address}</p>
                 </div>
@@ -336,7 +343,7 @@ export default function ServersPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          {connectionType === 'RDP' && (
+          <details className="col-span-full space-y-3" hidden={connectionType !== 'RDP'}><summary className="cursor-pointer">RDP · {t('form.rdpSecurity')} / {t('form.keyboardLayout')}</summary>{connectionType === 'RDP' && (
             <div>
               <Label>{t('form.rdpSecurity')}</Label>
               <select
@@ -358,19 +365,19 @@ export default function ServersPage() {
               <p className="mt-1.5 text-xs text-muted-foreground">{t('form.keyboardLayoutHelp')}</p>
             </div>
           )}
-          {vmProviders && (
-            <VmLinkFields
+          </details>
+          {vmProviders && <details className="col-span-full"><summary className="cursor-pointer">VM · {ux('details')}</summary><VmLinkFields
               providers={vmProviders}
               providerId={vmProviderId}
               vmRef={vmRef}
               onProvider={setVmProviderId}
               onRef={setVmRef}
             />
-          )}
+          </details>}
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !zoneId || !hostname || !address || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-          Add server
+          {t('addServer')}
         </Button>
       </Card>
 
@@ -379,10 +386,10 @@ export default function ServersPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Pencil className="size-5 text-gold-300" /> Edit {editing?.hostname}
+              <Pencil className="size-5 text-gold-300" /> {ux('edit')} {editing?.hostname}
             </DialogTitle>
             <DialogDescription>
-              Update the connection details. Leave username / password blank to keep the current credentials.
+              {ux('unchanged')}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -419,7 +426,7 @@ export default function ServersPage() {
               <Label>{t('form.usernameOptional')}</Label>
               <Input
                 autoComplete="off"
-                placeholder="unchanged"
+                placeholder={ux('unchanged')}
                 value={editForm.username}
                 onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))}
               />
@@ -429,12 +436,12 @@ export default function ServersPage() {
               <Input
                 type="password"
                 autoComplete="new-password"
-                placeholder="unchanged"
+                placeholder={ux('unchanged')}
                 value={editForm.password}
                 onChange={(e) => setEditForm((f) => ({ ...f, password: e.target.value }))}
               />
             </div>
-            {editForm.connectionType === 'RDP' && (
+            <details className="col-span-full space-y-3" hidden={editForm.connectionType !== 'RDP'}><summary className="cursor-pointer">RDP · {t('form.rdpSecurity')} / {t('form.keyboardLayout')}</summary>{editForm.connectionType === 'RDP' && (
               <div>
                 <Label>{t('form.rdpSecurity')}</Label>
                 <select
@@ -460,23 +467,23 @@ export default function ServersPage() {
                 <p className="mt-1.5 text-xs text-muted-foreground">{t('form.keyboardLayoutHelp')}</p>
               </div>
             )}
-            {vmProviders && (
-              <VmLinkFields
+            </details>
+          {vmProviders && <details className="col-span-full"><summary className="cursor-pointer">VM · {ux('details')}</summary><VmLinkFields
                 providers={vmProviders}
                 providerId={editForm.vmProviderId}
                 vmRef={editForm.vmRef}
                 onProvider={(v) => setEditForm((f) => ({ ...f, vmProviderId: v }))}
                 onRef={(v) => setEditForm((f) => ({ ...f, vmRef: v }))}
               />
-            )}
+            </details>}
           </div>
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
-              Cancel
+              {ux('cancel')}
             </Button>
             <Button size="sm" onClick={() => void onSaveEdit()} disabled={editBusy}>
               {editBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Pencil className="size-3.5" />}
-              Save changes
+              {ux('apply')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -487,20 +494,19 @@ export default function ServersPage() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trash2 className="size-5 text-destructive" /> Delete server?
+              <Trash2 className="size-5 text-destructive" /> {ux('remove')}
             </DialogTitle>
             <DialogDescription>
-              Are you sure you want to remove <strong className="text-foreground">{deleting?.hostname}</strong> (
-              {deleting?.address})? This can&apos;t be undone.
+              {ux('confirmation')} · {deleting?.hostname} ({deleting?.address})
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" size="sm" onClick={() => setDeleting(null)}>
-              Cancel
+              {ux('cancel')}
             </Button>
             <Button variant="destructive" size="sm" onClick={() => void confirmDelete()} disabled={deleteBusy}>
               {deleteBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
-              Delete
+              {ux('remove')}
             </Button>
           </DialogFooter>
         </DialogContent>

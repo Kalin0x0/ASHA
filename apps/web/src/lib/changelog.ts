@@ -38,11 +38,22 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.36',
+    date: '2026-12-25',
+    title: {de:'Sitzungen, Navigation und mobile Verwaltung',en:'Sessions, navigation and mobile administration',fa:'نشست‌ها، ناوبری و مدیریت در موبایل'},
+    changes: [
+      {type:'fixed',text:{de:'Anmeldung und Zurück-Navigation berücksichtigen deine Rechte und Filter. Sitzungen lassen sich über die API pausieren und fortsetzen.',en:'Sign-in and back navigation respect your access and filters. Session controls now pause and resume through the API.',fa:'ورود و بازگشت بر اساس مجوز و فیلترهای شما عمل می‌کنند. توقف و ادامه نشست به سرویس متصل شد.'}},
+      {type:'added',text:{de:'Verlauf, aktive Freigaben, Gast-Chat und Casting haben eigene Einstiege. Berichte lassen sich einzeln aktualisieren.',en:'History, active shares, guest chat and casting have dedicated views. Refresh reports individually.',fa:'تاریخچه، اشتراک‌های فعال، گفتگوی مهمان و پخش نماهای جداگانه دارند. گزارش‌ها را جداگانه تازه کنید.'}},
+      {type:'changed',text:{de:'Mobile Tabellen, verständliche Fehler und Vorschauen vor Änderungen erleichtern die Verwaltung. Updates zeigen den bestätigten Stand.',en:'Mobile tables, error messages and previews help you review changes. Updates show the confirmed status.',fa:'جدول‌های موبایل، پیام خطا و پیش‌نمایش، مدیریت را آسان‌تر می‌کنند. وضعیت تأییدشده به‌روزرسانی نمایش داده می‌شود.'}},
+    ],
+  },
+  {
     version: '1.3.35',
     date: '2026-12-25',
     title: {
       en: 'The dock keeps to your favorites',
       de: 'Das Dock hält sich an deine Favoriten',
+      fa: 'داک فقط موارد دلخواه و دسکتاپ‌های در حال اجرا را نشان می‌دهد',
     },
     changes: [
       {
@@ -50,6 +61,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'A favorite you remove now leaves the dock. Before, it only moved further back, because the dock filled up with every other workspace.',
           de: 'Ein Favorit, den du entfernst, verschwindet jetzt aus dem Dock. Vorher rutschte er nur nach hinten, weil das Dock mit allen anderen Workspaces aufgefüllt wurde.',
+          fa: 'با حذف یک مورد از فهرست دلخواه، آن مورد از داک نیز حذف می‌شود. قبلاً به انتهای داک منتقل می‌شد.',
         },
       },
       {
@@ -57,6 +69,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'The dock shows your favorites and the desktops you have running. Until you pick a first favorite it shows every workspace. The Launchpad always has all of them.',
           de: 'Das Dock zeigt deine Favoriten und deine laufenden Desktops. Solange du noch nie einen Favoriten gewählt hast, zeigt es alle Workspaces. Im Launchpad findest du immer alle.',
+          fa: 'داک موارد دلخواه و دسکتاپ‌های در حال اجرا را نشان می‌دهد. پیش از انتخاب اولین مورد دلخواه، همهٔ فضاهای کاری در داک نمایش داده می‌شوند. همهٔ فضاها همیشه در لانچ‌پد در دسترس هستند.',
         },
       },
       {
@@ -64,6 +77,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'A favorite you remove no longer comes back when ASHA is open in a second tab.',
           de: 'Ein entfernter Favorit kommt nicht mehr zurück, wenn ASHA in einem zweiten Tab offen ist.',
+          fa: 'اگر ASHA در زبانهٔ دیگری باز باشد، مورد حذف‌شده دیگر به فهرست دلخواه باز نمی‌گردد.',
         },
       },
     ],
@@ -74,6 +88,7 @@ export const CHANGELOG: Release[] = [
     title: {
       en: 'You stay signed in',
       de: 'Du bleibst angemeldet',
+      fa: 'وارد حساب خود می‌مانید',
     },
     changes: [
       {
@@ -81,6 +96,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'A lost line, a VPN switch or reloading the page no longer signs you out of the dashboard. ASHA tries again and only asks you to sign in when your sign-in has really ended.',
           de: 'Ein Verbindungsabriss, ein VPN-Wechsel oder das Neuladen der Seite meldet dich nicht mehr vom Dashboard ab. ASHA versucht es noch einmal und fragt nur dann nach der Anmeldung, wenn sie wirklich beendet ist.',
+          fa: 'قطع اتصال، تغییر وی‌پی‌ان یا بارگذاری دوبارهٔ صفحه باعث خروج از داشبورد نمی‌شود. برنامه دوباره تلاش می‌کند و تنها پس از پایان اعتبار ورود، ورود مجدد می‌خواهد.',
         },
       },
       {
@@ -88,6 +104,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'A desktop you are working on is no longer ended as inactive after two hours.',
           de: 'Ein Desktop, an dem du gerade arbeitest, wird nicht mehr nach zwei Stunden als inaktiv beendet.',
+          fa: 'دسکتاپی که با آن کار می‌کنید دیگر پس از دو ساعت به دلیل عدم فعالیت بسته نمی‌شود.',
         },
       },
       {
@@ -95,6 +112,7 @@ export const CHANGELOG: Release[] = [
         text: {
           en: 'Several ASHA tabs share one sign-in: when one of them renews it, the others carry on with it.',
           de: 'Mehrere ASHA-Tabs teilen sich eine Anmeldung: Erneuert ein Tab sie, arbeiten die anderen damit weiter.',
+          fa: 'زبانه‌های ASHA از یک ورود مشترک استفاده می‌کنند. با تمدید اعتبار در یک زبانه، سایر زبانه‌ها هم به کار خود ادامه می‌دهند.',
         },
       },
     ],

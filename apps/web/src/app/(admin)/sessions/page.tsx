@@ -1,10 +1,17 @@
-import { redirect } from 'next/navigation';
+'use client';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { sessionLanding } from '@/lib/nav';
+import { useAuth } from '@/lib/api/auth-context';
+import { isLive } from '@/lib/api/mode';
+import { Notice, useAudit } from '@/components/audit-ui';
 
-/**
- * "Live Sessions" was a duplicate of Live Monitor and has been retired. Anyone
- * who still lands on /sessions — a bookmark, the command palette, a session's
- * "back to sessions" — is sent straight to the live monitor wall.
- */
 export default function SessionsPage() {
-  redirect('/sessions/monitor');
+  const {user} = useAuth();
+  const router = useRouter();
+  const ux = useAudit();
+  useEffect(() => {
+    if (user || !isLive) router.replace(sessionLanding(user?.permissions, !isLive || !!user?.isSystemAdmin));
+  }, [router, user]);
+  return <Notice>{ux('loading')}</Notice>;
 }

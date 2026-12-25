@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Route, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -54,6 +55,7 @@ const CONFIG_FIELDS: Record<DNSProviderKind, ConfigField[]> = {
 const KINDS: DNSProviderKind[] = ['AWS', 'AZURE', 'DIGITALOCEAN', 'GCP', 'ORACLE'];
 
 export default function DNSProvidersPage() {
+  const ux = useAudit();
   const t = useTranslations('infrastructure');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -62,34 +64,39 @@ export default function DNSProvidersPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [kind, setKind] = useState<DNSProviderKind>('AWS');
   const [name, setName] = useState('');
+  const [activate,setActivate]=useState(false);
   const [zoneName, setZoneName] = useState('');
   const [config, setConfig] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setProviders(await getDNSProviders());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('dnsProviders.toasts.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const onCreate = async () => {
+    if(!complete)return;
     if (!name) return;
     setCreating(true);
     try {
-      await createDNSProvider({ name, provider: kind, zoneName: zoneName || undefined, config, enabled: true });
+      await createDNSProvider({ name, provider: kind, zoneName: zoneName || undefined, config, enabled: activate });
       toast.success(t('dnsProviders.toasts.created', { kind: t(`dnsProviders.kinds.${kind}`) }));
       setName('');
-      setZoneName('');
+      setZoneName('');setActivate(false);
       setConfig({});
       await refresh();
     } catch (e) {
@@ -126,8 +133,12 @@ export default function DNSProvidersPage() {
     }
   };
 
+  const required=CONFIG_FIELDS[kind].map(f=>f.key);
+  const complete=!!name.trim() && required.every(key=>config[key]?.trim());
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('dnsProviders.title')}
         description={t('dnsProviders.description')}
@@ -158,18 +169,18 @@ export default function DNSProvidersPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('dnsProviders.empty')}</p>
           ) : (
             providers.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Route className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.zoneName ?? '—'}</p>
+                  <p className="truncate text-xs text-muted-foreground">{p.zoneName ?? '—'} · {ux('unchecked')}</p>
                 </div>
                 <Badge variant="gold">{t(`dnsProviders.kinds.${p.provider}`)}</Badge>
                 <Badge variant={p.enabled ? 'success' : 'outline'}>{p.enabled ? tc('labels.enabled') : tc('labels.disabled')}</Badge>
                 <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggle(p)}>
                   {p.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -184,8 +195,10 @@ export default function DNSProvidersPage() {
           {KINDS.map((k) => (
             <button
               key={k}
-              onClick={() => {
+              aria-pressed={kind===k} onClick={() => {
+                if(kind===k || (Object.values(config).some(Boolean) && !window.confirm(ux('confirmSwitch'))))return;
                 setKind(k);
+                setActivate(false);
                 setConfig({});
               }}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
@@ -209,7 +222,7 @@ export default function DNSProvidersPage() {
           </div>
           {CONFIG_FIELDS[kind].map((f) => (
             <div key={f.key}>
-              <Label>{t(`dnsProviders.fields.${kind}.${f.key}`)}</Label>
+              <Label>{t(`dnsProviders.fields.${kind}.${f.key}`)}{required.includes(f.key)?' *':''}</Label>
               <Input
                 type={f.secret ? 'password' : 'text'}
                 placeholder={f.placeholder}
@@ -219,9 +232,12 @@ export default function DNSProvidersPage() {
             </div>
           ))}
         </div>
-        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
+        <p className="text-xs text-muted-foreground">* {ux('required')}</p>
+        <label className="block text-sm"><input type="checkbox" checked={activate} onChange={e=>setActivate(e.target.checked)}/> {ux('enableSave')}</label>
+        <p>{kind} · {zoneName || '—'} · {ux('unchecked')}</p>
+        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !complete || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-          {t('dnsProviders.addProvider')}
+          {activate?ux('enableSave'):ux('saveDraft')}
         </Button>
       </Card>
     </div>

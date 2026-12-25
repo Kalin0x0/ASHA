@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, Notice } from '@/components/audit-ui';
 import { Database, DatabaseBackup, HardDriveDownload, Loader2, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -20,19 +21,21 @@ function formatBytes(n: number): string {
 }
 
 export default function DatabasePage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const locale = useLocale();
   const [backups, setBackups] = useState<ApiBackup[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [failed, setFailed]=useState(false);
+  const [loading, setLoading] = useState(isLive);
   const [running, setRunning] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!isLive) return;
-    setLoading(true);
+    setLoading(true); setFailed(false);
     try {
       setBackups(await getBackups());
     } catch {
-      toast.error(t('database.toasts.loadFailed'));
+      setFailed(true); toast.error(t('database.toasts.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -58,6 +61,8 @@ export default function DatabasePage() {
 
   const lastOk = backups.find((b) => b.status === 'completed');
 
+  if (failed) return <Notice retry={()=>void refresh()}>{ux('failed')} · {t('database.stats.lastBackup')} · {lastOk ? new Date(lastOk.createdAt).toLocaleString(locale) : ux('unknown')}</Notice>;
+  if (isLive && loading) return <Notice>{ux('loading')}</Notice>;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -81,6 +86,7 @@ export default function DatabasePage() {
         </Card>
       )}
 
+      {lastOk&&<p>{t('database.stats.lastBackup')} · {new Date(lastOk.createdAt).toLocaleString(locale)}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('database.stats.backups')} value={backups.length} icon={DatabaseBackup} primary />
         <StatCard

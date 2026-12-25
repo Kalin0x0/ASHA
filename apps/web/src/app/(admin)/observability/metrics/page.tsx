@@ -1,5 +1,7 @@
 'use client';
 
+import {useAudit,Notice} from '@/components/audit-ui';
+import { useRef } from 'react';
 import { Activity, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +13,7 @@ import { type ApiMetricSeries, getMetricSeries } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 import type { KpiSeriesPoint } from '@/lib/types';
 
-const METRIC_KEYS = ['cpu', 'memory', 'sessions', 'load'];
+const METRIC_KEYS = ['cpu', 'memory', 'sessions', 'agents_online','gpu'];
 
 const RANGE_HOURS = [6, 24, 72, 168];
 
@@ -22,18 +24,22 @@ export default function MetricsPage() {
   const [series, setSeries] = useState<KpiSeriesPoint[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const ux=useAudit();
+  const label=(m:string)=>m==='agents_online'?ux('online'):m==='gpu'?'GPU':t(`metrics.metricLabels.${m}`);
+  const [failed,setFailed]=useState(false);
+  const seq=useRef(0);
   const refresh = useCallback(async () => {
     if (!isLive) return;
-    setLoading(true);
+    const req=++seq.current; setLoading(true); setSeries([]);setFailed(false);
     try {
-      const res: ApiMetricSeries = await getMetricSeries(metric, hours);
-      setSeries(res.series.map((p) => ({ t: p.hour.slice(11) + ':00', value: p.avg })));
+      const res: ApiMetricSeries = await getMetricSeries(metric==='memory'?'mem':metric, hours);
+      if(req===seq.current)setSeries(res.series.map(p=>({t:p.hour.slice(0,10)+' '+p.hour.slice(11,13)+':00 UTC',value:p.avg})));
     } catch {
-      toast.error(t('metrics.loadError'));
+      if(req===seq.current){setFailed(true);toast.error(t('metrics.loadError'));}
     } finally {
-      setLoading(false);
+      if(req===seq.current)setLoading(false);
     }
-  }, [metric, hours]);
+  }, [metric, hours, t]);
 
   useEffect(() => {
     void refresh();
@@ -59,14 +65,14 @@ export default function MetricsPage() {
             {METRIC_KEYS.map((m) => (
               <button
                 key={m}
-                onClick={() => setMetric(m)}
+                aria-pressed={metric===m} onClick={() => setMetric(m)}
                 className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
                   metric === m
                     ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
                     : 'border-border-subtle text-muted-foreground hover:bg-secondary'
                 }`}
               >
-                {t(`metrics.metricLabels.${m}`)}
+                {label(m)}
               </button>
             ))}
           </div>
@@ -74,7 +80,7 @@ export default function MetricsPage() {
             {RANGE_HOURS.map((r) => (
               <button
                 key={r}
-                onClick={() => setHours(r)}
+                aria-pressed={hours===r} onClick={() => setHours(r)}
                 className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
                   hours === r
                     ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
@@ -87,12 +93,12 @@ export default function MetricsPage() {
           </div>
         </div>
 
-        {loading ? (
+        {failed?<Notice retry={()=>void refresh()}>{ux('failed')}</Notice>:loading ? (
           <div className="flex h-60 items-center justify-center">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
         ) : series.length > 0 ? (
-          <AreaTrend data={series} />
+          <AreaTrend data={series} label={label(metric)} unit={metric==='cpu'||metric==='memory'||metric==='gpu'?' %':undefined} />
         ) : (
           <p className="py-16 text-center text-sm text-muted-foreground">
             <Activity className="mx-auto mb-2 size-6 opacity-40" />

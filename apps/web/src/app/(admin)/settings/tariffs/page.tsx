@@ -1,5 +1,8 @@
 'use client';
 
+import { ApiError } from '@/lib/api/client';
+import { useConfirm } from '@/components/ui/confirm';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Gauge, Loader2, Plus, Save, Star, Timer, Trash2, UserCog, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,7 +43,9 @@ const emptyDraft = (): UpsertTariffInput => ({
 });
 
 export default function TariffsPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
+  const confirm = useConfirm();
   const [tariffs, setTariffs] = useState<ApiTariff[]>([]);
   const [assignments, setAssignments] = useState<ApiTariffAssignment[]>([]);
   const [users, setUsers] = useState<ApiUser[]>([]);
@@ -49,6 +54,7 @@ export default function TariffsPage() {
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<UpsertTariffInput>(emptyDraft());
 
+  const [loadState, setLoadState] = useState<LoadState>(isLive ? 'pending' : 'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -58,7 +64,9 @@ export default function TariffsPage() {
       setAssignments(as);
       setUsers(us);
       setGroups(gs);
+      setLoadState('ready');
     } catch {
+      setLoadState((previous) => (previous === 'ready' || previous === 'stale' ? 'stale' : 'failed'));
       toast.error(t('tariffs.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -89,21 +97,49 @@ export default function TariffsPage() {
     }
   };
 
+  const [deleteError, setDeleteError] = useState<{ id: string; message: string }>();
+  const [deleting, setDeleting] = useState<string>();
   const onDelete = async (id: string) => {
+    if (deleting) return;
+    setDeleteError(undefined);
+    const affected = assignments.filter((a) => a.tariffId === id).length;
+    if (affected) {
+      setDeleteError({ id, message: ux('deletePolicy') });
+      toast.error(ux('affected') + ' · ' + affected, { description: ux('deletePolicy') });
+      return;
+    }
+    if (
+      !(await confirm({
+        title: ux('remove') + ' · ' + tariffs.find((x) => x.id === id)?.name,
+        description: ux('affected') + ' · 0',
+        confirmLabel: ux('remove'),
+      }))
+    )
+      return;
     try {
+      setDeleting(id);
       await deleteTariff(id);
       toast.success(t('tariffs.toasts.deleted'));
       if (draft.id === id) setDraft(emptyDraft());
       await refresh();
-    } catch {
-      toast.error(t('tariffs.toasts.deleteFailed'));
+    } catch (e) {
+      const message =
+        e instanceof ApiError && e.status === 409 ? ux('deletePolicy') : t('tariffs.toasts.deleteFailed');
+      setDeleteError({ id, message });
+      toast.error(message);
+      if (e instanceof ApiError && e.status === 409) await refresh();
+    } finally {
+      setDeleting(undefined);
     }
   };
 
   const defaultTariff = tariffs.find((x) => x.isDefault);
 
+  if (loadState === 'pending' || loadState === 'failed')
+    return <LoadNotice state={loadState} retry={() => void refresh()} />;
   return (
     <div className="space-y-6">
+      {loadState === 'stale' && <LoadNotice state={loadState} retry={() => void refresh()} />}
       <PageHeader title={t('tariffs.title')} description={t('tariffs.description')} />
 
       {!isLive && (
@@ -128,14 +164,20 @@ export default function TariffsPage() {
       {/* Editor */}
       <Card elevation={1} className="space-y-4 p-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-medium">{editing ? t('tariffs.editPlan') : t('tariffs.newPlan')}</h2>
+          <h2 className="font-display text-lg font-medium">
+            {editing ? t('tariffs.editPlan') : t('tariffs.newPlan')}
+          </h2>
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs text-muted-foreground">{t('tariffs.fields.name')}</label>
-            <Input value={draft.name} placeholder={t('tariffs.fields.namePlaceholder')} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            <Input
+              value={draft.name}
+              placeholder={t('tariffs.fields.namePlaceholder')}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
           </div>
           <div>
             <label className="text-xs text-muted-foreground">{t('tariffs.fields.period')}</label>
@@ -193,7 +235,13 @@ export default function TariffsPage() {
 
         <div className="flex items-center gap-3">
           <Button size="sm" onClick={() => void onSave()} disabled={!isLive || saving}>
-            {saving ? <Loader2 className="size-3.5 animate-spin" /> : editing ? <Save className="size-3.5" /> : <Plus className="size-3.5" />}
+            {saving ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : editing ? (
+              <Save className="size-3.5" />
+            ) : (
+              <Plus className="size-3.5" />
+            )}
             {editing ? t('tariffs.savePlan') : t('tariffs.createPlan')}
           </Button>
           {editing && (
@@ -222,17 +270,33 @@ export default function TariffsPage() {
                     <Badge variant="outline">{t(`tariffs.periods.${x.period}`)}</Badge>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {x.budgetMinutes != null ? t('tariffs.summary.budget', { minutes: x.budgetMinutes }) : t('tariffs.summary.unlimited')}
-                    {x.maxSessionMinutes != null && ` · ${t('tariffs.summary.maxSession', { minutes: x.maxSessionMinutes })}`}
-                    {x.maxConcurrent != null && ` · ${t('tariffs.summary.maxConcurrent', { count: x.maxConcurrent })}`}
+                    {x.budgetMinutes != null
+                      ? t('tariffs.summary.budget', { minutes: x.budgetMinutes })
+                      : t('tariffs.summary.unlimited')}
+                    {x.maxSessionMinutes != null &&
+                      ` · ${t('tariffs.summary.maxSession', { minutes: x.maxSessionMinutes })}`}
+                    {x.maxConcurrent != null &&
+                      ` · ${t('tariffs.summary.maxConcurrent', { count: x.maxConcurrent })}`}
                   </p>
                 </div>
                 <Button size="sm" variant="ghost" onClick={() => setDraft({ ...x })}>
                   {t('tariffs.edit')}
                 </Button>
-                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void onDelete(x.id)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:text-destructive"
+                  disabled={!!deleting || loadState !== 'ready'}
+                  aria-label={ux('remove') + ' · ' + x.name}
+                  onClick={() => void onDelete(x.id)}
+                >
                   <Trash2 className="size-3.5" />
                 </Button>
+                {deleteError?.id === x.id && (
+                  <p className="basis-full text-sm text-destructive" role="alert">
+                    {deleteError.message}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -240,7 +304,14 @@ export default function TariffsPage() {
       </Card>
 
       {/* Assignments */}
-      <AssignPanel tariffs={tariffs} users={users} groups={groups} assignments={assignments} disabled={!isLive} onChanged={refresh} />
+      <AssignPanel
+        tariffs={tariffs}
+        users={users}
+        groups={groups}
+        assignments={assignments}
+        disabled={!isLive}
+        onChanged={refresh}
+      />
     </div>
   );
 }
@@ -300,7 +371,10 @@ function AssignPanel({
     return m;
   }, [users, groups]);
 
-  const subjects = subjectType === 'USER' ? users.map((u) => ({ id: u.id, label: u.displayName || u.username || u.email })) : groups.map((g) => ({ id: g.id, label: g.name }));
+  const subjects =
+    subjectType === 'USER'
+      ? users.map((u) => ({ id: u.id, label: u.displayName || u.username || u.email }))
+      : groups.map((g) => ({ id: g.id, label: g.name }));
 
   // Only user/group rows here — the ORG default is managed via the "default" flag.
   const rows = assignments.filter((a) => a.subjectType !== 'ORG');
@@ -336,7 +410,12 @@ function AssignPanel({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <div>
           <label className="text-xs text-muted-foreground">{t('tariffs.assign.plan')}</label>
-          <select className={selectClass} value={tariffId} disabled={disabled} onChange={(e) => setTariffId(e.target.value)}>
+          <select
+            className={selectClass}
+            value={tariffId}
+            disabled={disabled}
+            onChange={(e) => setTariffId(e.target.value)}
+          >
             <option value="">{t('tariffs.assign.selectPlan')}</option>
             {tariffs.map((x) => (
               <option key={x.id} value={x.id}>
@@ -370,7 +449,12 @@ function AssignPanel({
         </div>
         <div>
           <label className="text-xs text-muted-foreground">{t(`tariffs.assign.${subjectType}`)}</label>
-          <select className={selectClass} value={subjectId} disabled={disabled} onChange={(e) => setSubjectId(e.target.value)}>
+          <select
+            className={selectClass}
+            value={subjectId}
+            disabled={disabled}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
             <option value="">{t('tariffs.assign.selectSubject')}</option>
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>

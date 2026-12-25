@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ACTIVE_SESSION_STATUSES } from '@asha/contracts';
 import { prisma } from '@asha/db';
 import { AuditService } from '../../common/audit.service';
@@ -88,8 +88,13 @@ export class TariffsService {
   }
 
   async remove(orgId: string, actorUserId: string, id: string) {
-    const res = await prisma.tariff.deleteMany({ where: { id, orgId } });
-    if (res.count === 0) throw new NotFoundException('Tariff not found');
+    // A user may have assigned the plan after the confirmation dialog opened.
+    const res = await prisma.tariff.deleteMany({ where: { id, orgId, assignments: { none: {} } } });
+    if (res.count === 0) {
+      const existing = await prisma.tariff.findFirst({ where: { id, orgId }, select: { id: true } });
+      if (!existing) throw new NotFoundException('Tariff not found');
+      throw new ConflictException('Reassign the tariff before deleting it');
+    }
     await this.audit.record({ orgId, actorUserId, action: 'tariff.delete', targetType: 'Tariff', targetId: id });
     return { ok: true };
   }

@@ -31,9 +31,7 @@ export class SharingService {
       throw new BadRequestException('Session must be running to share');
     }
 
-    const expiresAt = dto.expiresInMinutes
-      ? new Date(Date.now() + dto.expiresInMinutes * 60_000)
-      : null;
+    const expiresAt = dto.expiresInMinutes ? new Date(Date.now() + dto.expiresInMinutes * 60_000) : null;
 
     // One share per session (sessionId is unique) — upsert keeps it idempotent.
     const share = await prisma.sessionShare.upsert({
@@ -67,6 +65,36 @@ export class SharingService {
     return share;
   }
 
+  // The list is for monitoring. Neither guest credentials nor messages belong here.
+  async active(orgId: string) {
+    const rows = await prisma.sessionShare.findMany({
+      where: {
+        orgId,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        session: { orgId, status: { in: ['RUNNING', 'DEGRADED'] } },
+      },
+      select: {
+        id: true,
+        sessionId: true,
+        allowControl: true,
+        requireAuth: true,
+        enableChat: true,
+        enableAv: true,
+        expiresAt: true,
+        createdAt: true,
+        session: { select: { workspaceName: true, user: { select: { displayName: true, username: true } } } },
+        _count: { select: { participants: { where: { leftAt: null } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map(({ session, _count, ...row }) => ({
+      ...row,
+      workspaceName: session.workspaceName,
+      ownerName: session.user?.displayName || session.user?.username,
+      participantCount: _count.participants,
+    }));
+  }
+
   async listForSession(orgId: string, sessionId: string) {
     // Scope by orgId so an admin in one tenant can't read another tenant's
     // share config / chat by guessing a session id.
@@ -89,11 +117,20 @@ export class SharingService {
     return { ok: true };
   }
 
+  async preview(shareKey: string) {
+    const { requireAuth, enableChat, expiresAt } = await this.resolveActiveShare(shareKey);
+    return { requireAuth, enableChat, expiresAt };
+  }
+
   /** Resolve a share by its public key, enforcing expiry. */
   private async resolveActiveShare(shareKey: string) {
-    const share = await prisma.sessionShare.findUnique({ where: { shareKey } });
-    if (!share) throw new NotFoundException('Share not found');
-    if (share.expiresAt && share.expiresAt < new Date()) {
+    const share = await prisma.sessionShare.findUnique({
+      where: { shareKey },
+      include: { session: { select: { status: true } } },
+    });
+    if (!share || (share.session && !['RUNNING', 'DEGRADED'].includes(share.session.status)))
+      throw new NotFoundException('Share not found');
+    if (share.expiresAt && share.expiresAt <= new Date()) {
       throw new BadRequestException('Share link has expired');
     }
     return share;
@@ -111,8 +148,9 @@ export class SharingService {
   }
 
   /** A guest (or authenticated user) joins a share by key. */
-  async join(shareKey: string, dto: JoinShareDto, userId?: string) {
+  async join(shareKey: string, dto: JoinShareDto, userId?: string, orgId?: string) {
     const share = await this.resolveActiveShare(shareKey);
+    if (orgId && orgId !== share.orgId) throw new NotFoundException('Share not found');
     this.assertAuthAllowed(share, userId);
 
     const participant = await prisma.shareParticipant.create({
@@ -156,8 +194,13 @@ export class SharingService {
   }
 
   /** Post a chat message into a share room and fan it out over the gateway. */
-  async postMessage(shareKey: string, dto: PostChatMessageDto, author?: { id?: string; name?: string }) {
+  async postMessage(
+    shareKey: string,
+    dto: PostChatMessageDto,
+    author?: { id?: string; name?: string; orgId?: string },
+  ) {
     const share = await this.resolveActiveShare(shareKey);
+    if (author?.orgId && author.orgId !== share.orgId) throw new NotFoundException('Share not found');
     this.assertAuthAllowed(share, author?.id);
     if (!share.enableChat) throw new BadRequestException('Chat is disabled for this share');
 
@@ -184,13 +227,17 @@ export class SharingService {
     return message;
   }
 
-  async listMessages(shareKey: string, userId?: string) {
+  async listMessages(shareKey: string, userId?: string, orgId?: string) {
     const share = await this.resolveActiveShare(shareKey);
+    if (orgId && orgId !== share.orgId) throw new NotFoundException('Share not found');
     this.assertAuthAllowed(share, userId);
-    return prisma.shareChatMessage.findMany({
+    if (!share.enableChat) throw new BadRequestException('Chat is disabled for this share');
+    const messages = await prisma.shareChatMessage.findMany({
+      select: { id: true, body: true, authorName: true, createdAt: true },
       where: { shareId: share.id },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { createdAt: 'desc' },
       take: 200,
     });
+    return messages.reverse();
   }
 }

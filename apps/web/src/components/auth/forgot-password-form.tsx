@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { ArrowLeft, CheckCircle2, CircleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
@@ -18,6 +19,7 @@ const LINK = 'ring-gold-focus rounded text-gold-300 transition-colors hover:text
  * a tenant sign-in) is carried through from the link.
  */
 export function ForgotPasswordForm({ initialEmail = '', initialOrg }: { initialEmail?: string; initialOrg?: string }) {
+  const ux = useAudit();
   const t = useTranslations('auth.email');
   const [email, setEmail] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
@@ -46,8 +48,9 @@ export function ForgotPasswordForm({ initialEmail = '', initialOrg }: { initialE
         </span>
         <h1 className="mt-6 font-display text-xl font-semibold">{t('forgotSentTitle')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t('forgotSent')}</p>
-        <Button asChild size="lg" className="mt-6 h-11 w-full">
-          <Link href="/login">{t('backToSignIn')}</Link>
+        <Button variant="ghost" className="mt-4" onClick={()=>setSent(false)}>{ux('correct')}</Button>
+        <Button asChild size="lg"  className="mt-6 h-11 w-full">
+          <Link href={initialOrg ? '/login?org='+encodeURIComponent(initialOrg) : '/login'}>{t('backToSignIn')}</Link>
         </Button>
       </div>
     );
@@ -89,7 +92,7 @@ export function ForgotPasswordForm({ initialEmail = '', initialOrg }: { initialE
         </Button>
       </form>
 
-      <Link href="/login" className={`${LINK} mt-6 inline-flex items-center gap-1.5 text-sm`}>
+      <Link href={initialOrg ? '/login?org='+encodeURIComponent(initialOrg) : '/login'} className={`${LINK} mt-6 inline-flex items-center gap-1.5 text-sm`}>
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {t('backToSignIn')}
       </Link>

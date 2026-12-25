@@ -810,6 +810,33 @@ export class SessionsService {
     await prisma.session.update({ where: { id: sessionId }, data: { status: 'PROVISIONING' } });
   }
 
+  async history(orgId: string) {
+    const rows = await prisma.session.findMany({
+      where: { orgId, userId: { not: null }, status: { in: ['DESTROYED', 'ERROR'] } },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
+      select: {
+        id: true, workspaceName: true, status: true, createdAt: true, startedAt: true,
+        destroyedAt: true, updatedAt: true, terminationReason: true, connectionType: true,
+        user: { select: { id: true, displayName: true, username: true, email: true } },
+        zone: { select: { name: true } }, agent: { select: { hostname: true } },
+      },
+    });
+    return rows.map(s => {
+      const startedAt = s.startedAt ?? s.createdAt;
+      const endedAt = s.destroyedAt ?? s.updatedAt;
+      const reason = s.terminationReason ?? '';
+      return {
+        id: s.id, workspaceName: s.workspaceName ?? '—', startedAt, endedAt,
+        connectionType: s.connectionType, zone: s.zone?.name ?? '—', agent: s.agent?.hostname ?? '—',
+        user: {id:s.user?.id ?? '', name:s.user?.displayName || s.user?.username || '—', email:s.user?.email ?? ''},
+        durationSec: Math.max(0, Math.floor((endedAt.getTime()-startedAt.getTime()) / 1000)),
+        endReason: s.status === 'ERROR' ? 'ERROR' : /timeout|idle|expired/i.test(reason) ? 'TIMEOUT' :
+          /admin/i.test(reason) ? 'ADMIN' : /user/i.test(reason) ? 'USER' : 'UNKNOWN',
+      };
+    });
+  }
+
   async list(filters: { status?: string; userId?: string; excludeUnclaimed?: boolean } = {}) {
     // Validate the caller-supplied status against the enum; an unknown value
     // would otherwise reach Prisma as an invalid enum and 500. Fall back to the

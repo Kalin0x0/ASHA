@@ -84,7 +84,11 @@ function FixCard({
   );
 }
 
-export function BugDetailDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function BugDetailDialog({ id, onClose, returnFocus }: {
+  id: string | null;
+  onClose: () => void;
+  returnFocus?: () => HTMLButtonElement | null;
+}) {
   const t = useTranslations('support.detail');
   const tStatus = useTranslations('support.status');
   const tSeverity = useTranslations('support.severity');
@@ -184,7 +188,13 @@ export function BugDetailDialog({ id, onClose }: { id: string | null; onClose: (
         }
       }}
     >
-      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto" onCloseAutoFocus={(event) => {
+        const previous = returnFocus?.();
+        if (previous?.isConnected) {
+          event.preventDefault();
+          previous.focus({preventScroll:true});
+        }
+      }}>
         {report ? (
           <>
             <DialogHeader>

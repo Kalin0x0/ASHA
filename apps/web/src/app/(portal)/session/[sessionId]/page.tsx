@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy } from '@/components/audit-ui';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -124,6 +125,8 @@ function ensureJsmpeg(): Promise<void> {
 }
 
 export default function StreamingViewerPage() {
+  const ux = useAudit();
+  const copy = useCopy();
   const t = useTranslations('viewer');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -281,6 +284,25 @@ export default function StreamingViewerPage() {
     };
   }, []);
 
+  // Run `cb` against the embedded KasmVNC window/document when the same-origin
+  // frame is loaded. Returns false (so callers can fall back to a toast) if the
+  // frame is missing, not yet loaded, cross-origin, or `cb` throws.
+  const withKasm = useCallback((
+    cb: (win: Window & { updateSetting?: (n: string, v: unknown) => void }, doc: Document) => void,
+  ): boolean => {
+    const frame = kasmFrameRef.current;
+    if (!frame || !frameReady) return false;
+    try {
+      const win = frame.contentWindow as (Window & { updateSetting?: (n: string, v: unknown) => void }) | null;
+      const doc = frame.contentDocument;
+      if (!win || !doc) return false;
+      cb(win, doc);
+      return true;
+    } catch {
+      return false; // cross-origin / SecurityError
+    }
+  }, [frameReady]);
+
   // Capture KasmVNC's printed PDF (same-origin) and surface it in an in-app viewer.
   // The guest client builds an application/pdf Blob and prints it from a hidden
   // display:none iframe via contentWindow.print() — unreliable in Chromium, and
@@ -313,7 +335,7 @@ export default function StreamingViewerPage() {
       }) as typeof wu.createObjectURL;
       wu.__ashaPdfWrap = true;
     });
-  }, [frameReady]);
+  }, [frameReady, withKasm]);
 
   // Revoke the captured PDF blob URL on unmount.
   useEffect(
@@ -335,6 +357,10 @@ export default function StreamingViewerPage() {
     return () => clearTimeout(id);
   }, [isRunning, isError, session?.id]);
 
+  // The fallback follows the poll without rebuilding a working connection.
+  const polledUrl = useRef(session?.connectionUrl);
+  useEffect(() => { polledUrl.current = session?.connectionUrl; }, [session?.connectionUrl]);
+
   // Pull the DLP policy so the toolbar can grey out disallowed controls — and
   // with it the stream URL, whose token is signed at that moment. The polled
   // session row still carries the token minted at launch, which the edge gate
@@ -347,13 +373,13 @@ export default function StreamingViewerPage() {
       .then((c) => {
         if (cancelled) return;
         if (c.dlp) setDlp(c.dlp);
-        const url = c.connectionUrl ?? session.connectionUrl;
+        const url = c.connectionUrl ?? polledUrl.current;
         setStreamUrl(url ? withClipboard(url, c.dlp ?? {}) : null);
       })
       // Endpoint unreachable: fall back to the stored URL rather than leaving
       // the user on a placeholder with a running desktop behind it.
       .catch(() => {
-        if (!cancelled) setStreamUrl(session.connectionUrl ? withClipboard(session.connectionUrl, {}) : null);
+        if (!cancelled) setStreamUrl(polledUrl.current ? withClipboard(polledUrl.current, {}) : null);
       });
     return () => {
       cancelled = true;
@@ -362,25 +388,6 @@ export default function StreamingViewerPage() {
 
   // A capability is allowed unless the policy explicitly forbids it (=== false).
   const allow = (key: keyof Dlp) => dlp[key] !== false;
-
-  // Run `cb` against the embedded KasmVNC window/document when the same-origin
-  // frame is loaded. Returns false (so callers can fall back to a toast) if the
-  // frame is missing, not yet loaded, cross-origin, or `cb` throws.
-  const withKasm = (
-    cb: (win: Window & { updateSetting?: (n: string, v: unknown) => void }, doc: Document) => void,
-  ): boolean => {
-    const frame = kasmFrameRef.current;
-    if (!frame || !frameReady) return false;
-    try {
-      const win = frame.contentWindow as (Window & { updateSetting?: (n: string, v: unknown) => void }) | null;
-      const doc = frame.contentDocument;
-      if (!win || !doc) return false;
-      cb(win, doc);
-      return true;
-    } catch {
-      return false; // cross-origin / SecurityError
-    }
-  };
 
   // Settings → reveal KasmVNC's own settings panel via its control bar. The
   // input carries class `noVNC_button`, so a synthetic click bubbles to the
@@ -516,7 +523,7 @@ export default function StreamingViewerPage() {
     } else {
       router.push(homeHref);
     }
-  }, [isLive, isRunning, session?.id, router, homeHref]);
+  }, [isRunning, session?.id, router, homeHref]);
   const onTerminate = async () => {
     // Only the person whose desktop this is may shut it down from the viewer.
     // An admin reaching a colleague's container session from the session detail
@@ -762,10 +769,9 @@ export default function StreamingViewerPage() {
       return;
     }
     try {
-      const share = await createShare(session.id, { enableChat: true });
+      const share = await createShare(session.id, { enableChat: true, requireAuth: true, expiresInMinutes: 60 });
       const link = `${window.location.origin}/share/${share.shareKey}`;
-      await navigator.clipboard.writeText(link).catch(() => {});
-      toast.success(t('toolbar.shareLinkCopied'), { description: link });
+      await copy(link, true, ux('shareHint'));
     } catch {
       toast.error(t('toolbar.shareLinkError'));
     }
@@ -954,16 +960,16 @@ export default function StreamingViewerPage() {
             )}
           </ControlButton>
 
-          <ControlButton label={t('toolbar.shareSession')} onClick={onShare}>
+          {!notMine && (!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_SHARE')) && <ControlButton label={t('toolbar.shareSession')} onClick={onShare}>
             <Share2 className="size-4" />
-          </ControlButton>
+          </ControlButton>}
           <ControlButton label={t('toolbar.settings')} onClick={openKasmSettings}>
             <Settings className="size-4" />
           </ControlButton>
           {!notMine && (
             <button
-              onClick={() => void onTerminate()}
-              className="ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
+              aria-label={t('toolbar.end')} onClick={() => void onTerminate()}
+              className="ms-3 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
             >
               <Power className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('toolbar.end')}</span>
             </button>

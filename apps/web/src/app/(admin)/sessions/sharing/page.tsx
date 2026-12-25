@@ -1,5 +1,7 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
+import { useQueryNotice } from '@/components/audit-ui';
 import {
   Loader2,
   Lock,
@@ -20,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm';
+import { useAuth } from '@/lib/api/auth-context';
 import { isLive } from '@/lib/api/mode';
 import { type ApiSessionShare, useRevokeShare, useSessionShares } from '@/lib/hooks.storage';
 
@@ -38,10 +41,14 @@ function expiryLabel(iso: string | null): {
 }
 
 export default function SharingPage() {
+  const ux = useAudit();
+  const queryNotice = useQueryNotice(['sessions','shares']);
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
   const confirm = useConfirm();
   const { data: shares = [], isLoading } = useSessionShares();
+  const {user}=useAuth();
+  const mayRevoke=!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_SHARE');
   const revoke = useRevokeShare();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -68,6 +75,7 @@ export default function SharingPage() {
     }
   };
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -80,12 +88,6 @@ export default function SharingPage() {
         <StatCard label={t('sharing.stats.connectedGuests')} value={participants} icon={Users} />
         <StatCard label={t('sharing.stats.interactive')} value={shares.filter((s) => s.allowControl).length} icon={MousePointerClick} />
       </div>
-
-      {isLive && (
-        <Card elevation={1} className="p-4 text-sm text-muted-foreground">
-          {t('sharing.liveNotice')}
-        </Card>
-      )}
 
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
@@ -106,7 +108,7 @@ export default function SharingPage() {
                       {s.workspaceName ?? s.sessionId}
                       <span className="ms-2 font-normal text-muted-foreground">· {s.ownerName ?? t('sharing.unknownOwner')}</span>
                     </p>
-                    <p className="truncate font-mono text-xs text-muted-foreground">{s.shareKey}</p>
+                    <p className="truncate font-mono text-xs text-muted-foreground"><a className="underline" href={'/sessions/'+encodeURIComponent(s.sessionId)}>{ux('details')} · {s.sessionId}</a></p>
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -142,7 +144,7 @@ export default function SharingPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    disabled={busyId === s.id}
+                    disabled={!mayRevoke || busyId === s.id}
                     onClick={() => void onRevoke(s)}
                   >
                     {busyId === s.id ? <Loader2 className="size-3.5 animate-spin" /> : <XCircle className="size-3.5" />}

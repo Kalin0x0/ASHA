@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy, useQueryNotice } from '@/components/audit-ui';
 import { Database, HardDrive, Loader2, Lock, Package, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -19,6 +20,9 @@ import {
 } from '@/lib/hooks.storage';
 
 export default function VolumeMappingsPage() {
+  const queryNotice=useQueryNotice(['storage', 'volumes']);
+  const ux = useAudit();
+  const copy=useCopy();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -60,6 +64,7 @@ export default function VolumeMappingsPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -83,13 +88,14 @@ export default function VolumeMappingsPage() {
             <EmptyState icon={Database} title={t('volumes.empty.title')} description={t('volumes.empty.description')} />
           ) : (
             volumes.map((v) => (
-              <div key={v.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={v.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <Database className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{v.name}</p>
-                  <p dir="ltr" className="truncate text-start font-mono text-xs text-muted-foreground rtl:text-end">
-                    {v.hostPath} <span className="text-gold-300">→</span> {v.destPath}
-                  </p>
+                  {(['hostPath','destPath'] as const).map(field=><div key={field} className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                    <span>{t('volumes.form.'+field)}</span><code dir="ltr" className="break-all">{v[field]}</code>
+                    <Button size="sm" variant="ghost" onClick={()=>void copy(v[field],true)}>{ux('copy')}</Button>
+                  </div>)}
                 </div>
                 {v.readOnly ? (
                   <Badge variant="outline">
@@ -127,11 +133,11 @@ export default function VolumeMappingsPage() {
           </div>
           <div>
             <Label>{t('volumes.form.hostPath')}</Label>
-            <Input placeholder="/srv/asha/datasets" value={hostPath} onChange={(e) => setHostPath(e.target.value)} />
+            <Input dir="ltr" placeholder="/srv/asha/datasets" value={hostPath} onChange={(e) => setHostPath(e.target.value)} />
           </div>
           <div>
             <Label>{t('volumes.form.destPath')}</Label>
-            <Input placeholder="/data/datasets" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
+            <Input dir="ltr" placeholder="/data/datasets" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
           </div>
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">

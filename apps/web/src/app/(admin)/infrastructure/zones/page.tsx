@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Globe, Loader2, Plus, Star, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ import {
 import { isLive } from '@/lib/api/mode';
 
 export default function ZonesPage() {
+  const ux = useAudit();
   const t = useTranslations('infrastructure');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -33,17 +35,20 @@ export default function ZonesPage() {
   const [proxyBaseUrl, setProxyBaseUrl] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setZones(await getZones());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('zones.toasts.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -67,6 +72,8 @@ export default function ZonesPage() {
   };
 
   const onSetDefault = async (z: ApiZone) => {
+    const current=zones.find(zone=>zone.isDefault)?.name ?? '—';
+    if(!(await confirm({title:t('zones.setDefault'),description:current+' → '+z.name})))return;
     setBusyId(z.id);
     try {
       await updateZone(z.id, { isDefault: true });
@@ -93,8 +100,10 @@ export default function ZonesPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('zones.title')}
         description={t('zones.description')}
@@ -125,9 +134,9 @@ export default function ZonesPage() {
             <EmptyState icon={Globe} title={t('zones.empty.title')} description={t('zones.empty.description')} />
           ) : (
             zones.map((z) => (
-              <div key={z.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={z.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <Globe className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{z.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{z.proxyBaseUrl ?? z.region ?? '—'}</p>
                 </div>
@@ -135,13 +144,14 @@ export default function ZonesPage() {
                 {z.isDefault ? (
                   <Badge variant="gold">{t('zones.default')}</Badge>
                 ) : (
-                  <Button variant="ghost" size="icon-sm" title={t('zones.setDefault')} disabled={busyId === z.id} onClick={() => void onSetDefault(z)}>
-                    <Star className="size-4" />
+                  <Button variant="ghost" size="sm" title={t('zones.setDefault')} disabled={busyId === z.id} onClick={() => void onSetDefault(z)}>
+                    <Star className="size-4" /> {t('zones.setDefault')}
                   </Button>
                 )}
-                <Button variant="ghost" size="icon-sm" disabled={busyId === z.id} onClick={() => void onDelete(z.id)}>
+                <details><summary className="cursor-pointer" aria-label={ux('details')+' · '+z.name}>•••</summary>
+                <Button aria-label={ux('remove')+' · '+z.name} variant="ghost" size="icon-sm" disabled={busyId === z.id} onClick={() => void onDelete(z.id)}>
                   <Trash2 className="size-4 text-destructive" />
-                </Button>
+                </Button></details>
               </div>
             ))
           )}

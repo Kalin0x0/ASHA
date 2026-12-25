@@ -1,5 +1,7 @@
 'use client';
 
+import {useConfirm} from '@/components/ui/confirm';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { Container, Cpu, Loader2, MemoryStick, MonitorCog, Package, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -34,8 +36,11 @@ const SELECT =
   'h-8 rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-xs outline-none ring-gold-focus';
 
 export default function ImagesPage() {
+  const queryNotice=useQueryNotice(['images']);
+  const ux = useAudit();
   const t = useTranslations('workspaces.images');
   const tc = useTranslations('common');
+  const confirm = useConfirm();
   const images = useImages();
   const deleteImage = useDeleteImage();
   const reinstallImage = useReinstallImage();
@@ -83,6 +88,7 @@ export default function ImagesPage() {
   };
 
   const onReinstall = async (img: ManagedImage) => {
+    if(!await confirm({title:t('reinstall')+' · '+img.friendlyName,description:img.dockerImage+' · '+(img.workspaces.map(w=>w.friendlyName).join(', ') || img.friendlyName)+' · '+ux('pullHint')}))return;
     setReinstallingId(img.id);
     try {
       await reinstallImage(img.id);
@@ -94,6 +100,7 @@ export default function ImagesPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />
@@ -111,13 +118,13 @@ export default function ImagesPage() {
         className="sm:max-w-sm"
       />
 
-      {filtered.length === 0 ? (
+      {!filtered.length && query ? <button className="underline" onClick={()=>setQuery('')}>{ux('noMatch')} · {ux('reset')}</button> : filtered.length === 0 ? (
         <EmptyState icon={Package} title={t('emptyTitle')} description={t('emptyDescription')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {filtered.map((img) => (
             <Card key={img.id} elevation={1} className="p-4">
-              <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <AppIcon name={img.friendlyName} dockerImage={img.dockerImage} rounded="rounded-xl" className="size-11 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate font-medium">{img.friendlyName}</h3>
@@ -127,11 +134,11 @@ export default function ImagesPage() {
                     {img.digest && <Badge variant="success" className="text-[10px]">{t('pinned')}</Badge>}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex shrink-0 flex-wrap items-center gap-0.5 max-sm:w-full">
                   <Button
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label={t('reinstall')}
+                    size="sm"
+                    aria-label={t('reinstall')+' · '+img.friendlyName}
                     title={t('reinstall')}
                     disabled={reinstallingId === img.id}
                     onClick={() => void onReinstall(img)}
@@ -140,17 +147,17 @@ export default function ImagesPage() {
                       <Loader2 className="size-4 animate-spin" />
                     ) : (
                       <RefreshCw className="size-4" />
-                    )}
+                    )} {t('reinstall')}
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={t('uninstall')} title={t('uninstall')} onClick={() => setDeleting(img)}>
+                  <Button variant="ghost"  size="icon-sm" aria-label={t('uninstall')} title={t('uninstall')} onClick={() => setDeleting(img)}>
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
               </div>
 
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-subtle pt-3 text-sm">
-                <span className="text-muted-foreground">{t('pullPolicy')}</span>
-                <select
+                <span className="text-muted-foreground">{t('pullPolicy')}<small className="block">{ux('immediate')}</small></span>
+                <select aria-label={t('pullPolicy')+' · '+img.friendlyName} title={ux('immediate')}
                   className={SELECT}
                   value={img.pullPolicy}
                   onChange={(e) => void onPolicy(img.id, e.target.value as ManagedImage['pullPolicy'])}
