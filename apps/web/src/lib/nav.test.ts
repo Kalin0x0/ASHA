@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccessRoute, findNavItem, visibleNavGroups } from './nav';
+import { landingPage, sessionLanding, canAccessRoute, findNavItem, visibleNavGroups } from './nav';
 
 const itemsFor = (perms: string[] | undefined, isSystemAdmin = false) =>
   visibleNavGroups(perms, isSystemAdmin).flatMap((g) => g.items.map((i) => i.href));
@@ -62,5 +62,28 @@ describe('live monitor navigation', () => {
     const hit = findNavItem('/sessions/monitor');
     expect(hit?.item.key).toBe('monitor');
     expect(hit?.group.key).toBe('sessions');
+  });
+});
+
+describe('navigation after sign-in', () => {
+  it('respects session privileges on the legacy route', () => {
+    expect(sessionLanding(['SESSION_VIEW_ANY'], false)).toBe('/sessions/history');
+    expect(sessionLanding(['SESSION_OBSERVE', 'SESSION_VIEW_ANY'], false)).toBe('/sessions/monitor');
+    expect(sessionLanding(['SESSION_VIEW'], false)).toBe('/');
+  });
+  it('retains the requested local path and selection', () => {
+    expect(landingPage(['SESSION_VIEW_ANY'], false, '/sessions/history?q=ws')).toBe('/sessions/history?q=ws');
+    expect(landingPage(['SESSION_VIEW'], false, '/share/abcd')).toBe('/share/abcd');
+    expect(landingPage(['SESSION_LAUNCH'], false, '/cast/abcd')).toBe('/cast/abcd');
+    expect(landingPage(['SESSION_VIEW'], false, '/dashboard')).toBe('/');
+    expect(landingPage(['SESSION_VIEW_ANY'], false, '/sessions/monitor')).toBe('/dashboard');
+  });
+  it('rejects external destinations and sign-in loops', () => {
+    for (const url of ['//example.org', 'https://example.org', '/\\example.org', '/login', '/\t/example.org']) {
+      expect(landingPage([], true, url)).toBe('/dashboard');
+    }
+  });
+  it('lands a narrowly scoped admin on a usable tool', () => {
+    expect(landingPage(['APIKEY_MANAGE'], false)).toBe('/developer/api-keys');
   });
 });

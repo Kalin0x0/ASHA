@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { BadgeCheck, Loader2, Save, Users, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ import { isLive } from '@/lib/api/mode';
 import { cn } from '@/lib/utils';
 
 export default function LicensingPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const [usage, setUsage] = useState<ApiLicenseUsage | null>(null);
   const [loading, setLoading] = useState(false);
@@ -44,6 +46,7 @@ export default function LicensingPage() {
   }, [refresh]);
 
   const onSave = async () => {
+    if(!Number.isInteger(concurrent)||!Number.isInteger(seats)||seats<1||concurrent<1){toast.error(ux('invalid'));return;}
     setSaving(true);
     try {
       await upsertLicense({ type, seats, concurrentSessions: concurrent });
@@ -112,7 +115,7 @@ export default function LicensingPage() {
                 type="button"
                 role="radio"
                 aria-checked={type === m}
-                onClick={() => setType(m)}
+                aria-pressed={type===m} onClick={() => setType(m)}
                 className={cn(
                   'min-h-9 rounded-md border px-3 py-1.5 text-xs transition-colors pointer-coarse:min-h-11',
                   type === m
@@ -126,7 +129,9 @@ export default function LicensingPage() {
           </div>
         </div>
 
-        {/* Only the limit the chosen mode enforces; the toggle above used to change
+        <p className="rounded border border-border p-3 text-sm">{ux('preview')} · {t(`licensing.types.${type}`)}<br/>
+  {t('licensing.stats.concurrentInUse')} {usage?.usedConcurrent??'—'} / {concurrent} · {t('licensing.stats.namedUsers')} {usage?.usedSeats??'—'} / {seats}</p>
+  {/* Only the limit the chosen mode enforces; the toggle above used to change
             nothing you could see. */}
         <div className="max-w-xs">
           {type === 'CONCURRENT' ? (

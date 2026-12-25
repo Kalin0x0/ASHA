@@ -38,6 +38,16 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.36',
+    date: '2026-12-25',
+    title: {de:'Sitzungen, Navigation und mobile Verwaltung',en:'Sessions, navigation and mobile administration',fa:'نشست‌ها، ناوبری و مدیریت در موبایل'},
+    changes: [
+      {type:'fixed',text:{de:'Anmeldung und Zurück-Navigation berücksichtigen deine Rechte und Filter. Sitzungen lassen sich über die API pausieren und fortsetzen.',en:'Sign-in and back navigation respect your access and filters. Session controls now pause and resume through the API.',fa:'ورود و بازگشت بر اساس مجوز و فیلترهای شما عمل می‌کنند. توقف و ادامه نشست به سرویس متصل شد.'}},
+      {type:'added',text:{de:'Verlauf, aktive Freigaben, Gast-Chat und Casting haben eigene Einstiege. Berichte lassen sich einzeln aktualisieren.',en:'History, active shares, guest chat and casting have dedicated views. Refresh reports individually.',fa:'تاریخچه، اشتراک‌های فعال، گفتگوی مهمان و پخش نماهای جداگانه دارند. گزارش‌ها را جداگانه تازه کنید.'}},
+      {type:'changed',text:{de:'Mobile Tabellen, verständliche Fehler und Vorschauen vor Änderungen erleichtern die Verwaltung. Updates zeigen den bestätigten Stand.',en:'Mobile tables, error messages and previews help you review changes. Updates show the confirmed status.',fa:'جدول‌های موبایل، پیام خطا و پیش‌نمایش، مدیریت را آسان‌تر می‌کنند. وضعیت تأییدشده به‌روزرسانی نمایش داده می‌شود.'}},
+    ],
+  },
+  {
     version: '1.3.35',
     date: '2026-12-25',
     title: {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Copy, DoorOpen, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ import { isLive } from '@/lib/api/mode';
 const PROVIDERS = ['wireguard', 'http_proxy', 'socks5'];
 
 export default function EgressPage() {
+  const ux = useAudit();
   const t = useTranslations('connectivity');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -32,6 +34,7 @@ export default function EgressPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState('wireguard');
+  const example=provider==='wireguard'?'vpn.example.com:51820':provider==='socks5'?'socks5://proxy.example.com:1080':'http://proxy.example.com:3128';
   const [endpoint, setEndpoint] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -144,9 +147,9 @@ export default function EgressPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('egress.empty')}</p>
           ) : (
             gateways.map((g) => (
-              <div key={g.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={g.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <DoorOpen className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{g.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {String((g.config as Record<string, unknown>).endpoint ?? '—')}
@@ -162,7 +165,7 @@ export default function EgressPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === g.id} onClick={() => void onToggle(g)}>
                   {g.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === g.id} onClick={() => void onDelete(g.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === g.id} onClick={() => void onDelete(g.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -177,7 +180,7 @@ export default function EgressPage() {
           {PROVIDERS.map((p) => (
             <button
               key={p}
-              onClick={() => setProvider(p)}
+              aria-pressed={p===provider} onClick={() => {if(p!==provider&&(!endpoint||window.confirm(ux('confirmSwitch')))){setEndpoint('');setProvider(p)}}}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
                 provider === p
                   ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
@@ -195,7 +198,7 @@ export default function EgressPage() {
           </div>
           <div>
             <Label>{t('egress.form.endpoint')}</Label>
-            <Input placeholder="vpn.example.com:51820" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
+            <Input dir="ltr" placeholder={example} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} /><p className="mt-2 text-xs">{provider==='wireguard'?ux('wire'):ux('proxy')}</p>
           </div>
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>

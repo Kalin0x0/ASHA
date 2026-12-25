@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2, Webhook, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -33,6 +34,7 @@ const EVENT_OPTIONS = [
 ];
 
 export default function WebhooksPage() {
+  const ux = useAudit();
   const t = useTranslations('developer');
   const tCommon = useTranslations('common');
   const confirm = useConfirm();
@@ -94,14 +96,17 @@ export default function WebhooksPage() {
     }
   };
 
+  const [checks,setChecks]=useState<Record<string,string>>({});
   const onTest = async (id: string) => {
     setBusyId(id);
     try {
       const res = await testWebhook(id);
       const httpLabel = res.responseCode != null ? `HTTP ${res.responseCode}` : undefined;
+      setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+(res.status==='SUCCESS'?t('webhooks.testDelivered'):t('webhooks.testFailed'))+' '+(httpLabel??res.status)}));
       if (res.status === 'SUCCESS') toast.success(t('webhooks.testDelivered'), { description: httpLabel });
       else toast.error(t('webhooks.testFailed'), { description: httpLabel });
     } catch {
+      setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+t('webhooks.testDeliveryFailed')}));
       toast.error(t('webhooks.testDeliveryFailed'));
     } finally {
       setBusyId(null);
@@ -152,21 +157,21 @@ export default function WebhooksPage() {
             <EmptyState icon={Webhook} title={t('webhooks.emptyTitle')} description={t('webhooks.emptyDescription')} />
           ) : (
             webhooks.map((w) => (
-              <div key={w.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={w.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <Webhook className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{w.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{w.url}</p>
+                  <p className="truncate text-xs text-muted-foreground">{w.url}</p><p className="text-xs" role="status">{checks[w.id]}</p>
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:inline">{t('webhooks.eventCount', { count: w.events.length })}</span>
                 <Badge variant={w.enabled ? 'success' : 'outline'}>{w.enabled ? tCommon('labels.enabled') : tCommon('labels.disabled')}</Badge>
-                <Button variant="ghost" size="icon-sm" title={t('webhooks.sendTest')} disabled={busyId === w.id} onClick={() => void onTest(w.id)}>
+                <Button variant="ghost" size="icon-sm" title={t('webhooks.sendTest')} aria-label={t('webhooks.sendTest')+' · '+w.name} disabled={busyId === w.id} onClick={() => void onTest(w.id)}>
                   {busyId === w.id ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                 </Button>
                 <Button variant="secondary" size="sm" disabled={busyId === w.id} onClick={() => void onToggle(w)}>
                   {w.enabled ? tCommon('actions.disable') : tCommon('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === w.id} onClick={() => void onDelete(w.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === w.id} aria-label={ux('remove')+' · '+w.name} onClick={() => void onDelete(w.id)}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>

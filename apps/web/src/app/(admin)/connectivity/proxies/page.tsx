@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Cable, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -21,6 +22,7 @@ import {
 import { isLive } from '@/lib/api/mode';
 
 export default function ConnectionProxiesPage() {
+  const ux = useAudit();
   const t = useTranslations('connectivity');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -48,7 +50,9 @@ export default function ConnectionProxiesPage() {
     void refresh();
   }, [refresh]);
 
+  const valid=!!host.trim() && !/\s/.test(host) && Number.isInteger(port) && port>0 && port<=65535;
   const onCreate = async () => {
+    if(!valid)return;
     if (!name) return;
     setCreating(true);
     try {
@@ -123,9 +127,9 @@ export default function ConnectionProxiesPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('proxies.empty')}</p>
           ) : (
             proxies.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Cable className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{p.name}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
                     {p.host ? `${p.host}:${p.port ?? 4822}` : '—'}
@@ -136,7 +140,7 @@ export default function ConnectionProxiesPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggle(p)}>
                   {p.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -161,7 +165,8 @@ export default function ConnectionProxiesPage() {
             <Input type="number" min={1} value={port} onChange={(e) => setPort(Number(e.target.value))} />
           </div>
         </div>
-        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
+        <p role="status">{ux('address')} · {valid?<bdi dir="ltr">{host}:{port}</bdi>:ux('invalid')}</p>
+        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !valid || !name.trim() || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('proxies.addButton')}
         </Button>

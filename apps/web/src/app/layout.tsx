@@ -1,3 +1,4 @@
+import { RouteTitle } from '@/components/route-title';
 import './globals.css';
 import '@fontsource-variable/vazirmatn';
 import { GeistMono } from 'geist/font/mono';
@@ -74,7 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <NextIntlClientProvider messages={messages}>
           <BodyLockGuard />
-          <Providers>{children}</Providers>
+          <Providers><RouteTitle />{children}</Providers>
         </NextIntlClientProvider>
         <GrainOverlay />
       </body>

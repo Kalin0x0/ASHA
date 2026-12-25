@@ -1,5 +1,7 @@
 'use client';
 
+import {useConfirm} from '@/components/ui/confirm';
+import { useAudit } from '@/components/audit-ui';
 import { Gauge, Loader2, Plus, Save, Star, Timer, Trash2, UserCog, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -40,7 +42,9 @@ const emptyDraft = (): UpsertTariffInput => ({
 });
 
 export default function TariffsPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
+  const confirm = useConfirm();
   const [tariffs, setTariffs] = useState<ApiTariff[]>([]);
   const [assignments, setAssignments] = useState<ApiTariffAssignment[]>([]);
   const [users, setUsers] = useState<ApiUser[]>([]);
@@ -90,6 +94,9 @@ export default function TariffsPage() {
   };
 
   const onDelete = async (id: string) => {
+    const affected=assignments.filter(a=>a.tariffId===id).length;
+    if(affected){toast.error(ux('affected')+' · '+affected,{description:ux('deletePolicy')});return;}
+    if(!await confirm({title:ux('remove')+' · '+tariffs.find(x=>x.id===id)?.name,description:ux('affected')+' · 0',confirmLabel:ux('remove')}))return;
     try {
       await deleteTariff(id);
       toast.success(t('tariffs.toasts.deleted'));
@@ -230,7 +237,7 @@ export default function TariffsPage() {
                 <Button size="sm" variant="ghost" onClick={() => setDraft({ ...x })}>
                   {t('tariffs.edit')}
                 </Button>
-                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void onDelete(x.id)}>
+                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" aria-label={ux('remove')+' · '+x.name} onClick={() => void onDelete(x.id)}>
                   <Trash2 className="size-3.5" />
                 </Button>
               </div>

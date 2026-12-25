@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import {
   expandRole,
   PERMISSION_CATALOG,
@@ -9,7 +10,7 @@ import {
 } from '@asha/rbac';
 import { Check, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { PageHeader } from '@/components/composite/page-header';
 import { StatCard } from '@/components/composite/stat-card';
 import { Card } from '@/components/ui/card';
@@ -23,6 +24,10 @@ const ROLES = Object.entries(SYSTEM_ROLE_MATRIX).map(([name, def]) => ({
 }));
 
 export default function RolesPage() {
+  const ux = useAudit();
+  const [first,setFirst]=useState('');
+  const [second,setSecond]=useState('');
+  const shown=ROLES.filter(role=>!first||role.name===first||role.name===second);
   const t = useTranslations('access');
 
   return (
@@ -46,12 +51,22 @@ export default function RolesPage() {
       </div>
 
       <Card elevation={1} className="overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="flex flex-wrap gap-3 p-3">
+          <label>{ux('role')} <select className="rounded border bg-card p-2" value={first} onChange={e=>{setFirst(e.target.value);setSecond('')}}>
+            <option value="">{ux('all')}</option>
+            {ROLES.map(r=><option key={r.name} value={r.name}>{t(`roles.roleNames.${r.name}`)}</option>)}
+          </select></label>
+          {first && <label>{ux('compare')} <select className="rounded border bg-card p-2" value={second} onChange={e=>setSecond(e.target.value)}>
+            <option value="">—</option>
+            {ROLES.filter(r=>r.name!==first).map(r=><option key={r.name} value={r.name}>{t(`roles.roleNames.${r.name}`)}</option>)}
+          </select></label>}
+        </div>
+        <div tabIndex={0} role="region" aria-label={t('roles.title')} className="permission-grid max-h-[65dvh] overflow-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('roles.table.permission')}</th>
-                {ROLES.map((r) => (
+                {shown.map((r) => (
                   <th key={r.name} className="px-4 py-3 text-center font-medium">
                     {t(`roles.roleNames.${r.name}`)}
                   </th>
@@ -63,7 +78,7 @@ export default function RolesPage() {
                 <Fragment key={cat}>
                   <tr className="bg-secondary/30">
                     <td
-                      colSpan={ROLES.length + 1}
+                      colSpan={shown.length + 1}
                       className="px-5 py-2 text-xs font-semibold uppercase tracking-wider text-gold-300"
                     >
                       {t(`roles.categories.${cat}`)}
@@ -75,12 +90,12 @@ export default function RolesPage() {
                         <p className="font-medium">{t(`roles.permissions.${p.key}`)}</p>
                         <p className="font-mono text-[11px] text-muted-foreground">{p.key}</p>
                       </td>
-                      {ROLES.map((r) => (
+                      {shown.map((r) => (
                         <td key={r.name} className="px-4 py-2.5 text-center">
                           {r.keys.has(p.key) ? (
-                            <Check className="mx-auto size-4 text-success" />
+                            <><Check className="mx-auto size-4 text-success" /><span className="sr-only">{ux('yes')}</span></>
                           ) : (
-                            <span className="text-muted-foreground/30">·</span>
+                            <span className="text-muted-foreground">{ux('no')}</span>
                           )}
                         </td>
                       ))}

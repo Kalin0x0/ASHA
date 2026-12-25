@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Eye, Loader2, MousePointer2, Plus, Save, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -38,8 +39,10 @@ const SUGGESTED: Row[] = [
 ];
 
 export default function GeneralSettingsPage() {
+  const ux = useAudit();
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
+  const [savedKeys,setSavedKeys]=useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>(SUGGESTED);
   const [noticeMode, setNoticeMode] = useState<NoticeMode>('live');
   const [noticeSaving, setNoticeSaving] = useState(false);
@@ -56,6 +59,7 @@ export default function GeneralSettingsPage() {
     try {
       const settings = await getGeneralSettings();
       const raw = settings.filter((s) => !DEDICATED_KEYS.has(s.key));
+      setSavedKeys(raw.map(s=>s.key));
       if (raw.length > 0) {
         setRows(raw.map((s) => ({ key: s.key, value: stringifyValue(s.valueJson) })));
       }
@@ -128,6 +132,8 @@ export default function GeneralSettingsPage() {
   const onSave = async () => {
     setSaving(true);
     try {
+      const keys=rows.map(r=>r.key.trim()).filter(Boolean);
+      if(keys.some(k=>DEDICATED_KEYS.has(k)) || new Set(keys).size !== keys.length){toast.error(ux('invalid'));return;}
       const settings = rows
         .filter((r) => r.key.trim() && !DEDICATED_KEYS.has(r.key.trim()))
         .map((r) => ({ key: r.key.trim(), value: parseValue(r.value) }));
@@ -167,7 +173,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-gold-300" />
-          <h2 id="require-mfa-title" className="font-display text-lg font-medium">
+          <p className="mb-1 text-xs text-primary">{ux('immediate')}</p><h2 id="require-mfa-title"  className="font-display text-lg font-medium">
             {t('twoFactorPolicy.title')}
           </h2>
           {(loading || mfaSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
@@ -193,7 +199,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Eye className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('observation.title')}</h2>
+          <h2 className="font-display text-lg font-medium">{t('observation.title')}</h2><p className="text-xs text-primary">{ux('immediate')}</p>
           {(loading || noticeSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <p className="text-sm text-muted-foreground">{t('observation.description')}</p>
@@ -201,7 +207,7 @@ export default function GeneralSettingsPage() {
           <Label className="text-xs">{t('observation.modeLabel')}</Label>
           <select
             className={SELECT}
-            value={noticeMode}
+            aria-label={t('observation.title')} value={noticeMode}
             disabled={!isLive || noticeSaving}
             onChange={(e) => void onSaveNoticeMode(e.target.value as NoticeMode)}
           >
@@ -217,7 +223,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <MousePointer2 className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('assist.title')}</h2>
+          <h2 className="font-display text-lg font-medium">{t('assist.title')}</h2><p className="text-xs text-primary">{ux('immediate')}</p>
           {(loading || consentSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <p className="text-sm text-muted-foreground">{t('assist.description')}</p>
@@ -225,7 +231,7 @@ export default function GeneralSettingsPage() {
           <Label className="text-xs">{t('assist.modeLabel')}</Label>
           <select
             className={SELECT}
-            value={consentMode}
+            aria-label={t('assist.title')} value={consentMode}
             disabled={!isLive || consentSaving}
             onChange={(e) => void onSaveConsentMode(e.target.value as ConsentMode)}
           >
@@ -241,7 +247,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Settings2 className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('general.sectionTitle')}</h2>
+          <h2 className="font-display text-lg font-medium">{t('general.sectionTitle')}</h2><p className="text-sm">{ux('locked')}</p>
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <div className="space-y-2">
@@ -249,7 +255,7 @@ export default function GeneralSettingsPage() {
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1">
                 {i === 0 && <Label className="text-xs">{t('general.fields.key')}</Label>}
-                <Input placeholder={t('general.placeholders.key')} value={r.key} onChange={(e) => setRow(i, { key: e.target.value })} />
+                <Input placeholder={t('general.placeholders.key')} value={r.key} readOnly={savedKeys.includes(r.key)} onChange={(e) => setRow(i, { key: e.target.value })} />
               </div>
               <div className="flex-1">
                 {i === 0 && <Label className="text-xs">{t('general.fields.value')}</Label>}
@@ -258,7 +264,7 @@ export default function GeneralSettingsPage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => removeRow(i)}
+                disabled={savedKeys.includes(r.key)} onClick={() => removeRow(i)}
                 aria-label={tCommon('actions.remove')}
                 title={tCommon('actions.remove')}
               >

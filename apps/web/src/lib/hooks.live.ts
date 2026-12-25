@@ -1,5 +1,7 @@
 'use client';
 
+import { apiFetch } from './api/client';
+import type { HistoryRow } from './types';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import * as api from '@/lib/api/endpoints';
@@ -759,8 +761,8 @@ export function useSetImagePullPolicy() {
 }
 
 export function useSessionHistory() {
-  // History/audit endpoint not yet implemented; return empty until Phase 3.
-  return [];
+  const {data} = useQuery({queryKey:['sessions','history'],queryFn:()=>apiFetch<HistoryRow[]>('/sessions/history')});
+  return data ?? [];
 }
 
 export function useRecordings(): RecordingRow[] {
@@ -770,8 +772,8 @@ export function useRecordings(): RecordingRow[] {
       (data ?? []).map((r) => ({
         id: r.id,
         sessionId: r.sessionId,
-        workspaceName: r.sessionId.slice(0, 8),
-        user: '—',
+        workspaceName: r.session?.workspaceName || 'ID · ' + r.sessionId,
+        user: r.session?.user?.displayName || r.session?.user?.username || '—',
         protocol: r.protocol,
         status: r.status,
         sizeMb: Math.round(Number(r.bytes) / (1024 * 1024)),

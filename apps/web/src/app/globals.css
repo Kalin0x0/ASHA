@@ -1170,3 +1170,34 @@
     var(--color-brand-400)
   );
 }
+
+
+/* Keep the landscape in the launcher. Dense operational views need a stable reading surface. */
+.asha-admin { background: color-mix(in srgb, var(--background) 78%, transparent); }
+.asha-admin .glass-card { background-color: color-mix(in srgb, var(--card) 95%, transparent); }
+.asha-admin :is(h1,h2,h3,p,label,code) { overflow-wrap: anywhere; }
+.asha-admin :is(input,textarea,select) { min-width: 0; max-width: 100%; }
+.asha-admin :is(select,button,a,input):focus-visible, .asha-admin [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: 2px;
+}
+.permission-grid thead th { position:sticky; top:0; z-index:2; background:var(--card); }
+.permission-grid :is(th,td):first-child { position: sticky; inset-inline-start:0; z-index:1; max-width: min(45vw,22rem); background:var(--card); }
+.permission-grid thead th:first-child { z-index:3; }
+.permission-grid td:first-child p { white-space: normal; overflow-wrap:anywhere; }
+@media (max-width: 1023px) {
+  .asha-admin .compact-rows {display:block; min-width:0; width:100%; table-layout:fixed;}
+  .compact-rows thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .compact-rows tbody {display:block;}
+  .compact-rows tbody tr {display:grid;grid-template-columns: minmax(0,1fr) auto; gap:.3rem .6rem; padding:1rem; border-bottom:1px solid var(--border);}
+  .compact-rows tbody td {grid-column:1/-1;min-width:0;padding:0;white-space:normal;overflow-wrap:anywhere;border:none;text-align:start;}
+  .compact-rows tbody td[data-label]:not(:first-child) {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;}
+  .compact-rows td[data-label]:not(:first-child)::before {content:attr(data-label);font-size:.75rem;color:var(--muted-foreground);}
+  .compact-rows td :is(.truncate,p,code){white-space:normal;overflow-wrap:anywhere;max-width:100%;}
+  .compact-24 tbody td:first-child {grid-column:1;grid-row:1;}
+  .compact-24 tbody td:last-child:not([colspan]) {grid-column:2;grid-row:1;}
+  .compact-24 td:last-child::before {display:none;}
+  .compact-rows td button {min-height:2.5rem;}
+  .asha-admin button {white-space:normal;max-width:100%;height:auto;min-height:2.35rem;overflow-wrap:anywhere;}
+  .asha-admin :is(.flex,.grid) > * {min-width:0;}
+  .asha-admin .grid-fill {grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));}
+}

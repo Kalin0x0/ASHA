@@ -13,6 +13,50 @@ import { AuditService } from '../../common/audit.service';
 export class CastingService {
   constructor(private readonly audit: AuditService) {}
 
+  // The key may disclose a display name only when public preview was explicitly enabled.
+  async preview(key: string) {
+    const row = await prisma.castingConfig.findFirst({
+      where: {
+        key,
+        enabled: true,
+        allowAnonymous: true,
+        requireAuth: false,
+        groupId: null,
+        workspace: { enabled: true },
+      },
+      select: { workspace: { select: { friendlyName: true } } },
+    });
+    return { name: row?.workspace.friendlyName };
+  }
+
+  async target(orgId: string, userId: string, key: string) {
+    // Older versions copied the configuration id. It is never a public credential.
+    const cast = await prisma.castingConfig.findFirst({
+      where: { orgId, enabled: true, OR: [{ key }, { id: key }], workspace: { orgId, enabled: true } },
+      select: {
+        groupId: true,
+        maxConcurrent: true,
+        workspace: { select: { id: true, friendlyName: true, type: true } },
+      },
+    });
+    if (
+      !cast ||
+      (cast.groupId &&
+        !(await prisma.userGroup.findFirst({
+          where: { orgId, userId, groupId: cast.groupId },
+          select: { id: true },
+        })))
+    )
+      throw new NotFoundException('Cast unavailable');
+    const ws = cast.workspace;
+    const available =
+      cast.maxConcurrent == null ||
+      (await prisma.session.count({
+        where: { orgId, workspaceId: ws.id, status: { notIn: ['DESTROYED', 'ERROR'] } },
+      })) < cast.maxConcurrent;
+    return { name: ws.friendlyName, workspaceId: ws.id, type: ws.type, available };
+  }
+
   list(orgId: string) {
     return prisma.castingConfig.findMany({
       where: { orgId },

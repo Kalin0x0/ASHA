@@ -6,7 +6,7 @@ import {
   type UpdateCastingDto,
   updateCastingSchema,
 } from '@asha/contracts';
-import { type AuthUser, CurrentUser, RequirePermissions } from '../../common/decorators';
+import { type AuthUser, CurrentUser, Public, RequirePermissions } from '../../common/decorators';
 import { ZodPipe } from '../../common/zod.pipe';
 import { CastingService } from './casting.service';
 
@@ -16,6 +16,18 @@ import { CastingService } from './casting.service';
 export class CastingController {
   constructor(private readonly casting: CastingService) {}
 
+  @Public()
+  @Get(':key/preview')
+  preview(@Param('key') key: string) {
+    return this.casting.preview(key);
+  }
+
+  @RequirePermissions('SESSION_LAUNCH')
+  @Get(':key/target')
+  target(@CurrentUser() user: AuthUser, @Param('key') key: string) {
+    return this.casting.target(user.orgId, user.sub, key);
+  }
+
   @RequirePermissions('WORKSPACE_EDIT')
   @Get()
   list(@CurrentUser() user: AuthUser) {
@@ -24,10 +36,7 @@ export class CastingController {
 
   @RequirePermissions('WORKSPACE_EDIT')
   @Post()
-  create(
-    @CurrentUser() user: AuthUser,
-    @Body(new ZodPipe(createCastingSchema)) dto: CreateCastingDto,
-  ) {
+  create(@CurrentUser() user: AuthUser, @Body(new ZodPipe(createCastingSchema)) dto: CreateCastingDto) {
     return this.casting.create(user.orgId, user.sub, dto);
   }
 

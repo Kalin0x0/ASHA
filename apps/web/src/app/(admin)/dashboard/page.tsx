@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useAuth } from '@/lib/api/auth-context';
+import { canAccessRoute } from '@/lib/nav';
 import {
   CalendarDays,
   Check,
@@ -142,6 +145,8 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
   const duration = useDuration();
   const ending = useEndingLabel();
   const time = useEventTime();
+  const {user}=useAuth();
+  const allowed=(url:string)=>canAccessRoute(url,user?.permissions,!!user?.isSystemAdmin);
 
   if (report.events.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{t('empty.events')}</p>;
@@ -168,8 +173,8 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
   };
 
   return (
-    <div className="-mx-2 overflow-x-auto">
-      <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-[13px]">
+    <div tabIndex={0} className="-mx-2 overflow-x-auto">
+      <table className="compact-rows compact-12 w-full min-w-[36rem] border-separate border-spacing-0 text-[13px]">
         <caption className="sr-only">{t('cards.events.title')}</caption>
         <thead>
           <tr className="text-start text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -183,26 +188,30 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
           {report.events.slice(0, EVENTS_SHOWN).map((e) => {
             const { icon: Icon, className } = EVENT_ICON[e.type] ?? EVENT_ICON.ended;
             const { text, detail } = describe(e);
+            const id=e.id.split(':')[0] ?? e.id;
+            const url=e.type==='launched'||e.type==='ended'||e.type==='failed'
+              ? (allowed('/sessions/history') ? '/sessions/'+encodeURIComponent(id) : null)
+              : (allowed('/infrastructure/agents') ? '/infrastructure/agents#agent-'+encodeURIComponent(id) : null);
             return (
               <tr key={e.id} className="align-top transition-colors hover:bg-[var(--muted)]/40">
-                <td className="whitespace-nowrap border-t border-border-subtle px-2 py-2.5 tnum text-muted-foreground">
+                <td data-label={t('table.time')} className="whitespace-nowrap border-t border-border-subtle px-2 py-2.5 tnum text-muted-foreground">
                   <time dateTime={e.at}>{hydrated ? time(e.at) : ' '}</time>
                 </td>
-                <td className="border-t border-border-subtle px-2 py-2.5 text-foreground/90">
+                <td data-label={t('table.agent')} className="border-t border-border-subtle px-2 py-2.5 text-foreground/90">
                   <span className="block max-w-[13rem] truncate" dir="ltr">
                     {e.agent ?? '—'}
                   </span>
                 </td>
-                <td className="border-t border-border-subtle px-2 py-2.5">
+                <td data-label={t('table.event')} className="border-t border-border-subtle px-2 py-2.5">
                   <div className="flex items-start gap-2">
                     <Icon aria-hidden className={cn('mt-0.5 size-3.5 shrink-0', className)} />
                     <p className="min-w-0 text-foreground">
-                      {text}
+                      {url?<Link className="underline underline-offset-4" href={url}>{text}</Link>:text}
                       {detail && <span className="text-muted-foreground"> – {detail}</span>}
                     </p>
                   </div>
                 </td>
-                <td className="border-t border-border-subtle px-2 py-2.5 text-end">
+                <td data-label={t('table.severity')} className="border-t border-border-subtle px-2 py-2.5 text-end">
                   <Badge variant={SEVERITY_BADGE[e.severity]}>{t(`severity.${e.severity}`)}</Badge>
                 </td>
               </tr>
@@ -279,6 +288,21 @@ export default function DashboardPage() {
   const hydrated = useHydrated();
   const [range, setRange] = useState<MonitoringRange>('24h');
   const [filter, setFilter] = useState<MonitoringFilter>({});
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search);
+    const value=params.get('range');
+    if(value==='7d'||value==='30d')setRange(value);
+    setFilter({zoneId:params.get('zone')||undefined,agentId:params.get('agent')||undefined});
+    setReady(true);
+  },[]);
+  useEffect(()=>{
+    if(!ready)return;
+    const params=new URLSearchParams({range});
+    if(filter.zoneId)params.set('zone',filter.zoneId);
+    if(filter.agentId)params.set('agent',filter.agentId);
+    window.history.replaceState(null,'','?'+params);
+  },[ready,range,filter]);
   const { data, isLoading, isFetching, isError, forbidden, updatedAt, refetch } = useMonitoring(range, filter);
   const duration = useDuration();
   const { num } = useNumbers();

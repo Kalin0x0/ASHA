@@ -1,5 +1,9 @@
 'use client';
 
+import { useProfileDialog } from '@/lib/profile-store';
+import { canAccessRoute } from '@/lib/nav';
+import { isLive } from '@/lib/api/mode';
+import { useEffect, useState } from 'react';
 import { AppWindow, Bell, ChevronRight, LogOut, Menu, Search, Settings, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -26,6 +30,9 @@ import { useUIStore } from '@/lib/ui-store';
 
 export function Topbar() {
   const pathname = usePathname();
+  const openProfile = useProfileDialog(s => s.openProfile);
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   const router = useRouter();
   const { setCommandOpen, setMobileOpen } = useUIStore();
   const { user, logout } = useAuth();
@@ -42,10 +49,10 @@ export function Topbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[var(--spacing-topbar)] items-center gap-3 border-b border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_82%,transparent)] px-4 shadow-[0_1px_0_var(--highlight-top),0_10px_30px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop-saturate-150 lg:px-6">
+    <header className="sticky top-0 z-30 flex h-[var(--spacing-topbar)] items-center gap-1 sm:gap-3 border-b border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_82%,transparent)] px-2 sm:px-4 shadow-[0_1px_0_var(--highlight-top),0_10px_30px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop-saturate-150 lg:px-6">
       {/* Mobile menu trigger */}
       <button
-        onClick={() => setMobileOpen(true)}
+        id="asha-menu" aria-haspopup="dialog" onClick={() => setMobileOpen(true)}
         className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground lg:hidden ring-gold-focus transition-colors"
         aria-label={t('openMenu')}
       >
@@ -67,13 +74,13 @@ export function Topbar() {
 
       {/* Search */}
       <button
-        onClick={() => setCommandOpen(true)}
+        aria-label={t('search')} onClick={() => setCommandOpen(true)}
         className="group ms-auto flex h-9 items-center gap-2.5 rounded-lg border border-border-subtle bg-[var(--surface-2)]/60 px-3 text-[13px] text-muted-foreground transition-all duration-200 hover:border-gold-500/30 hover:bg-[var(--surface-2)] hover:text-foreground hover:shadow-[0_0_0_1px_rgb(var(--brand-rgb)/0.15)] sm:w-64 ring-gold-focus"
       >
         <Search className="size-3.5 shrink-0" />
         <span className="hidden sm:inline">{t('search')}</span>
         <kbd className="ms-auto hidden rounded-md border border-border-subtle bg-secondary px-1.5 py-0.5 text-[10px] font-medium sm:inline-flex">
-          ⌘K
+          {mac ? '⌘K' : 'Ctrl+K'}
         </kbd>
       </button>
 
@@ -88,8 +95,7 @@ export function Topbar() {
 
       <InstallButton className="hidden md:inline-flex" />
 
-      {/* Notifications */}
-      <DropdownMenu>
+      {!isLive && <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon-sm" aria-label={t('notifications')} className="relative">
             <Bell className="size-4" />
@@ -110,7 +116,7 @@ export function Topbar() {
             <NotificationRow text={t('demoNotifications.licenseRenewed')} at="2h" tone="ok" />
           </div>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
 
       <BackgroundPicker />
       <ReportBugDialog />
@@ -137,10 +143,10 @@ export function Topbar() {
             {accountEmail && <p className="mt-0.5 truncate text-xs text-muted-foreground">{accountEmail}</p>}
           </div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => router.push('/settings/general')}>
+          {(!isLive || canAccessRoute('/settings/general',user?.permissions,!!user?.isSystemAdmin)) && <DropdownMenuItem onSelect={() => router.push('/settings/general')}>
             <Settings className="size-4" /> {t('settings')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => router.push('/users')}>
+          </DropdownMenuItem>}
+          <DropdownMenuItem onSelect={openProfile}>
             <User className="size-4" /> {t('profile')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />

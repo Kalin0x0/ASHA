@@ -1,5 +1,7 @@
 'use client';
 
+import {useRef} from 'react';
+import { useAudit, Notice } from '@/components/audit-ui';
 import { Loader2, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -14,6 +16,7 @@ import { type ApiAuditEntry, getAuditLog } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
 
 export default function AuditLogPage() {
+  const ux = useAudit();
   const t = useTranslations('observability');
   const tCommon = useTranslations('common');
   const locale = useLocale();
@@ -21,21 +24,20 @@ export default function AuditLogPage() {
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('');
 
-  const refresh = useCallback(async () => {
-    if (!isLive) return;
-    setLoading(true);
-    try {
-      setEntries(await getAuditLog(200, filter.trim() || undefined));
-    } catch {
-      toast.error(t('auditLog.loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const version=useRef(0);
+  const [failed,setFailed]=useState(false);
+  const refresh=useCallback(async()=>{
+    if(!isLive) return;
+    const id=++version.current;
+    setLoading(true);setFailed(false);
+    try {const response=await getAuditLog(200, filter.trim()||undefined);if(version.current===id)setEntries(response);}
+    catch {if(version.current===id){setFailed(true);toast.error(t('auditLog.loadError'));}}
+    finally {if(version.current===id)setLoading(false);}
+  },[filter,t]);
+  useEffect(()=>{
+    const timer=setTimeout(()=>void refresh(),250);
+    return ()=>{clearTimeout(timer);version.current++;};
+  },[refresh]);
 
   return (
     <div className="space-y-6">
@@ -57,6 +59,7 @@ export default function AuditLogPage() {
         </Card>
       )}
 
+      {failed && <Notice retry={()=>void refresh()}>{ux('failed')}</Notice>}
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border-subtle p-4">
           <Search className="size-4 text-muted-foreground" />
@@ -76,16 +79,12 @@ export default function AuditLogPage() {
             />
           ) : (
             entries.map((e) => (
-              <div key={e.id} className="flex items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={e.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <ScrollText className="size-4 shrink-0 text-gold-300" />
                 <Badge variant="outline" className="font-mono text-[11px]">{e.action}</Badge>
-                <div className="min-w-0 flex-1">
-                  {e.targetType && (
-                    <span className="text-xs text-muted-foreground">
-                      {e.targetType}
-                      {e.targetId ? ` · ${e.targetId.slice(0, 12)}` : ''}
-                    </span>
-                  )}
+                <div className="min-w-[45%] flex-1 break-all">
+                  <p className="break-all font-medium">{ux('actor')} · <bdi>{e.actorUserId||e.actorApiKeyId||ux('unknown')}</bdi></p>
+                  {(e.targetId||e.targetType) && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{e.targetType||ux('details')}</summary><code dir="ltr">{e.targetId||'—'}</code></details>}
                 </div>
                 {e.ip && <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{e.ip}</span>}
                 <span className="shrink-0 text-xs text-muted-foreground tnum">

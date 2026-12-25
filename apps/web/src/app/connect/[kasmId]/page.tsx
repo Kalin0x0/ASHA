@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import Guacamole, { type Client as GuacClient } from 'guacamole-common-js';
 import {
   ArrowLeft,
@@ -185,6 +186,7 @@ function sendCredentials(client: GuacClient, requiredArgs: readonly string[], ac
 /** Full-viewport Guacamole (RDP/VNC/SSH) remote-desktop viewer. The proxy drives
  *  the guacd handshake server-side; here we just stream + relay input. */
 export default function ConnectPage() {
+  const ux = useAudit();
   const params = useParams<{ kasmId: string }>();
   const router = useRouter();
   const confirm = useConfirm();
@@ -2008,7 +2010,7 @@ export default function ConnectPage() {
                         isActive ? 'text-gold-300' : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
-                      <Monitor className="size-3.5" /> {r.label}
+                      <Monitor className="size-3.5" /> {r.w ? r.label : ux('fit')}
                     </button>
                   );
                 })}
@@ -2060,7 +2062,7 @@ export default function ConnectPage() {
             className={cn(narrow && 'hidden')}
           />
           {(state === 'disconnected' || state === 'error') && (
-            <Button variant="outline" size="sm" onClick={retryNow} className="ms-1">
+            <Button variant="outline" size="sm" onClick={retryNow} aria-label={t('connect.toolbar.reconnect')} className="ms-1 shrink-0" >
               <RefreshCw className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.reconnect')}</span>
             </Button>
           )}

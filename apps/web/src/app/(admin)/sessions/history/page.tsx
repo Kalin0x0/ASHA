@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryNotice, useAudit } from '@/components/audit-ui';
 import { Clock, History, LogOut, UsersRound } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -16,7 +17,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 import { formatDuration } from '@/lib/utils';
 
 const END_REASON_VARIANT: Record<SessionEndReason, 'outline' | 'success' | 'info' | 'destructive'> = {
-  USER: 'success',
+  UNKNOWN: 'outline', USER: 'success',
   TIMEOUT: 'info',
   ADMIN: 'outline',
   ERROR: 'destructive',
@@ -33,6 +34,8 @@ function formatDateTime(iso: string, locale: string): string {
 }
 
 export default function HistoryPage() {
+  const queryNotice = useQueryNotice(['sessions','history']);
+  const ux=useAudit();
   const t = useTranslations('sessions');
   const locale = useLocale();
   // Start and end are printed in the viewer's time zone: only once the browser renders.
@@ -40,23 +43,27 @@ export default function HistoryPage() {
   const history = useSessionHistory();
   const [query, setQuery] = useState('');
 
+  const [days,setDays]=useState(0);
   const filtered = useMemo(() => {
-    if (!query) return history;
+    const cutoff=Date.now()-days*86400000;
+    const rows=days?history.filter(h=>Date.parse(h.endedAt)>=cutoff):history;
+    if (!query) return rows;
     const q = query.toLowerCase();
-    return history.filter(
+    return rows.filter(
       (h) =>
-        h.user.name.toLowerCase().includes(q) ||
+        h.user.name.toLowerCase().includes(q) || h.user.email.toLowerCase().includes(q) ||
         h.workspaceName.toLowerCase().includes(q) ||
         h.zone.toLowerCase().includes(q),
     );
-  }, [history, query]);
+  }, [history, query,days]);
 
-  const uniqueUsers = new Set(history.map((h) => h.user.id)).size;
+  const uniqueUsers = new Set(filtered.map((h) => h.user.id)).size;
   const avgDuration =
-    history.length > 0
-      ? Math.floor(history.reduce((s, h) => s + h.durationSec, 0) / history.length)
+    filtered.length > 0
+      ? Math.floor(filtered.reduce((s, h) => s + h.durationSec, 0) / filtered.length)
       : 0;
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -64,19 +71,22 @@ export default function HistoryPage() {
         description={t('history.description')}
         actions={
           <Badge variant="gold" className="tnum">
-            {t('history.recordCount', { count: history.length })}
+            {t('history.recordCount', { count: filtered.length })}
           </Badge>
         }
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
-        <StatCard label={t('history.stats.totalSessions')} value={history.length} icon={History} primary />
+        <StatCard label={t('history.stats.totalSessions')} value={filtered.length} icon={History} primary />
         <StatCard label={t('history.stats.uniqueUsers')} value={uniqueUsers} icon={UsersRound} />
         <StatCard label={t('history.stats.avgDuration')} value={Math.round(avgDuration / 60)} icon={Clock} />
       </div>
 
       <div className="max-w-md">
-        <Input
+        <p className="mb-2 text-sm text-muted-foreground">{ux('scope')}</p>
+        <div className="mb-3 flex flex-wrap gap-2">{[0,1,7,30].map(n=><button key={n} aria-pressed={days===n} onClick={()=>setDays(n)}
+          className="rounded-lg border border-border px-3 py-2 text-sm aria-pressed:bg-gold-500 aria-pressed:text-black">{n===0?ux('all'):n===1?'24 h':ux('days',{n})}</button>)}</div>
+        <Input aria-label={ux('search')}
           placeholder={t('history.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -84,8 +94,8 @@ export default function HistoryPage() {
       </div>
 
       <Card elevation={1} className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div tabIndex={0} className="overflow-x-auto">
+          <table className="compact-rows compact-18 w-full text-sm">
             <thead>
               <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('history.columns.workspace')}</th>
@@ -103,7 +113,7 @@ export default function HistoryPage() {
                   key={h.id}
                   className="group table-row"
                 >
-                  <td className="px-5 py-3">
+                  <td data-label={t('history.columns.workspace')} className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Monogram name={h.workspaceName} className="size-9" />
                       <div className="min-w-0">
@@ -112,18 +122,18 @@ export default function HistoryPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3">
+                  <td data-label={t('history.columns.user')} className="px-5 py-3">
                     <p className="truncate">{h.user.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{h.user.email}</p>
                   </td>
-                  <td className="px-5 py-3 text-muted-foreground">{h.zone}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{hydrated && formatDateTime(h.startedAt, locale)}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{hydrated && formatDateTime(h.endedAt, locale)}</td>
-                  <td className="px-5 py-3 tnum text-muted-foreground">{formatDuration(h.durationSec)}</td>
-                  <td className="px-5 py-3">
+                  <td data-label={t('history.columns.zone')} className="px-5 py-3 text-muted-foreground">{h.zone}</td>
+                  <td data-label={t('history.columns.started')} className="px-5 py-3 text-muted-foreground">{hydrated && formatDateTime(h.startedAt, locale)}</td>
+                  <td data-label={t('history.columns.ended')} className="px-5 py-3 text-muted-foreground">{hydrated && formatDateTime(h.endedAt, locale)}</td>
+                  <td data-label={t('history.columns.duration')} className="px-5 py-3 tnum text-muted-foreground">{formatDuration(h.durationSec)}</td>
+                  <td data-label={t('history.columns.endReason')} className="px-5 py-3">
                     <Badge variant={END_REASON_VARIANT[h.endReason]}>
                       <LogOut className="size-3" />
-                      {t(`history.endReason.${h.endReason}`)}
+                      {h.endReason === 'UNKNOWN' ? ux('unknown') : t(`history.endReason.${h.endReason}`)}
                     </Badge>
                   </td>
                 </tr>

@@ -11,6 +11,7 @@
  * query/mutation *function* branches on `isLive`. This keeps every page wired to
  * one code path regardless of mode and gives mock mode rich, interactive data.
  */
+import { apiFetch } from './api/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as api from '@/lib/api/endpoints';
 import type {
@@ -288,10 +289,8 @@ const SHARES_KEY = ['sessions', 'shares'] as const;
 export function useSessionShares() {
   return useQuery({
     queryKey: SHARES_KEY,
-    // Live: there is no org-wide "list all shares" endpoint yet (sharing is
-    // per-session: GET /sessions/:id/share). Return [] honestly until one
-    // exists. Mock mode shows the seeded active shares.
-    queryFn: () => (isLive ? Promise.resolve<ApiSessionShare[]>([]) : Promise.resolve([...mockShares])),
+    queryFn: () => isLive ? apiFetch<ApiSessionShare[]>('/session-shares') : Promise.resolve([...mockShares]),
+    refetchInterval: isLive ? 15000 : false,
   });
 }
 

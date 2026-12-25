@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy } from '@/components/audit-ui';
 import {
   Check,
   Copy,
@@ -68,6 +69,8 @@ const CONFIG_FIELDS: Record<Exclude<AuthProviderType, 'LOCAL'>, ProviderConfigFi
 };
 
 export default function AuthenticationPage() {
+  const ux = useAudit();
+  const copy = useCopy();
   const t = useTranslations('access');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -200,10 +203,13 @@ export default function AuthenticationPage() {
         <StatCard label={t('authentication.stats.scim')} value={1} icon={UserCog} format={() => 'RFC 7644'} />
       </div>
 
-      {/* Existing providers */}
+      <nav className="flex flex-wrap gap-4 text-sm underline">
+        <a href="#providers">{t('authentication.identityProviders.title')}</a>
+        <a href="#provisioning">{t('authentication.scim.title')}</a>
+      </nav>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
-          <h2 className="font-display text-lg font-medium">{t('authentication.identityProviders.title')}</h2>
+          <h2 id="providers" className="scroll-mt-24 font-display text-lg font-medium">{t('authentication.identityProviders.title')}</h2>
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <div className="divide-y divide-border-subtle/60">
@@ -214,7 +220,7 @@ export default function AuthenticationPage() {
               <div key={p.id}>
                 <div className="flex items-center gap-3 px-5 py-3 text-sm">
                   <Network className="size-4 text-gold-300" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-sm:basis-1/2">
                     <p className="truncate font-medium">{p.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {String((p.config as Record<string, unknown>).issuer ?? (p.config as Record<string, unknown>).url ?? (p.config as Record<string, unknown>).entryPoint ?? '—')}
@@ -238,7 +244,7 @@ export default function AuthenticationPage() {
                   <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggle(p)}>
                     {p.enabled ? tc('actions.disable') : tc('actions.enable')}
                   </Button>
-                  <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                  <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)} aria-label={tc('actions.delete')}>
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
@@ -325,7 +331,7 @@ export default function AuthenticationPage() {
       <Card elevation={1} className="space-y-4 p-5">
         <div className="flex items-center gap-2">
           <UserCog className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('authentication.scim.title')}</h2>
+          <h2 id="provisioning" className="scroll-mt-24 font-display text-lg font-medium">{t('authentication.scim.title')}</h2>
         </div>
         <p className="text-sm text-muted-foreground">
           {t('authentication.scim.description')}{' '}
@@ -333,18 +339,15 @@ export default function AuthenticationPage() {
         </p>
         {scimToken ? (
           <div className="flex items-center gap-2 rounded-lg border border-gold-500/30 bg-gold-500/5 p-3">
-            <code className="min-w-0 flex-1 truncate font-mono text-xs">{scimToken}</code>
+            <input readOnly dir="ltr" aria-label={ux('copy')} value={scimToken} className="min-w-0 flex-1 bg-transparent font-mono text-xs" onFocus={e=>e.currentTarget.select()}/>
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                void navigator.clipboard.writeText(scimToken);
-                toast.success(t('authentication.toasts.copied'));
-              }}
+              onClick={() => void copy(scimToken)}
             >
               <Copy className="size-3.5" /> {tc('actions.copy')}
             </Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => setScimToken(null)}>
+            <Button variant="ghost" size="icon-sm" aria-label={ux('again')} onClick={() => { if(window.confirm(ux('again'))) setScimToken(null); }}>
               <Check className="size-4" />
             </Button>
           </div>
@@ -435,7 +438,7 @@ function MappingPanel({ providerId, groups }: { providerId: string; groups: ApiG
       ) : (
         <div className="space-y-1.5">
           {mappings.map((m) => (
-            <div key={m.id} className="flex items-center gap-2 rounded-md border border-border-subtle/60 px-3 py-2 text-xs">
+            <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle/60 px-3 py-2 text-xs">
               <code className="code-chip">{m.attribute}</code>
               <span className="text-muted-foreground">=</span>
               <code className="code-chip">{m.value}</code>

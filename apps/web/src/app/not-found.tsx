@@ -17,7 +17,7 @@ export default function NotFound() {
           <p className="mt-1 text-sm text-muted-foreground">{t('description')}</p>
         </div>
         <Button asChild>
-          <Link href="/dashboard">{t('backToDashboard')}</Link>
+          <Link href="/">ASHA</Link>
         </Button>
       </div>
     </div>

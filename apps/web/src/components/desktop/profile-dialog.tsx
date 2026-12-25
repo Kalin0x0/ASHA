@@ -1,5 +1,8 @@
 'use client';
 
+import Link from 'next/link';
+import {useAuth} from '@/lib/api/auth-context';
+import {canAccessRoute} from '@/lib/nav';
 import { Activity, Camera, Gauge, KeyRound, Loader2, Save, ShieldCheck, Timer, Trash2, User as UserIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +41,8 @@ function initialsOf(name: string) {
 }
 
 export function ProfileDialog() {
+  const {user:identity}=useAuth();
+  const securityLabel=useTranslations('settings.security');
   const { open, closeProfile } = useProfileDialog();
   const t = useTranslations('portal');
   const [tab, setTab] = useState<Tab>('profile');
@@ -103,6 +108,7 @@ export function ProfileDialog() {
             )}
           </div>
         </div>
+        {canAccessRoute('/settings/security',identity?.permissions,!!identity?.isSystemAdmin) && <Link className="p-3 text-center underline" href="/settings/security" onClick={closeProfile}>{securityLabel('title')} · Passkeys</Link>}
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy } from '@/components/audit-ui';
 import { Cast, Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,6 +24,8 @@ import {
 import { isLive } from '@/lib/api/mode';
 
 export default function CastingPage() {
+  const ux = useAudit();
+  const copy = useCopy();
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -104,7 +107,7 @@ export default function CastingPage() {
   };
 
   const wsName = (c: ApiCasting) => c.workspace?.friendlyName || c.workspace?.name || c.workspaceId;
-  const castUrl = (c: ApiCasting) => `${window.location.origin}/cast/${c.id}`;
+  const castUrl = (c: ApiCasting) => `${window.location.origin}/cast/${c.key}`;
 
   return (
     <div className="space-y-6">
@@ -123,6 +126,7 @@ export default function CastingPage() {
         </Card>
       )}
 
+      <p className="text-sm">{ux('castHint')}</p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('casting.stats.castLinks')} value={casts.length} icon={Cast} primary />
         <StatCard label={t('casting.stats.anonymous')} value={casts.filter((c) => c.allowAnonymous).length} icon={Cast} />
@@ -138,30 +142,28 @@ export default function CastingPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('casting.empty')}</p>
           ) : (
             casts.map((c) => (
-              <div key={c.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Cast className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{wsName(c)}</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">/cast/{c.id}</p>
+                  <p className="truncate font-mono text-xs text-muted-foreground">/cast/{c.key}</p>
                 </div>
-                {c.allowAnonymous ? <Badge variant="warning">{t('casting.anonymous')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
+                {c.allowAnonymous ? <Badge variant="warning">{ux('preview')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
                 {c.maxConcurrent != null && <Badge variant="outline">{t('casting.maxBadge', { count: c.maxConcurrent })}</Badge>}
                 <Badge variant={c.enabled ? 'success' : 'outline'}>{c.enabled ? t('casting.live') : tc('labels.off')}</Badge>
                 <Button
                   variant="ghost"
                   size="icon-sm"
                   title={t('casting.copyLink')}
-                  onClick={() => {
-                    void navigator.clipboard.writeText(castUrl(c));
-                    toast.success(t('casting.toastLinkCopied'));
-                  }}
+                  aria-label={t('casting.copyLink')+' · '+wsName(c)}
+                  onClick={() => void copy(castUrl(c),true)}
                 >
                   <Copy className="size-4" />
                 </Button>
                 <Button variant="secondary" size="sm" disabled={busyId === c.id} onClick={() => void onToggle(c)}>
                   {c.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === c.id} onClick={() => void onDelete(c.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === c.id} onClick={() => void onDelete(c.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -201,7 +203,7 @@ export default function CastingPage() {
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={allowAnonymous} onChange={(e) => setAllowAnonymous(e.target.checked)} className="size-4 accent-gold-500" />
-              {t('casting.allowAnonymous')}
+              {ux('publicPreview')}
             </label>
           </div>
         </div>

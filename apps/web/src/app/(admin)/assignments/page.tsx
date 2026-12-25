@@ -1,9 +1,10 @@
 'use client';
 
+import {useAudit} from '@/components/audit-ui';
 import { AppWindow, Check, Info, Loader2, Search, Users as UsersIcon, UsersRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
 import { EmptyState } from '@/components/composite/empty-state';
@@ -96,12 +97,8 @@ function Assignments() {
       }));
   }, [mode, users, workspaces, subjectQuery, t]);
 
-  // Keep a valid selection: switching axis (or filtering the current pick away)
-  // must not leave the right-hand pane rendering nothing with no explanation.
-  const selected = subjects.find((s) => s.id === subjectId) ?? subjects[0];
-  useEffect(() => {
-    if (selected && selected.id !== subjectId) setSubjectId(selected.id);
-  }, [selected, subjectId]);
+  const ux=useAudit();
+  const selected = subjects.find(s => s.id === subjectId);
 
   const run = async (key: string, action: () => Promise<unknown>, grantedNow: boolean) => {
     setBusy((b) => new Set(b).add(key));
@@ -146,7 +143,7 @@ function Assignments() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
         {/* ── Left: pick the subject ─────────────────────────────────────── */}
-        <Card className="flex max-h-[70vh] flex-col p-0">
+        <Card className="flex max-h-[42vh] lg:max-h-[70vh] flex-col p-0">
           <div className="border-b border-border-subtle p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -166,7 +163,7 @@ function Assignments() {
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => setSubjectId(s.id)}
+                  aria-pressed={selected?.id === s.id} onClick={() => setSubjectId(s.id)}
                   className={cn(
                     'flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start transition-colors ring-gold-focus',
                     s.id === selected?.id ? 'bg-gold-500/10' : 'hover:bg-secondary/50',
@@ -196,10 +193,11 @@ function Assignments() {
 
         {/* ── Right: toggle access, one row at a time ─────────────────────── */}
         <Card className="flex max-h-[70vh] flex-col p-0">
+          {selected && <div className="sticky top-0 z-10 break-words border-b border-border bg-card p-3 text-sm"><b>{selected.title}</b> · {selected.subtitle}</div>}
           {!selected ? (
             <EmptyState
               icon={mode === 'person' ? UsersIcon : AppWindow}
-              title={t(mode === 'person' ? 'empty.noPeople' : 'empty.noWorkspaces')}
+              title={subjects.length ? ux('pick') : t(mode === 'person' ? 'empty.noPeople' : 'empty.noWorkspaces')}
               description={t('empty.description')}
             />
           ) : mode === 'person' ? (

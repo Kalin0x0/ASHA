@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { FolderTree, Loader2, Lock, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -42,6 +43,7 @@ const KINDS: { key: StorageKind; fields: { key: string; labelKey: string; secret
 const SCOPES = ['USER', 'GROUP', 'WORKSPACE'] as const;
 
 export default function StorageMappingsPage() {
+  const ux = useAudit();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -73,6 +75,7 @@ export default function StorageMappingsPage() {
   }, [refresh]);
 
   const onCreate = async () => {
+    if(!complete)return;
     if (!name || !mountPath) return;
     setCreating(true);
     try {
@@ -117,6 +120,8 @@ export default function StorageMappingsPage() {
 
   const fields = KINDS.find((k) => k.key === kind)?.fields ?? [];
 
+  const required=fields.filter(f=>f.key!=='endpoint' && !(kind==='S3' && ['accessKeyId','secretAccessKey'].includes(f.key) && !config.accessKeyId && !config.secretAccessKey)).map(f=>f.key);
+  const complete=!!name.trim() && required.every(key=>config[key]?.trim()) && mountPath.startsWith('/');
   return (
     <div className="space-y-6">
       <PageHeader
@@ -149,9 +154,9 @@ export default function StorageMappingsPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('mappings.empty')}</p>
           ) : (
             mappings.map((m) => (
-              <div key={m.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <FolderTree className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{m.name}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">{m.mountPath}</p>
                 </div>
@@ -162,7 +167,7 @@ export default function StorageMappingsPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === m.id} onClick={() => void onToggle(m)}>
                   {m.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === m.id} onClick={() => void onDelete(m.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === m.id} onClick={() => void onDelete(m.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -177,7 +182,8 @@ export default function StorageMappingsPage() {
           {KINDS.map((k) => (
             <button
               key={k.key}
-              onClick={() => {
+              aria-pressed={kind===k.key} onClick={() => {
+                if(kind===k.key || (Object.values(config).some(Boolean) && !window.confirm(ux('confirmSwitch'))))return;
                 setKind(k.key);
                 setConfig({});
               }}
@@ -222,7 +228,7 @@ export default function StorageMappingsPage() {
           </div>
           {fields.map((f) => (
             <div key={f.key}>
-              <Label>{t(`mappings.fields.${f.labelKey}`)}</Label>
+              <Label>{t(`mappings.fields.${f.labelKey}`)}{required.includes(f.key)?' *':''}</Label>
               <Input
                 type={f.secret ? 'password' : 'text'}
                 value={config[f.key] ?? ''}
@@ -231,7 +237,9 @@ export default function StorageMappingsPage() {
             </div>
           ))}
         </div>
-        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || !mountPath || creating}>
+        <p className="text-xs text-muted-foreground">* {ux('required')}</p>
+        <p className="break-all text-sm">{kind} · <bdi dir="ltr">{mountPath}</bdi> · {scope} · {readOnly?ux('readOnly'):ux('rw')}</p>
+        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !complete || !mountPath || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('mappings.addButton')}
         </Button>

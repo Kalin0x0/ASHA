@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/lib/api/auth-context';
+import {canAccessRoute} from '@/lib/nav';
 import { Gauge, Loader2, Network } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -15,6 +17,8 @@ import { isLive } from '@/lib/api/mode';
 
 export default function AutoScalePage() {
   const t = useTranslations('infrastructure');
+  const {user}=useAuth();
+  const edit=!isLive||canAccessRoute('/infrastructure/server-pools',user?.permissions,!!user?.isSystemAdmin);
   const [pools, setPools] = useState<ApiServerPool[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -41,7 +45,7 @@ export default function AutoScalePage() {
       <PageHeader
         title={t('autoscale.title')}
         description={t('autoscale.description')}
-        actions={
+        actions={edit &&
           <Button asChild variant="secondary" size="sm">
             <Link href="/infrastructure/server-pools">{t('autoscale.managePools')}</Link>
           </Button>
@@ -73,7 +77,7 @@ export default function AutoScalePage() {
           {autoscaled.length === 0 ? (
             <p className="p-5 text-sm text-muted-foreground">
               {t.rich('autoscale.empty', {
-                link: (chunks) => (
+                link: (chunks) => !edit ? null : (
                   <Link href="/infrastructure/server-pools" className="text-gold-300 hover:underline">
                     {chunks}
                   </Link>
@@ -84,11 +88,11 @@ export default function AutoScalePage() {
             autoscaled.map((p) => {
               const c = p.autoscaleConfig!;
               return (
-                <div key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+                <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                   <Gauge className="size-4 text-gold-300" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{p.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1 max-sm:basis-1/2">
+                    <p className="truncate font-medium">{edit?<Link href={'/infrastructure/server-pools#pool-'+p.id} className="underline">{p.name}</Link>:p.name}</p>
+                    <p className="break-words text-xs text-muted-foreground">
                       {t('autoscale.policySummary', {
                         standby: c.minStandby,
                         max: c.maxInstances,

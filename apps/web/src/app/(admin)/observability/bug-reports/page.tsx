@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Bug, CheckCircle2, Search, ShieldAlert, Zap } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -22,6 +23,7 @@ const STATUS_FILTERS: (BugStatus | 'ALL' | 'ACTIVE')[] = ['ACTIVE', 'ALL', 'OPEN
 const ACTIVE: BugStatus[] = ['OPEN', 'TRIAGED', 'IN_PROGRESS'];
 
 export default function BugReportsPage() {
+  const ux = useAudit();
   const t = useTranslations('support.page');
   const tStatus = useTranslations('support.status');
   const tSeverity = useTranslations('support.severity');
@@ -72,14 +74,14 @@ export default function BugReportsPage() {
             className="h-10 ps-9"
           />
         </div>
-        <select className={selectClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as never)}>
+        <select aria-label={ux('active')} className={selectClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as never)}>
           {STATUS_FILTERS.map((s) => (
             <option key={s} value={s}>
               {s === 'ALL' ? t('filters.all') : s === 'ACTIVE' ? t('filters.active') : tStatus(s)}
             </option>
           ))}
         </select>
-        <select className={selectClass} value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as never)}>
+        <select aria-label={ux('source')} className={selectClass} value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as never)}>
           <option value="ALL">{t('filters.allSources')}</option>
           <option value="USER">{tSource('USER')}</option>
           <option value="AUTOMATIC">{tSource('AUTOMATIC')}</option>
@@ -90,8 +92,8 @@ export default function BugReportsPage() {
         {filtered.length === 0 ? (
           <EmptyState icon={Bug} title={t('empty.title')} description={t('empty.description')} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div tabIndex={0} className="overflow-x-auto">
+            <table className="compact-rows compact-54 w-full text-sm">
               <thead>
                 <tr className="table-head">
                   <th className="px-5 py-3 text-start font-medium">{t('table.severity')}</th>
@@ -108,12 +110,12 @@ export default function BugReportsPage() {
                     onClick={() => setSelectedId(b.id)}
                     className="cursor-pointer table-row"
                   >
-                    <td className="px-5 py-3">
+                    <td data-label={t('table.severity')} className="px-5 py-3">
                       <Badge variant={severityVariant[b.severity]}>{tSeverity(b.severity)}</Badge>
                     </td>
-                    <td className="px-5 py-3">
+                    <td data-label={t('table.report')} className="px-5 py-3">
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{b.title}</p>
+                        <button type="button" className="text-start font-medium underline underline-offset-4" aria-haspopup="dialog" onClick={e=>{e.stopPropagation();setSelectedId(b.id)}}>{b.title}</button>
                         <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
                           <Badge variant={sourceVariant[b.source]} className="px-1.5 py-0">
                             {tSource(b.source)}
@@ -123,11 +125,11 @@ export default function BugReportsPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3">
+                    <td data-label={t('table.status')} className="px-5 py-3">
                       <Badge variant={statusVariant[b.status]}>{tStatus(b.status)}</Badge>
                     </td>
-                    <td className="px-5 py-3 tnum text-muted-foreground">{b.occurrences}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{fmtRel(b.lastSeenAt)}</td>
+                    <td data-label={t('table.occurrences')} className="px-5 py-3 tnum text-muted-foreground">{b.occurrences}</td>
+                    <td data-label={t('table.lastSeen')} className="px-5 py-3 text-muted-foreground">{fmtRel(b.lastSeenAt)}</td>
                   </tr>
                 ))}
               </tbody>

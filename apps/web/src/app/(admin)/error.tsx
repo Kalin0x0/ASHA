@@ -19,6 +19,7 @@ export default function AdminError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const ux=useTranslations('common.audit');
   const t = useTranslations('support.errorBoundary');
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export default function AdminError({
         </div>
         <div className="space-y-1.5">
           <h1 className="font-display text-xl font-medium">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('description')}</p>
+          <p className="text-sm text-muted-foreground">{ux('reportFailure')}</p>
         </div>
         {error.digest && (
           <p className="font-mono text-xs text-muted-foreground/70">

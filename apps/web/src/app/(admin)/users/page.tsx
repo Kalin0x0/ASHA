@@ -1,5 +1,7 @@
 'use client';
 
+import {useEffect as useInitialGroup} from 'react';
+import { useQueryNotice, useAudit } from '@/components/audit-ui';
 import {
   AppWindow,
   Ban,
@@ -197,6 +199,8 @@ function LicenseCell({ deactivatesAt, locale, now }: { deactivatesAt: string | n
 }
 
 export default function UsersPage() {
+  const queryNotice = useQueryNotice(['users']);
+  const ux=useAudit();
   const t = useTranslations('access');
   const tc = useTranslations('common');
   const locale = useLocale();
@@ -209,6 +213,8 @@ export default function UsersPage() {
   const resetTwoFactor = useResetUserTwoFactor();
   const me = useAuth().user;
   const [query, setQuery] = useState('');
+  const [group, setGroup]=useState('');
+  useInitialGroup(()=>setGroup(new URLSearchParams(location.search).get('group') ?? ''), []);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const blankForm = {
@@ -354,19 +360,20 @@ export default function UsersPage() {
   };
 
   const filtered = useMemo(() => {
-    if (!query) return users;
+    if (!query && !group) return users;
     const q = query.toLowerCase();
     return users.filter(
-      (u) =>
+      (u) => (!group || u.groups.includes(group)) && (
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q),
+        u.username.toLowerCase().includes(q)),
     );
-  }, [users, query]);
+  }, [users, query, group]);
 
   const active = users.filter((u) => u.status === 'ACTIVE').length;
   const withMfa = users.filter((u) => u.twoFactor).length;
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -395,9 +402,11 @@ export default function UsersPage() {
         />
       </div>
 
-      <Card elevation={1} className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+      <Card elevation={1} className="min-w-0 overflow-hidden">
+        {group && <Button variant="secondary" onClick={()=>{setGroup('');history.replaceState(null,'','/users')}}>{group} · {ux('reset')}</Button>}
+        {query && !filtered.length && <Button onClick={()=>setQuery('')} variant="secondary">{ux('reset')}</Button>}
+        <div tabIndex={0} className="overflow-x-auto">
+          <table className="compact-rows compact-24 w-full text-sm">
             <thead>
               <tr className="table-head">
                 <th className="px-5 py-3 font-medium">{t('users.table.user')}</th>
@@ -417,7 +426,7 @@ export default function UsersPage() {
                   key={u.id}
                   className="group table-row"
                 >
-                  <td className="px-5 py-3">
+                  <td data-label={t('users.table.user')} className="px-5 py-3">
                     <div className="flex items-center gap-3">
                       <Monogram name={u.name} className="size-9" />
                       <div className="min-w-0">
@@ -426,19 +435,19 @@ export default function UsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3">
+                  <td data-label={tc('labels.status')} className="px-5 py-3">
                     <Badge variant={STATUS_VARIANT[u.status]} className="capitalize">
                       {tc(`userStatus.${u.status}`)}
                     </Badge>
                   </td>
-                  <td className="px-5 py-3">
+                  <td data-label={t('users.table.license')} className="px-5 py-3">
                     {u.isSystemAdmin ? (
                       <span className="text-xs text-muted-foreground">—</span>
                     ) : (
                       <LicenseCell deactivatesAt={u.deactivatesAt} locale={locale} now={now} />
                     )}
                   </td>
-                  <td className="px-5 py-3">
+                  <td data-label={t('users.table.groups')} className="px-5 py-3">
                     <div className="flex flex-wrap gap-1">
                       {u.groups.length ? (
                         u.groups.map((g) => (
@@ -451,17 +460,17 @@ export default function UsersPage() {
                       )}
                     </div>
                   </td>
-                  <td className="px-5 py-3">
+                  <td data-label={t('users.table.twoFactor')} className="px-5 py-3">
                     {u.twoFactor ? (
                       <Badge variant="success">{tc('labels.on')}</Badge>
                     ) : (
                       <span className="text-xs text-muted-foreground">{tc('labels.off')}</span>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-muted-foreground">
+                  <td data-label={t('users.table.lastLogin')} className="px-5 py-3 text-muted-foreground">
                     {formatDate(u.lastLoginAt, locale, tc('time.never'))}
                   </td>
-                  <td className="px-5 py-3 text-end">
+                  <td data-label={tc('labels.actions')} className="px-5 py-3 text-end">
                     {/* Every row gets the menu, system admins included: hiding it
                         left admin accounts impossible to manage from here. */}
                     <DropdownMenu>
@@ -469,7 +478,7 @@ export default function UsersPage() {
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={tc('labels.actions')}
+                          aria-label={tc('labels.actions')+' · '+u.email}
                           disabled={busyId === u.id}
                           className="opacity-60 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                         >

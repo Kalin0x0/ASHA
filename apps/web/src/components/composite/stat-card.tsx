@@ -64,7 +64,7 @@ export function StatCard({
       <div className="relative flex flex-col gap-3 px-4 pt-4 sm:gap-3.5 sm:px-5 sm:pt-5">
         {/* Label + icon */}
         <div className="flex items-start justify-between gap-2">
-          <span className="line-clamp-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <span className="break-words text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
             {label}
           </span>
           {Icon && (
@@ -83,7 +83,7 @@ export function StatCard({
         <div className="flex items-end gap-2">
           <span
             className={cn(
-              'font-display text-3xl font-medium leading-none tnum sm:text-4xl',
+              'min-w-0 break-words font-display text-xl sm:text-3xl font-medium leading-tight tnum sm:text-4xl',
               primary ? t.value : 'text-foreground',
             )}
           >

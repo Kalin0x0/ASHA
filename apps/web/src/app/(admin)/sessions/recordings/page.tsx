@@ -1,5 +1,11 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
+import { useQueryNotice } from '@/components/audit-ui';
+import { useState } from 'react';
+import { apiFetch } from '@/lib/api/client';
+import { Button } from '@/components/ui/button';
+import { isLive } from '@/lib/api/mode';
 import { Clock, Film, HardDrive } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Monogram } from '@/components/composite/monogram';
@@ -19,6 +25,8 @@ const STATUS_VARIANT: Record<RecordingRow['status'], 'success' | 'info' | 'outli
 };
 
 export default function RecordingsPage() {
+  const ux = useAudit();
+  const queryNotice = useQueryNotice(['recordings']);
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
   const recordings = useRecordings();
@@ -28,6 +36,7 @@ export default function RecordingsPage() {
       ? Math.floor(recordings.reduce((s, r) => s + r.durationSec, 0) / recordings.length)
       : 0;
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -43,8 +52,8 @@ export default function RecordingsPage() {
 
       {recordings.length > 0 ? (
         <Card elevation={1} className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div tabIndex={0} className="overflow-x-auto">
+            <table className="compact-rows compact-19 w-full text-sm">
               <thead>
                 <tr className="table-head">
                   <th className="px-5 py-3 font-medium">{t('recordings.columns.workspace')}</th>
@@ -61,21 +70,24 @@ export default function RecordingsPage() {
                     key={r.id}
                     className="table-row"
                   >
-                    <td className="px-5 py-3">
+                    <td data-label={t('recordings.columns.workspace')} className="px-5 py-3">
                       <div className="flex items-center gap-3">
                         <Monogram name={r.workspaceName} className="size-9" />
-                        <span className="font-medium">{r.workspaceName}</span>
+                        <div className="break-all font-medium">{r.workspaceName}
+                          <div className="text-xs text-muted-foreground">{ux('recordDate')} · {new Date(r.startedAt).toLocaleString()}</div>
+                          {r.status === 'AVAILABLE' && <Playback id={r.id}/>}
+                        </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3 text-muted-foreground">{r.user}</td>
-                    <td className="px-5 py-3">
+                    <td data-label={t('recordings.columns.user')} className="px-5 py-3 text-muted-foreground">{r.user}</td>
+                    <td data-label={t('recordings.columns.protocol')} className="px-5 py-3">
                       <Badge variant="outline">{r.protocol}</Badge>
                     </td>
-                    <td className="px-5 py-3 tnum text-muted-foreground">{formatDuration(r.durationSec)}</td>
-                    <td className="px-5 py-3 tnum text-muted-foreground">
+                    <td data-label={t('recordings.columns.duration')} className="px-5 py-3 tnum text-muted-foreground">{formatDuration(r.durationSec)}</td>
+                    <td data-label={t('recordings.columns.size')} className="px-5 py-3 tnum text-muted-foreground">
                       {r.sizeMb >= 1024 ? `${(r.sizeMb / 1024).toFixed(1)} GB` : `${r.sizeMb} MB`}
                     </td>
-                    <td className="px-5 py-3">
+                    <td data-label={tc('labels.status')} className="px-5 py-3">
                       <Badge variant={STATUS_VARIANT[r.status]} className="capitalize">
                         {t(`recordings.status.${r.status}`)}
                       </Badge>
@@ -118,4 +130,21 @@ export default function RecordingsPage() {
       )}
     </div>
   );
+}
+
+function Playback({id}:{id:string}) {
+  const ux=useAudit();
+  const [links,setLinks]=useState<string[]>();
+  const [pending,setPending]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const open=async()=>{
+    setPending(true); setFailed(false);
+    try {
+      const response=await apiFetch<{configured:boolean;segments:string[]}>('/recordings/'+encodeURIComponent(id)+'/playback');
+      setLinks(response.configured ? response.segments.filter(link=>/^https?:\/\//i.test(link)) : []);
+    } catch {setFailed(true);} finally {setPending(false);}
+  };
+  if(!isLive) return <p>{ux('missing')}</p>;
+  if(links) return links.length ? <div>{links.map((link,i)=><a key={link} className="block underline" target="_blank" rel="noreferrer" href={link}>{ux('segment')} {i+1}</a>)}</div> : <p>{ux('storage')}</p>;
+  return <Button variant="secondary" size="sm" disabled={pending} onClick={()=>void open()}>{failed?ux('retry'):ux('recording')}</Button>;
 }

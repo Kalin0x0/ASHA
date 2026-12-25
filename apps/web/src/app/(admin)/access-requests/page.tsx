@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, Notice } from '@/components/audit-ui';
 import {
   CalendarClock,
   Check,
@@ -88,12 +89,14 @@ function computeDeactivatesAt(preset: LicensePreset, custom: string): string | n
 type Filter = 'PENDING' | 'ALL';
 
 export default function AccessRequestsPage() {
+  const ux = useAudit();
   const t = useTranslations('access.requests');
   const tLicense = useTranslations('access.users.license');
   const locale = useLocale();
   const confirm = useConfirm();
 
   const [rows, setRows] = useState<ApiAccountRequest[]>([]);
+  const [failed, setFailed]=useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('PENDING');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -115,15 +118,15 @@ export default function AccessRequestsPage() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    setLoading(true); setFailed(false);
     try {
-      setRows(await getAccountRequests(filter === 'PENDING' ? 'PENDING' : undefined));
+      setRows(await getAccountRequests());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('errors.load'));
+      setFailed(true); toast.error(err instanceof Error ? err.message : t('errors.load'));
     } finally {
       setLoading(false);
     }
-  }, [filter, t]);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -136,7 +139,7 @@ export default function AccessRequestsPage() {
         setSignupOpen(s.enabled);
         setSignupConfigurable(s.configurable);
       })
-      .catch(() => setSignupOpen(false));
+      .catch(() => setFailed(true));
   }, []);
 
   const onToggleSignup = async () => {
@@ -153,6 +156,7 @@ export default function AccessRequestsPage() {
     }
   };
 
+  const shown=filter==='PENDING' ? rows.filter(r=>r.status==='PENDING') : rows;
   const pending = rows.filter((r) => r.status === 'PENDING').length;
   const approved = rows.filter((r) => r.status === 'APPROVED').length;
   const rejected = rows.filter((r) => r.status === 'REJECTED').length;
@@ -226,6 +230,8 @@ export default function AccessRequestsPage() {
   const fmt = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
+  if (failed) return <Notice retry={()=>location.reload()}>{ux('failed')}</Notice>;
+  if (loading && isLive) return <Notice>{ux('loading')}</Notice>;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -331,8 +337,8 @@ export default function AccessRequestsPage() {
         </Card>
       ) : (
         <Card elevation={1} className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div tabIndex={0} className="overflow-x-auto">
+            <table className="compact-rows compact-25 w-full text-sm">
               <thead>
                 <tr className="table-head">
                   <th className="px-4 py-3 text-start">{t('table.requester')}</th>
@@ -349,7 +355,7 @@ export default function AccessRequestsPage() {
                       <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
                     </td>
                   </tr>
-                ) : rows.length === 0 ? (
+                ) : shown.length === 0 ? (
                   <tr>
                     <td colSpan={5}>
                       <EmptyState
@@ -360,23 +366,23 @@ export default function AccessRequestsPage() {
                     </td>
                   </tr>
                 ) : (
-                  rows.map((r) => (
+                  shown.map((r) => (
                     <tr
                       key={r.id}
                       className="table-row"
                     >
-                      <td className="px-4 py-3">
+                      <td data-label={t('table.requester')} className="px-4 py-3">
                         <p className="font-medium text-foreground">{r.displayName || r.username}</p>
                         <p className="text-xs text-muted-foreground" dir="ltr">
                           {r.email}
                         </p>
                       </td>
-                      <td className="max-w-[320px] px-4 py-3">
+                      <td data-label={t('table.reason')} className="max-w-[320px] px-4 py-3">
                         <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                           {r.reason || <span className="opacity-50">—</span>}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                      <td data-label={t('table.requested')} className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground tabular-nums">
                         {fmt(r.createdAt)}
                         {r.ip && (
                           <span className="ms-2 opacity-60" dir="ltr">
@@ -384,7 +390,7 @@ export default function AccessRequestsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label={t('table.status')} className="px-4 py-3">
                         <Badge variant={STATUS_VARIANT[r.status]} className="capitalize">
                           {t(`status.${r.status}`)}
                         </Badge>

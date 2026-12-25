@@ -1,5 +1,7 @@
 'use client';
 
+import {getFluentBitConfig} from '@/lib/api/endpoints';
+import { useAudit } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -30,6 +32,7 @@ const TYPES: { key: LogForwarderType; label: string }[] = [
 ];
 
 export default function LogForwardingPage() {
+  const ux = useAudit();
   const t = useTranslations('observability');
   const tCommon = useTranslations('common');
   const confirm = useConfirm();
@@ -57,7 +60,20 @@ export default function LogForwardingPage() {
     void refresh();
   }, [refresh]);
 
+  const examples={syslog:'tcp://syslog.example.com:514',loki:'http://loki.example.com:3100',http:'https://logs.example.com/events',splunk_hec:'https://splunk.example.com:8088',elasticsearch:'http://elastic.example.com:9200'};
+  const valid=(()=>{try{const u=new URL(endpoint);return !!u.hostname && !u.username && !u.password && (type==='syslog'?u.protocol==='tcp:':['http:','https:'].includes(u.protocol));}catch{return false}})();
+  const [checks,setChecks]=useState<Record<string,string>>({});
+  const check=async(id:string)=>{
+    setBusyId(id);
+    try{
+      const {content}=await getFluentBitConfig(id);
+      if(!content.includes('[OUTPUT]'))throw new Error();
+      setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+ux('configOk')}));
+    }catch{setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+ux('failed')}))}
+    finally{setBusyId(null)}
+  }
   const onCreate = async () => {
+    if(!valid)return;
     if (!name) return;
     setCreating(true);
     try {
@@ -129,12 +145,13 @@ export default function LogForwardingPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('logForwarding.emptyList')}</p>
           ) : (
             forwarders.map((f) => (
-              <div key={f.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={f.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Send className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{f.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{f.endpoint ?? '—'}</p>
+                  <p className="truncate text-xs text-muted-foreground">{f.endpoint ?? '—'}</p><p role="status" className="text-xs">{checks[f.id]}</p>
                 </div>
+                <Button variant="secondary" size="sm" disabled={busyId===f.id} onClick={()=>void check(f.id)}>{ux('checkConfig')}</Button>
                 <Badge variant="gold">{f.type}</Badge>
                 <Badge variant={f.enabled ? 'success' : 'outline'}>{f.enabled ? tCommon('labels.enabled') : tCommon('labels.disabled')}</Badge>
                 <Button variant="secondary" size="sm" disabled={busyId === f.id} onClick={() => void onToggle(f)}>
@@ -155,7 +172,7 @@ export default function LogForwardingPage() {
           {TYPES.map((t) => (
             <button
               key={t.key}
-              onClick={() => setType(t.key)}
+              aria-pressed={type===t.key} onClick={() => { if(t.key!==type && (!endpoint||window.confirm(ux('confirmSwitch')))){setType(t.key);setEndpoint('')} }}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
                 type === t.key
                   ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
@@ -173,10 +190,11 @@ export default function LogForwardingPage() {
           </div>
           <div>
             <Label>{t('logForwarding.endpointUrl')}</Label>
-            <Input placeholder="https://loki.example.com/loki/api/v1/push" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
+            <Input dir="ltr" aria-invalid={!!endpoint&&!valid} placeholder={examples[type]} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
           </div>
         </div>
-        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
+        <p className="break-all text-sm"><bdi dir="ltr">{examples[type]}</bdi> · {ux('logHelp')} {type==='splunk_hec'&& 'SPLUNK_HEC_TOKEN'} {endpoint&&!valid&&ux('invalid')}</p>
+        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name.trim() || !valid || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('logForwarding.addForwarder')}
         </Button>

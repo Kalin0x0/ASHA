@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryNotice } from '@/components/audit-ui';
 import { Cpu, Layers, Server } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { AgentHealthCard } from '@/components/composite/agent-health-card';
@@ -10,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAgents, useZones } from '@/lib/hooks';
 
 export default function AgentsPage() {
+  const queryNotice = useQueryNotice(['agents']);
   const t = useTranslations('infrastructure');
   const agents = useAgents();
   const zones = useZones();
@@ -19,6 +21,7 @@ export default function AgentsPage() {
   const avgCpu =
     agents.filter((a) => a.status === 'ONLINE').reduce((s, a) => s + a.cpuPct, 0) / Math.max(1, online);
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -59,7 +62,7 @@ export default function AgentsPage() {
 
       <div className="grid-fill gap-4">
         {agents.map((agent) => (
-          <AgentHealthCard key={agent.id} agent={agent} />
+          <div key={agent.id} id={'agent-'+agent.id} className="target:ring-2 target:ring-primary"><AgentHealthCard agent={agent} /></div>
         ))}
       </div>
     </div>

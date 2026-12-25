@@ -86,15 +86,14 @@ export default function FeedbackTriagePage() {
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && (
         <EmptyState icon={MessageSquareWarning} title={t('triage.emptyTitle')} description={t('triage.emptyDescription')} />
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((item) => (
-            <FeedbackCard key={item.id} item={item} nameFor={nameFor} onOpenImage={setLightbox} />
-          ))}
-        </div>
       )}
+      <div className="space-y-3">
+        {items.map(item => <div key={item.id} hidden={!filtered.includes(item)}>
+          <FeedbackCard item={item} nameFor={nameFor} onOpenImage={setLightbox} />
+        </div>)}
+      </div>
 
       <Dialog open={!!lightbox} onOpenChange={(o) => !o && setLightbox(null)}>
         <DialogContent className="max-w-3xl">
@@ -131,6 +130,7 @@ function FeedbackCard({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const ux=useTranslations('common.audit');
   const dirty = note.trim().length > 0 || status !== item.status;
 
   const onDelete = async () => {
@@ -235,7 +235,8 @@ function FeedbackCard({
           }}
         />
         <div className="flex items-center gap-2">
-          <select className={SELECT} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
+          {dirty && <span role="status" className="text-xs text-warning">{ux('draft')}</span>}
+          <select aria-label={tc('labels.status')} className={SELECT} value={status} onChange={(e) => setStatus(e.target.value as FeedbackStatus)}>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {t(`status.${s}`)}

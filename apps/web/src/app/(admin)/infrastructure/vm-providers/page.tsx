@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit } from '@/components/audit-ui';
 import { Cloud, Loader2, PlugZap, Plus, Server, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -121,6 +122,7 @@ const IMPLEMENTED: VMProviderKind[] = [
 ];
 
 export default function VMProvidersPage() {
+  const ux = useAudit();
   const t = useTranslations('infrastructure');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -150,6 +152,7 @@ export default function VMProvidersPage() {
   }, [refresh]);
 
   const onCreate = async () => {
+    if(!complete)return;
     if (!name) return;
     setCreating(true);
     try {
@@ -177,13 +180,16 @@ export default function VMProvidersPage() {
     }
   };
 
+  const [checks,setChecks]=useState<Record<string,string>>({});
   const onTest = async (p: ApiVMProvider) => {
     setBusyId(p.id);
     try {
       const res = await testVMProvider(p.id);
+      setChecks(old=>({...old,[p.id]:new Date().toLocaleString()+' · '+(res.ok?t('vmProviders.toasts.testOk',{version:res.version,guests:res.guests}):t('vmProviders.toasts.testFailed',{reason:res.reason}))}));
       if (res.ok) toast.success(t('vmProviders.toasts.testOk', { version: res.version, guests: res.guests }));
       else toast.error(t('vmProviders.toasts.testFailed', { reason: res.reason }));
     } catch (e) {
+      setChecks(old=>({...old,[p.id]:new Date().toLocaleString()+' · '+ux('failed')}));
       toast.error(t('vmProviders.toasts.testFailed', { reason: e instanceof Error ? e.message : '' }));
     } finally {
       setBusyId(null);
@@ -207,6 +213,8 @@ export default function VMProvidersPage() {
 
   const fields = CONFIG_FIELDS[kind] ?? [];
 
+  const required=fields.filter(f=>f.key!=='caCert').map(f=>f.key);
+  const complete=!!name.trim() && required.every(key=>config[key]?.trim());
   return (
     <div className="space-y-6">
       <PageHeader
@@ -240,10 +248,10 @@ export default function VMProvidersPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('vmProviders.empty')}</p>
           ) : (
             providers.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <Cloud className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{p.name}</p>
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
+                  <p className="truncate font-medium">{p.name}</p><p role="status" className="break-words text-xs">{checks[p.id]??ux('unchecked')}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {String((p.config as Record<string, unknown>).apiUrl ?? (p.config as Record<string, unknown>).region ?? (p.config as Record<string, unknown>).vcenterUrl ?? (p.config as Record<string, unknown>).location ?? '—')}
                   </p>
@@ -257,7 +265,7 @@ export default function VMProvidersPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggle(p)}>
                   {p.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -272,7 +280,8 @@ export default function VMProvidersPage() {
           {IMPLEMENTED.map((k) => (
             <button
               key={k}
-              onClick={() => {
+              aria-pressed={kind===k} onClick={() => {
+                if(kind===k || (Object.values(config).some(Boolean) && !window.confirm(ux('confirmSwitch'))))return;
                 setKind(k);
                 setConfig({});
               }}
@@ -295,7 +304,7 @@ export default function VMProvidersPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {fields.map((f) => (
             <div key={f.key} className={f.multiline ? 'sm:col-span-2' : undefined}>
-              <Label htmlFor={`vmp-${f.key}`}>{t(`vmProviders.fields.${kind}.${f.key}`)}</Label>
+              <Label htmlFor={`vmp-${f.key}`}>{t(`vmProviders.fields.${kind}.${f.key}`)}{required.includes(f.key)?' *':''}</Label>
               {f.multiline ? (
                 <textarea
                   id={`vmp-${f.key}`}
@@ -323,7 +332,8 @@ export default function VMProvidersPage() {
           ))}
         </div>
 
-        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
+        <p className="text-xs text-muted-foreground">* {ux('required')}</p>
+        <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !complete || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('vmProviders.addProvider')}
         </Button>

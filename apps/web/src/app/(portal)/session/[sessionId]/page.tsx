@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy } from '@/components/audit-ui';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -124,6 +125,8 @@ function ensureJsmpeg(): Promise<void> {
 }
 
 export default function StreamingViewerPage() {
+  const ux = useAudit();
+  const copy = useCopy();
   const t = useTranslations('viewer');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -762,10 +765,9 @@ export default function StreamingViewerPage() {
       return;
     }
     try {
-      const share = await createShare(session.id, { enableChat: true });
+      const share = await createShare(session.id, { enableChat: true, requireAuth: true, expiresInMinutes: 60 });
       const link = `${window.location.origin}/share/${share.shareKey}`;
-      await navigator.clipboard.writeText(link).catch(() => {});
-      toast.success(t('toolbar.shareLinkCopied'), { description: link });
+      await copy(link, true, ux('shareHint'));
     } catch {
       toast.error(t('toolbar.shareLinkError'));
     }

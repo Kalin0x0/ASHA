@@ -1,5 +1,7 @@
 'use client';
 
+import {useUsers,useWorkspaces} from '@/lib/hooks';
+import { useAudit } from '@/components/audit-ui';
 import { FolderCog, HardDrive, Loader2, Plus, Trash2, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -30,6 +32,7 @@ function relTime(iso: string | null, t: ReturnType<typeof useTranslations>): str
 }
 
 export default function PersistentProfilesPage() {
+  const ux = useAudit();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -37,6 +40,7 @@ export default function PersistentProfilesPage() {
   const create = useCreatePersistentProfile();
   const remove = useDeletePersistentProfile();
 
+  const users=useUsers(),workspaces=useWorkspaces();
   const [userId, setUserId] = useState('');
   const [workspaceId, setWorkspaceId] = useState('');
   const [volumeName, setVolumeName] = useState('');
@@ -103,9 +107,9 @@ export default function PersistentProfilesPage() {
             <EmptyState icon={FolderCog} title={t('profiles.empty.title')} description={t('profiles.empty.description')} />
           ) : (
             profiles.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <FolderCog className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{p.volumeName}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
                     {p.userId ?? t('profiles.unassigned')}
@@ -166,13 +170,14 @@ export default function PersistentProfilesPage() {
           </div>
           <div>
             <Label>{t('profiles.form.userId')}</Label>
-            <Input placeholder="user-1" value={userId} onChange={(e) => setUserId(e.target.value)} />
+            <datalist id="profilesUsers">{users.map(u=><option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}</datalist><Input list="profilesUsers" placeholder={ux('search')} value={userId} onChange={(e) => setUserId(e.target.value)} />
           </div>
           <div>
             <Label>{t('profiles.form.workspaceId')}</Label>
-            <Input placeholder="ws-chrome" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} />
+            <datalist id="profilesWs">{workspaces.map(w=><option key={w.id} value={w.id}>{w.friendlyName} · {w.id}</option>)}</datalist><Input list="profilesWs" placeholder={ux('search')} value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} />
           </div>
         </div>
+        <p className="text-sm">{ux('unbound')}</p>
         <Button size="sm" onClick={() => void onCreate()} disabled={!volumeName || create.isPending}>
           {create.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('profiles.addButton')}

@@ -1,5 +1,7 @@
 'use client';
 
+import {useQuery} from '@tanstack/react-query';
+import {getEgressGateways} from '@/lib/api/endpoints';
 import { Loader2, Plus, ShieldHalf, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,6 +30,7 @@ export default function BrowserIsolationPage() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const {data:gateways=[]}=useQuery({queryKey:['forward-proxies'],queryFn:getEgressGateways,enabled:isLive});
   const [forwardProxy, setForwardProxy] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -122,9 +125,9 @@ export default function BrowserIsolationPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('browserIsolation.empty')}</p>
           ) : (
             configs.map((c) => (
-              <div key={c.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <ShieldHalf className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{c.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{c.forwardProxy ? t('browserIsolation.via', { proxy: c.forwardProxy }) : t('browserIsolation.direct')}</p>
                 </div>
@@ -132,7 +135,7 @@ export default function BrowserIsolationPage() {
                 <Button variant="secondary" size="sm" disabled={busyId === c.id} onClick={() => void onToggle(c)}>
                   {c.enabled ? tc('actions.disable') : tc('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === c.id} onClick={() => void onDelete(c.id)}>
+                <Button variant="ghost" size="icon-sm" disabled={busyId === c.id} onClick={() => void onDelete(c.id)} aria-label={tc('actions.delete')}>
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>
@@ -150,7 +153,7 @@ export default function BrowserIsolationPage() {
           </div>
           <div>
             <Label>{t('browserIsolation.form.forwardProxy')}</Label>
-            <Input placeholder="squid-eu" value={forwardProxy} onChange={(e) => setForwardProxy(e.target.value)} />
+            <datalist id="proxies">{gateways.filter(g=>g.enabled && g.provider==='http_proxy').map(g=><option key={g.id} value={typeof g.config?.endpoint==='string'?g.config.endpoint:g.name}>{g.name}</option>)}</datalist><Input list="proxies" placeholder="squid-eu" value={forwardProxy} onChange={(e) => setForwardProxy(e.target.value)} /><p className="mt-1 break-all text-xs">{forwardProxy?t('browserIsolation.via',{proxy:forwardProxy}):t('browserIsolation.direct')}</p>
           </div>
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>

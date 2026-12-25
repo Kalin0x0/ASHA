@@ -173,3 +173,18 @@ describe('SharingService.join + chat', () => {
     expect(prismaMock.shareChatMessage.create).not.toHaveBeenCalled();
   });
 });
+
+describe('shared session entry',()=>{
+  const service=new SharingService({} as never,{} as never);
+  const row={orgId:'a',session:{status:'RUNNING'},shareKey:'secret',enableChat:true,requireAuth:true,expiresAt:null};
+  it('only shows access requirements to an anonymous visitor',async()=>{
+    prismaMock.sessionShare.findUnique.mockResolvedValueOnce(row);
+    expect(await service.preview('secret')).toEqual({enableChat:true,requireAuth:true,expiresAt:null});
+  });
+  it('rejects stale links and foreign accounts',async()=>{
+    prismaMock.sessionShare.findUnique.mockResolvedValueOnce({...row,session:{status:'DESTROYED'}}).mockResolvedValueOnce(row).mockResolvedValueOnce(row);
+    await expect(service.preview('secret')).rejects.toThrow('not found');
+    await expect(service.join('secret',{},'u','b')).rejects.toThrow('not found');
+    await expect(service.listMessages('secret','u','b')).rejects.toThrow('not found');
+  });
+});

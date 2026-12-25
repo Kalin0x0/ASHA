@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import {
   BadgeCheck,
   Boxes,
@@ -57,6 +58,10 @@ export default function RegistryPage() {
   const uninstallEntry = useUninstallEntry();
 
   const [tab, setTab] = useState<Tab>('available');
+  useEffect(()=>{
+    const sync=()=>{ const v=new URLSearchParams(location.search).get('tab');setTab(v==='installed'||v==='registries'?v:'available'); };
+    sync(); addEventListener('popstate',sync);return ()=>removeEventListener('popstate',sync);
+  },[]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -213,11 +218,11 @@ export default function RegistryPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1 border-b border-border-subtle">
+      <div className="flex flex-wrap items-center gap-1 border-b border-border-subtle">
         {tabs.map((tb) => (
           <button
             key={tb.key}
-            onClick={() => setTab(tb.key)}
+            aria-pressed={tab===tb.key} onClick={() => {setTab(tb.key);window.history.pushState(null,'','?tab='+tb.key)}}
             className={cn(
               'relative -mb-px border-b-2 px-3.5 py-2.5 text-sm font-medium transition-colors ring-gold-focus',
               tab === tb.key

@@ -1,5 +1,7 @@
 'use client';
 
+import { ApiError } from '@/lib/api/client';
+import { useAudit, Notice } from '@/components/audit-ui';
 import { CheckCircle2, CircleAlert, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -11,7 +13,7 @@ import { acceptInvite, previewEmailToken, resetPassword } from '@/lib/api/endpoi
 const ALERT = 'flex gap-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-3.5 py-3 text-sm';
 const MIN_PASSWORD = 8;
 
-type Status = 'checking' | 'ready' | 'invalid' | 'done';
+type Status = 'unavailable' | 'checking' | 'ready' | 'invalid' | 'done';
 
 /**
  * Shared "set a password from a mailed link" form for both the reset and invite
@@ -21,6 +23,7 @@ type Status = 'checking' | 'ready' | 'invalid' | 'done';
  * address the link belongs to, read-only.
  */
 export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; token: string }) {
+  const ux = useAudit();
   const t = useTranslations('auth.email');
   const [status, setStatus] = useState<Status>('checking');
   const [email, setEmail] = useState('');
@@ -30,7 +33,10 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [attempt, retry] = useState(0);
+  const failure = (err: unknown) => setStatus(err instanceof ApiError && [400,404,410].includes(err.status) ? 'invalid' : 'unavailable');
   useEffect(() => {
+    setStatus('checking');
     let active = true;
     if (!token) {
       setStatus('invalid');
@@ -39,14 +45,19 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
     previewEmailToken(token)
       .then((r) => {
         if (!active) return;
+        const destination = r.kind === 'INVITE' ? 'invite' : 'reset';
+        if (destination !== mode) {
+          location.replace((destination === 'invite' ? '/accept-invite' : '/reset-password') + '?token=' + encodeURIComponent(token));
+          return;
+        }
         setEmail(r.email);
         setStatus('ready');
       })
-      .catch(() => active && setStatus('invalid'));
+      .catch((err) => active && failure(err));
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, mode, attempt]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -64,14 +75,14 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
       if (mode === 'reset') await resetPassword({ token, password });
       else await acceptInvite({ token, password });
       setStatus('done');
-    } catch {
-      // The only redeem failure the server returns is a dead token.
-      setStatus('invalid');
+    } catch (err) {
+      failure(err);
     } finally {
       setBusy(false);
     }
   }
 
+  if (status === 'unavailable') return <Notice retry={() => retry(v=>v+1)}>{ux('errorLink')}</Notice>;
   if (status === 'checking') {
     return <p className="text-center text-sm text-muted-foreground">{t('checking')}</p>;
   }

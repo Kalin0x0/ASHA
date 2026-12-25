@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, Notice } from '@/components/audit-ui';
 import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Clock, ShieldCheck, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -22,6 +23,7 @@ const STEPS = [
 ] as const;
 
 export default function RequestAccessPage() {
+  const ux = useAudit();
   const router = useRouter();
   const t = useTranslations('auth.request');
   const tAuth = useTranslations('auth');
@@ -34,6 +36,7 @@ export default function RequestAccessPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   /** null = still checking, so we don't flash "unavailable" on a slow network. */
+  const [failed, setFailed] = useState(false);
   const [enabled, setEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export default function RequestAccessPage() {
     }
     getAccountRequestConfig()
       .then((c) => setEnabled(c.enabled))
-      .catch(() => setEnabled(false));
+      .catch(() => setFailed(true));
   }, []);
 
   const passwordTooShort = password.length > 0 && password.length < MIN_PASSWORD;
@@ -130,7 +133,7 @@ export default function RequestAccessPage() {
                 {t('backToSignIn')}
               </Button>
             </div>
-          ) : enabled === false ? (
+          ) : failed ? <Notice retry={() => location.reload()}>{ux('failed')}</Notice> : enabled === false ? (
             /* Operator has not switched public sign-up on. */
             <div className="text-center">
               <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_60%,transparent)] text-muted-foreground">

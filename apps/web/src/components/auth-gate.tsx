@@ -40,7 +40,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    if (isLive && mounted && !isAuthenticated) router.replace('/login');
+    if (isLive && mounted && !isAuthenticated) router.replace('/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
     // `router` intentionally omitted from deps: useRouter() is not referentially
     // stable, and re-running this effect on its identity churn during navigation
     // caused spurious /login redirects. `mounted` + `isAuthenticated` are the

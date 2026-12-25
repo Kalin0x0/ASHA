@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryNotice, useAudit } from '@/components/audit-ui';
 import { Container, Loader2, Pencil, Plus, Server, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -55,6 +56,8 @@ const blankForm = {
 };
 
 export default function WorkspacesPage() {
+  const queryNotice = useQueryNotice(['workspaces']);
+  const ux=useAudit();
   const router = useRouter();
   const t = useTranslations('workspaces');
   const tc = useTranslations('common');
@@ -263,6 +266,7 @@ export default function WorkspacesPage() {
     }, 700);
   };
 
+  if (queryNotice) return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -300,6 +304,10 @@ export default function WorkspacesPage() {
       </div>
 
       <div className="grid-fill gap-4">
+        {!filtered.length && <div role="status" className="col-span-full rounded-xl border border-border p-8 text-center">
+          {workspaces.length ? <>{ux('noMatch')} “{query}” · {workspaces.length}
+          <Button className="ms-3" variant="secondary" onClick={()=>{setCategory('All'); setQuery('')}}>{ux('reset')}</Button></> : ux('empty')}
+        </div>}
         {filtered.map((ws) => (
           <WorkspaceCard
             key={ws.id}

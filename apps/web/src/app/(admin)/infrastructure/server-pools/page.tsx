@@ -1,5 +1,6 @@
 'use client';
 
+import {useAudit} from '@/components/audit-ui';
 import { Gauge, Loader2, Network, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -130,10 +131,10 @@ export default function ServerPoolsPage() {
             <p className="p-5 text-sm text-muted-foreground">{t('serverPools.empty')}</p>
           ) : (
             pools.map((p) => (
-              <div key={p.id}>
+              <div key={p.id} id={'pool-'+p.id} className="scroll-mt-24 target:ring-2 target:ring-gold-500">
                 <div className="flex items-center gap-3 px-5 py-3 text-sm">
                   <Network className="size-4 text-gold-300" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-sm:basis-1/2">
                     <p className="truncate font-medium">{p.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{t('serverPools.memberCount', { count: p._count?.members ?? 0 })}</p>
                   </div>
@@ -151,7 +152,7 @@ export default function ServerPoolsPage() {
                   <Button variant="secondary" size="sm" disabled={busyId === p.id} onClick={() => void onToggleAutoscale(p)}>
                     {p.autoscaleConfig ? t('serverPools.disableAs') : t('serverPools.enableAs')}
                   </Button>
-                  <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)}>
+                  <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onDelete(p.id)} aria-label={tc('actions.delete')}>
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
@@ -196,6 +197,7 @@ export default function ServerPoolsPage() {
 
 function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () => void }) {
   const t = useTranslations('infrastructure');
+  const ux=useAudit();
   const cfg = pool.autoscaleConfig!;
   const [mode, setMode] = useState(cfg.mode);
   const [minStandby, setMinStandby] = useState(cfg.minStandby);
@@ -203,7 +205,9 @@ function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () =
   const [perServer, setPerServer] = useState(cfg.perServerSessionLimit);
   const [saving, setSaving] = useState(false);
 
+  const invalid=![minStandby,maxInstances,perServer].every(Number.isSafeInteger)||minStandby<0||maxInstances<1||minStandby>maxInstances||perServer<1;
   const save = async () => {
+    if(invalid)return;
     setSaving(true);
     try {
       await upsertAutoscale(pool.id, {
@@ -249,7 +253,8 @@ function AutoscaleEditor({ pool, onSaved }: { pool: ApiServerPool; onSaved: () =
           <Input type="number" min={1} value={perServer} onChange={(e) => setPerServer(Number(e.target.value))} />
         </div>
       </div>
-      <Button size="sm" onClick={() => void save()} disabled={saving}>
+      <p role="status" className="text-sm">{invalid?ux('capacityError'):ux('capacity',{mode:t(`serverPools.modes.${mode}`),standby:minStandby,max:maxInstances,total:maxInstances*perServer})}</p>
+      <Button size="sm" onClick={() => void save()} disabled={saving || invalid}>
         {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Gauge className="size-3.5" />}
         {t('serverPools.editor.savePolicy')}
       </Button>

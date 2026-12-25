@@ -1,5 +1,6 @@
 'use client';
 
+import {useAudit} from '@/components/audit-ui';
 import { Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -216,6 +217,7 @@ function DesktopIcon({
   onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => void;
   onOpen: () => void;
 }) {
+  const ux=useAudit();
   const t = useTranslations('portal');
   return (
     <button
@@ -224,6 +226,7 @@ function DesktopIcon({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      aria-keyshortcuts="Enter Space"
       onDoubleClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -261,6 +264,9 @@ function DesktopIcon({
       <span className="pointer-events-none line-clamp-2 text-[11px] font-medium leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
         {ws.friendlyName}
       </span>
+      {selected && !dragging && !launching && <span
+       onPointerDown={e=>e.stopPropagation()} onClick={e=>{ e.stopPropagation(); onOpen(); }}
+       className="relative z-20 cursor-pointer whitespace-nowrap rounded-md bg-gold-500 px-2 py-1 text-[11px] font-semibold text-black">{ux('open')} ↵</span>}
     </button>
   );
 }

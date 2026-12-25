@@ -30,6 +30,12 @@ export class SessionsController {
     return this.sessions.list({ status });
   }
 
+  @RequirePermissions('SESSION_VIEW_ANY')
+  @Get('history')
+  history(@CurrentUser() user: AuthUser) {
+    return this.sessions.history(user.orgId);
+  }
+
   // The signed-in user's OWN sessions — the isolated portal list. Declared
   // before `:id` so "mine" isn't captured as a session id. Needs only
   // SESSION_VIEW (own), so a normal user (who lacks SESSION_VIEW_ANY) can see

@@ -1,5 +1,7 @@
 'use client';
 
+import {useConfirm} from '@/components/ui/confirm';
+import { useAudit } from '@/components/audit-ui';
 import { Container, Cpu, Loader2, MemoryStick, MonitorCog, Package, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -34,8 +36,10 @@ const SELECT =
   'h-8 rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-xs outline-none ring-gold-focus';
 
 export default function ImagesPage() {
+  const ux = useAudit();
   const t = useTranslations('workspaces.images');
   const tc = useTranslations('common');
+  const confirm = useConfirm();
   const images = useImages();
   const deleteImage = useDeleteImage();
   const reinstallImage = useReinstallImage();
@@ -83,6 +87,7 @@ export default function ImagesPage() {
   };
 
   const onReinstall = async (img: ManagedImage) => {
+    if(!await confirm({title:t('reinstall')+' · '+img.friendlyName,description:img.workspaces.map(w=>w.friendlyName).join(', ') || img.friendlyName}))return;
     setReinstallingId(img.id);
     try {
       await reinstallImage(img.id);
@@ -111,7 +116,7 @@ export default function ImagesPage() {
         className="sm:max-w-sm"
       />
 
-      {filtered.length === 0 ? (
+      {!filtered.length && query ? <button className="underline" onClick={()=>setQuery('')}>{ux('noMatch')} · {ux('reset')}</button> : filtered.length === 0 ? (
         <EmptyState icon={Package} title={t('emptyTitle')} description={t('emptyDescription')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -149,8 +154,8 @@ export default function ImagesPage() {
               </div>
 
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-subtle pt-3 text-sm">
-                <span className="text-muted-foreground">{t('pullPolicy')}</span>
-                <select
+                <span className="text-muted-foreground">{t('pullPolicy')}<small className="block">{ux('immediate')}</small></span>
+                <select aria-label={t('pullPolicy')+' · '+img.friendlyName} title={ux('immediate')}
                   className={SELECT}
                   value={img.pullPolicy}
                   onChange={(e) => void onPolicy(img.id, e.target.value as ManagedImage['pullPolicy'])}

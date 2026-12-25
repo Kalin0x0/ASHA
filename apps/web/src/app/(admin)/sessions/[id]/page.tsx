@@ -1,5 +1,11 @@
 'use client';
 
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { pauseSession, resumeSession } from '@/lib/api/endpoints';
+import { usePauseSession, useResumeSession } from '@/lib/hooks';
+import { sessionLanding } from '@/lib/nav';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { ArrowLeft, ExternalLink, Eye, Pause, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
@@ -31,6 +37,7 @@ import { formatDuration } from '@/lib/utils';
 const NO_SHARED_VIEW = new Set(['SSH']);
 
 export default function SessionDetailPage() {
+  const ux = useAudit();
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -38,6 +45,17 @@ export default function SessionDetailPage() {
   const router = useRouter();
   const { user } = useAuth();
   const session = useSession(params.id);
+  const notice = useQueryNotice(['session', params.id]);
+  const qc = useQueryClient();
+  const mockPause = usePauseSession();
+  const mockResume = useResumeSession();
+  const [changing, setChanging] = useState(false);
+  const backToList = () => {
+    const path = sessionLanding(user?.permissions, !isLive || !!user?.isSystemAdmin);
+    let previous='';
+    try {previous=sessionStorage.getItem('asha.monitor.query') ?? '';} catch { /* storage disabled */ }
+    router.push(path + (path === '/sessions/monitor' && previous.startsWith('?') ? previous : ''));
+  };
   const terminate = useTerminateSession();
   const startObservation = useStartObservation();
   const workspaces = useWorkspaces();
@@ -81,12 +99,13 @@ export default function SessionDetailPage() {
     }
   };
 
+  if (notice) return notice;
   if (!session) {
     return (
       <div className="flex flex-col items-center gap-4 py-24 text-center">
         <p className="font-display text-xl">{t('detail.notFoundTitle')}</p>
         <p className="text-sm text-muted-foreground">{t('detail.notFoundDescription')}</p>
-        <Button variant="secondary" onClick={() => router.push('/sessions/monitor')}>
+        <Button variant="secondary" onClick={() => backToList()}>
           <ArrowLeft className="size-4 rtl:rotate-180" /> {t('detail.backToSessions')}
         </Button>
       </div>
@@ -94,6 +113,25 @@ export default function SessionDetailPage() {
   }
 
   const usage = usageView(session);
+  const paused = session.status === 'PAUSED';
+  const canChange = !session.staged && !session.serverBacked && (paused || session.status === 'RUNNING' || session.status === 'DEGRADED') &&
+    (!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_LAUNCH'));
+  const changeState = async () => {
+    if (!canChange || changing) return;
+    setChanging(true);
+    try {
+      if (isLive) {
+        await (paused ? resumeSession : pauseSession)(session.id);
+        await Promise.all([['session',session.id],['sessions']].map(queryKey => qc.invalidateQueries({queryKey})));
+      } else {
+        (paused ? mockResume : mockPause)(session.id);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : ux('saveFailed'));
+    } finally {
+      setChanging(false);
+    }
+  };
 
   const onTerminate = async () => {
     if (
@@ -112,19 +150,19 @@ export default function SessionDetailPage() {
       return;
     }
     toast.success(t('detail.toastTerminated'));
-    router.push('/sessions/monitor');
+    backToList();
   };
 
   return (
     <div className="space-y-6">
       <button
-        onClick={() => router.push('/sessions/monitor')}
+        onClick={() => backToList()}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" /> {t('detail.breadcrumb')}
       </button>
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-3">
           <Monogram name={session.workspaceName} className="size-12" />
           <div>
@@ -135,20 +173,20 @@ export default function SessionDetailPage() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           {canWatch && (
-            <Button variant="secondary" size="sm" onClick={() => void watchLive()} title={t('detail.watchHint')}>
+            <Button className="col-span-2" size="sm" onClick={() => void watchLive()} title={t('detail.watchHint')}>
               <Eye className="size-4" /> {t('detail.watchLive')}
             </Button>
           )}
           <Button variant="secondary" size="sm" onClick={() => router.push(`/session/${session.id}`)}>
             <ExternalLink className="size-4" /> {t('detail.openViewer')}
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => toast(t('detail.toastPauseRequested'))}>
-            <Pause className="size-4" /> {t('detail.pause')}
-          </Button>
+          {canChange && <Button variant="secondary" size="sm" disabled={changing} onClick={() => void changeState()}>
+            <Pause className="size-4" /> {changing ? ux('saving') : paused ? ux('resume') : t('detail.pause')}
+          </Button>}
           <Button
-            variant="destructive"
+            className="col-span-2 mt-2 sm:mt-0 sm:ms-3" disabled={changing} variant="destructive"
             size="sm"
             onClick={() => void onTerminate()}
           >
@@ -191,7 +229,7 @@ export default function SessionDetailPage() {
               {/* HUD */}
               <div className="absolute start-3 top-3 flex items-center gap-2 rounded-md glass px-2.5 py-1 text-xs">
                 <span className="size-1.5 rounded-full bg-success animate-pulse-ring" />
-                {session.connectionType} · 1920×1080
+                {session.connectionType}
               </div>
               {canWatch && (
                 <div className="absolute end-3 bottom-3 inline-flex items-center gap-1.5 rounded-md border border-info/40 bg-info/10 px-2 py-1 text-[11px] font-medium text-info">

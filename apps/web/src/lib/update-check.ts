@@ -31,13 +31,11 @@ export function isNewer(a: string, b: string): boolean {
 
 // Optional update feed: a JSON document like { "version": "1.2.0", "notes": "…",
 // "url": "https://…", "date": "2026-…" }. Configure it per-deployment to point at
-// wherever you publish releases. Unset → the app reports "you're up to date".
+// wherever you publish releases. An unset feed has no confirmed latest version.
 const FEED_URL = process.env.NEXT_PUBLIC_UPDATE_FEED_URL;
 
 /**
- * Check for a newer Asha release. With no feed configured the running build is
- * the source of truth, so we report "up to date". When a feed is configured we
- * fetch it and compare its version to the running one.
+ * Compare versions only when a configured release feed provides a valid version.
  */
 export async function checkForUpdates(): Promise<UpdateStatus> {
   const current = CURRENT_VERSION;
@@ -47,7 +45,8 @@ export async function checkForUpdates(): Promise<UpdateStatus> {
   const res = await fetch(FEED_URL, { cache: 'no-store', headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error(`Update check failed (${res.status})`);
   const body = (await res.json()) as Record<string, unknown>;
-  const raw = body.version ?? body.latest ?? body.tag_name ?? current;
+  const raw = body.version ?? body.latest ?? body.tag_name;
+  if (typeof raw !== 'string' || !/^v?\d+\.\d+\.\d+([+-].+)?$/.test(raw)) throw new Error('Invalid release version');
   const latest = String(raw).replace(/^v/i, '');
   return {
     current,

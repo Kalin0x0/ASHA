@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useCopy } from '@/components/audit-ui';
 import { BookOpen, ExternalLink, FileJson, PlugZap, Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -15,6 +16,8 @@ const docsUrl = API_BASE_URL.replace(/\/v\d+$/, '').replace(/\/$/, '') + '/docs'
 const openapiUrl = `${docsUrl}-json`;
 
 export default function ApiDocsPage() {
+  const ux = useAudit();
+  const copy=useCopy();
   const t = useTranslations('developer');
   const tCommon = useTranslations('common');
   return (
@@ -78,9 +81,14 @@ export default function ApiDocsPage() {
       <Card elevation={1} className="overflow-hidden p-0">
         <div className="border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('apiDocs.embeddedExplorer')}</h2>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <code dir="ltr" className="break-all">{API_BASE_URL}</code>
+            <button className="underline" onClick={()=>void copy(API_BASE_URL,true)}>{ux('copy')}</button>
+            <a className="underline" target="_blank" rel="noreferrer" href={docsUrl}>{ux('open')} ↗</a>
+          </div>
         </div>
         {isLive ? (
-          <iframe src={docsUrl} title={t('apiDocs.iframeTitle')} className="h-[70vh] w-full bg-white" />
+          <iframe src={docsUrl} title={t('apiDocs.iframeTitle')} loading="lazy" className="hidden h-[70vh] w-full bg-white sm:block" />
         ) : (
           <EmptyState
             icon={PlugZap}

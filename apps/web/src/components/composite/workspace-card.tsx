@@ -62,21 +62,6 @@ export function WorkspaceCard({
 
   return (
     <div
-      role="button"
-      tabIndex={enabled ? 0 : -1}
-      aria-disabled={!enabled}
-      aria-label={
-        enabled
-          ? t('card.launchAria', { name: workspace.friendlyName })
-          : t('card.unavailableAria', { name: workspace.friendlyName })
-      }
-      onClick={launch}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && enabled) {
-          e.preventDefault();
-          launch();
-        }
-      }}
       className={cn(
         'group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-[var(--surface-1)] text-start transition-all duration-300 ring-gold-focus',
         enabled
@@ -84,6 +69,8 @@ export function WorkspaceCard({
           : 'cursor-not-allowed opacity-60',
       )}
     >
+      <button type="button" className="absolute inset-0 z-20 rounded-xl focus-visible:ring-inset ring-gold-focus" disabled={!enabled || launching} onClick={launch}
+        aria-label={t(enabled ? 'card.launchAria' : 'card.unavailableAria', { name: workspace.friendlyName })} />
       {/* ── Hero ────────────────────────────────────────────────────── */}
       <div className="relative flex h-32 items-center justify-center overflow-hidden">
 
@@ -141,7 +128,7 @@ export function WorkspaceCard({
         {thumbEntry && (
           <div className="on-dark absolute bottom-2 start-2 z-10 flex items-center gap-1 rounded-full bg-anthracite-950/70 px-2 py-0.5 backdrop-blur-sm">
             <Clock className="size-2.5 text-gold-300" />
-            <span className="text-[10px] font-medium text-gold-300 tabular-nums">
+            <span className="text-[12px] font-medium text-gold-300 tabular-nums">
               {format.relativeTime(new Date(thumbEntry.capturedAt), now)}
             </span>
           </div>
@@ -162,7 +149,7 @@ export function WorkspaceCard({
                 type="button"
                 onClick={(e) => e.stopPropagation()}
                 aria-label={t('card.actions')}
-                className="absolute end-2.5 top-2.5 z-30 flex size-8 items-center justify-center rounded-lg bg-anthracite-950/40 text-muted-foreground opacity-0 backdrop-blur transition-all hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 ring-gold-focus"
+                className="absolute end-2.5 top-2.5 z-30 flex size-8 items-center justify-center rounded-lg bg-anthracite-950/40 text-white opacity-100 backdrop-blur transition-all hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 ring-gold-focus"
               >
                 <MoreVertical className="size-4" />
               </button>
@@ -198,10 +185,10 @@ export function WorkspaceCard({
             aria-label={favorite ? t('card.removeFavorite') : t('card.addFavorite')}
             aria-pressed={favorite}
             className={cn(
-              'absolute end-2.5 top-2.5 z-10 flex size-8 items-center justify-center rounded-lg backdrop-blur transition-all duration-200 ring-gold-focus',
+              'absolute end-2.5 top-2.5 z-30 flex size-8 items-center justify-center rounded-lg backdrop-blur transition-all duration-200 ring-gold-focus',
               favorite
                 ? 'bg-anthracite-950/30 text-champagne-400 hover:text-champagne-300'
-                : 'text-muted-foreground/60 opacity-0 hover:bg-anthracite-950/30 hover:text-champagne-400 focus-visible:opacity-100 group-hover:opacity-100',
+                : 'bg-anthracite-950/40 text-white opacity-100 hover:bg-anthracite-950/30 hover:text-champagne-400 focus-visible:opacity-100 group-hover:opacity-100',
             )}
           >
             <Star
@@ -227,7 +214,7 @@ export function WorkspaceCard({
 
         {/* Launch-on-hover overlay (Kasm signature) */}
         {enabled ? (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/50 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/50 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
             <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-primary-foreground shadow-[0_8px_24px_-6px_rgb(var(--brand-rgb)/0.6)] transition-transform duration-200 group-hover:scale-105">
               {launching ? (
                 <>
@@ -242,7 +229,7 @@ export function WorkspaceCard({
             </span>
           </div>
         ) : (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/45">
+          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/45">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-anthracite-900/80 px-3 py-1 text-xs font-medium text-muted-foreground">
               <Lock className="size-3" /> {t('card.unavailable')}
             </span>
@@ -253,10 +240,10 @@ export function WorkspaceCard({
       {/* ── Metadata ───────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h3 dir="auto" className="min-w-0 truncate font-display text-base font-semibold leading-tight">
+          <h2 dir="auto" className="min-w-0 truncate font-display text-base font-semibold leading-tight">
             {workspace.friendlyName}
-          </h3>
-          <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+          </h2>
+          <span className="shrink-0 text-[12px] font-medium uppercase tracking-wider text-muted-foreground/60">
             {protocolLabel}
           </span>
         </div>

@@ -54,6 +54,22 @@ export default function SessionMonitorPage() {
 
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<SessionStatus | 'ALL'>('ALL');
+  const [restored,setRestored]=useState(false);
+  useEffect(()=>{
+    const params=new URLSearchParams(location.search);
+    setQuery(params.get('q')??'');
+    const active=params.get('status');
+    if(active==='RUNNING'||active==='DEGRADED')setStatus(active);
+    setRestored(true);
+  },[]);
+  useEffect(()=>{
+    if(!restored) return;
+    const params=new URLSearchParams();
+    if(query)params.set('q',query); if(status!=='ALL')params.set('status',status);
+    const suffix=params.size?'?'+params:'';
+    window.history.replaceState(null,'',location.pathname+suffix);
+    try {sessionStorage.setItem('asha.monitor.query',suffix)} catch { /* private browsing */ }
+  },[query,status,restored]);
   const [intervalMs, setIntervalMs] = useState<ObserveInterval>(DEFAULT_OBSERVE_INTERVAL);
   const [backgrounded, setBackgrounded] = useState(false);
   const [streamed, setStreamed] = useState<Record<string, ObservationSample>>({});
@@ -72,7 +88,7 @@ export default function SessionMonitorPage() {
     return () => document.removeEventListener('visibilitychange', sync);
   }, []);
 
-  const capturing = intervalMs > 0 && !backgrounded;
+  const capturing = restored && intervalMs > 0 && !backgrounded;
 
   // The wall opens its windows with SESSION_OBSERVE but draws its tiles from
   // the session list, which is SESSION_VIEW_ANY. Someone holding only the first
@@ -266,7 +282,7 @@ export default function SessionMonitorPage() {
         }
       />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="sticky top-0 z-20 flex flex-col gap-2 rounded-xl border border-border bg-card p-3 lg:flex-row lg:items-center">
         <Input
           placeholder={t('searchPlaceholder')}
           value={query}
@@ -292,7 +308,7 @@ export default function SessionMonitorPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 lg:ms-auto">
-          <span className="text-xs text-muted-foreground">{t('interval.label')}</span>
+          <span className="text-xs text-muted-foreground">{capturing ? t('sessionCount',{count:filtered.length})+' · ' : ''}{t('interval.label')}</span>
           {OBSERVE_INTERVALS.map((ms) => (
             <button
               key={ms}

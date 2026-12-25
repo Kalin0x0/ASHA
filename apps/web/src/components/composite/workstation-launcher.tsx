@@ -1,5 +1,6 @@
 'use client';
 
+import {useAudit,useQueryNotice} from '@/components/audit-ui';
 import { Search, SearchX, Sparkles, Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -28,6 +29,8 @@ export function WorkstationLauncher() {
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const router = useRouter();
+  const ux=useAudit();
+  const notice=useQueryNotice(['workspaces','launchable']);
   const workspaces = useLaunchableWorkspaces();
   const launch = useLaunchSession();
   const favorites = useFavorites();
@@ -250,7 +253,7 @@ export function WorkstationLauncher() {
             {/* Narrow viewports have no left rail → open sessions as a top strip. */}
             <OpenSessions orientation="horizontal" className="lg:hidden" />
 
-            {filtered.length === 0 ? (
+            {notice ?? (!enabledAll.length ? <p role="status" className="rounded-xl bg-card p-6">{ux('noAssigned')}</p> : filtered.length === 0 ? (
               <div className="flex flex-col items-center gap-4 py-24 text-center animate-fade-up">
                 <span className="flex size-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-1)] text-muted-foreground">
                   <SearchX className="size-6" aria-hidden />
@@ -305,7 +308,7 @@ export function WorkstationLauncher() {
                   </section>
                 )}
               </>
-            )}
+            ))}
           </div>
         </div>
       </div>
