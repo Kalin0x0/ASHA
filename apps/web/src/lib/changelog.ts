@@ -38,6 +38,37 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.3.35',
+    date: '2026-12-25',
+    title: {
+      en: 'The dock keeps to your favorites',
+      de: 'Das Dock hält sich an deine Favoriten',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'A favorite you remove now leaves the dock. Before, it only moved further back, because the dock filled up with every other workspace.',
+          de: 'Ein Favorit, den du entfernst, verschwindet jetzt aus dem Dock. Vorher rutschte er nur nach hinten, weil das Dock mit allen anderen Workspaces aufgefüllt wurde.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'The dock shows your favorites and the desktops you have running. Until you pick a first favorite it shows every workspace. The Launchpad always has all of them.',
+          de: 'Das Dock zeigt deine Favoriten und deine laufenden Desktops. Solange du noch nie einen Favoriten gewählt hast, zeigt es alle Workspaces. Im Launchpad findest du immer alle.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A favorite you remove no longer comes back when ASHA is open in a second tab.',
+          de: 'Ein entfernter Favorit kommt nicht mehr zurück, wenn ASHA in einem zweiten Tab offen ist.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.34',
     date: '2026-12-24',
     title: {
