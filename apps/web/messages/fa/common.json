@@ -255,6 +255,7 @@
     "remoteCredentials": "ورود",
     "remoteConnected": "متصل",
     "remoteDisconnected": "قطع شده",
-    "remoteError": "خطا"
+    "remoteError": "خطا",
+    "savedLimits": "هر دو سقف ذخیره می‌شوند. هنگام شروع فقط محدودیت «{mode}» اعمال می‌شود."
   }
 }

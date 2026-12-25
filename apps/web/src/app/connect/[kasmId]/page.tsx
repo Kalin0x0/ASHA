@@ -191,6 +191,9 @@ export default function ConnectPage() {
   const router = useRouter();
   const confirm = useConfirm();
   const t = useTranslations('viewer');
+  // Localized callbacks should not reconnect a live desktop on locale changes.
+  const viewerMessages = useRef(t);
+  useEffect(() => { viewerMessages.current = t; }, [t]);
   const kasmId = params?.kasmId ?? '';
   // View-only "watch" mode (admin monitoring): the stream renders but no
   // keyboard/mouse/clipboard input is forwarded, so the user isn't disturbed.
@@ -896,7 +899,7 @@ export default function ConnectPage() {
       setRequiredArgs(null);
       setErrMsg(
         status?.code === GUAC_STATUS_UNAUTHORIZED
-          ? t('connect.credentials.rejected')
+          ? viewerMessages.current('connect.credentials.rejected')
           : status?.message || 'The remote connection failed.',
       );
       setState('error');
@@ -1206,11 +1209,11 @@ export default function ConnectPage() {
           pendingPasteV = null;
         }
         if (imageTooLarge(image.size)) {
-          toast.error(t('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
+          toast.error(viewerMessages.current('connect.toasts.imageTooLarge', { mb: Math.round(MAX_CLIPBOARD_IMAGE_BYTES / (1024 * 1024)) }));
           return;
         }
         sendClipboardImageRef.current?.(image, image.type, {
-          onError: () => toast.error(t('connect.toasts.imageFailed')),
+          onError: () => toast.error(viewerMessages.current('connect.toasts.imageFailed')),
         });
         return;
       }
@@ -1287,8 +1290,9 @@ export default function ConnectPage() {
       if (refocusTimer) clearTimeout(refocusTimer);
       refocusTimer = setTimeout(focusSink, 0);
     };
+    const inputSink = sinkRef.current;
     if (!monitor) {
-      sinkRef.current?.addEventListener('blur', onSinkBlur);
+      inputSink?.addEventListener('blur', onSinkBlur);
       screen.addEventListener('mousedown', focusSink);
       focusSink();
     }
@@ -1316,7 +1320,7 @@ export default function ConnectPage() {
       document.removeEventListener('visibilitychange', syncFromLocal);
       document.removeEventListener('paste', onPaste);
       clearInterval(clipPoll);
-      sinkRef.current?.removeEventListener('blur', onSinkBlur);
+      inputSink?.removeEventListener('blur', onSinkBlur);
       screen.removeEventListener('mousedown', focusSink);
       focusSinkRef.current = null;
       if (refocusTimer) clearTimeout(refocusTimer);

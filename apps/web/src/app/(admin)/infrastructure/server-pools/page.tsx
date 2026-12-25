@@ -48,7 +48,7 @@ export default function ServerPoolsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();

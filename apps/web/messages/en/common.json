@@ -255,6 +255,7 @@
     "remoteCredentials": "Sign in",
     "remoteConnected": "Connected",
     "remoteDisconnected": "Disconnected",
-    "remoteError": "Error"
+    "remoteError": "Error",
+    "savedLimits": "Both limits are saved. At launch, only the limit for “{mode}” applies."
   }
 }

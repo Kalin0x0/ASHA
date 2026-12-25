@@ -36,7 +36,7 @@ export default function AutoScalePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();

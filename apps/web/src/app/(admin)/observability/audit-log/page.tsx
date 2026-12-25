@@ -1,9 +1,9 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import {useAuth} from '@/lib/api/auth-context';
-import {getUsers} from '@/lib/api/endpoints';
-import {useRef} from 'react';
+import { useAuth } from '@/lib/api/auth-context';
+import { getUsers } from '@/lib/api/endpoints';
+import { useRef } from 'react';
 import { useAudit, Notice } from '@/components/audit-ui';
 import { Loader2, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -23,27 +23,44 @@ export default function AuditLogPage() {
   const t = useTranslations('observability');
   const tCommon = useTranslations('common');
   const locale = useLocale();
-  const {user}=useAuth();
-  const {data:people=[]}=useQuery({queryKey:['users'],queryFn:getUsers,enabled:isLive&&!!(user?.isSystemAdmin||user?.permissions?.includes('USER_VIEW'))});
-  const names=new Map(people.map(person=>[person.id,person.displayName||person.username]));
+  const { user } = useAuth();
+  const { data: people = [] } = useQuery({
+    queryKey: ['users'],
+    queryFn: getUsers,
+    enabled: isLive && !!(user?.isSystemAdmin || user?.permissions?.includes('USER_VIEW')),
+  });
+  const names = new Map(people.map((person) => [person.id, person.displayName || person.username]));
   const [entries, setEntries] = useState<ApiAuditEntry[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(isLive);
   const [filter, setFilter] = useState('');
 
-  const version=useRef(0);
-  const [failed,setFailed]=useState(false);
-  const refresh=useCallback(async()=>{
-    if(!isLive) return;
-    const id=++version.current;
-    setLoading(true);setFailed(false);
-    try {const response=await getAuditLog(200, filter.trim()||undefined);if(version.current===id)setEntries(response);}
-    catch {if(version.current===id){setFailed(true);toast.error(t('auditLog.loadError'));}}
-    finally {if(version.current===id)setLoading(false);}
-  },[filter,t]);
-  useEffect(()=>{
-    const timer=setTimeout(()=>void refresh(),250);
-    return ()=>{clearTimeout(timer);version.current++;};
-  },[refresh]);
+  const requests = useRef({ version: 0 });
+  const [failed, setFailed] = useState(false);
+  const refresh = useCallback(async () => {
+    if (!isLive) return;
+    const id = ++requests.current.version;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const response = await getAuditLog(200, filter.trim() || undefined);
+      if (requests.current.version === id) setEntries(response);
+    } catch {
+      if (requests.current.version === id) {
+        setFailed(true);
+        toast.error(t('auditLog.loadError'));
+      }
+    } finally {
+      if (requests.current.version === id) setLoading(false);
+    }
+  }, [filter, t]);
+  useEffect(() => {
+    const pending = requests.current;
+    const timer = setTimeout(() => void refresh(), 250);
+    return () => {
+      clearTimeout(timer);
+      pending.version++;
+    };
+  }, [refresh]);
 
   return (
     <div className="space-y-6">
@@ -60,40 +77,72 @@ export default function AuditLogPage() {
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
-          {t('auditLog.liveOnlyNotice')}{' '}
-          <code className="code-chip text-xs">NEXT_PUBLIC_API_MODE=live</code>.
+          {t('auditLog.liveOnlyNotice')} <code className="code-chip text-xs">NEXT_PUBLIC_API_MODE=live</code>.
         </Card>
       )}
 
-      {failed && <Notice retry={()=>void refresh()}>{ux('failed')}</Notice>}
-      {entries.length>0&&<p className="text-sm">{new Date(entries[entries.length-1]!.createdAt).toLocaleString(locale)} – {new Date(entries[0]!.createdAt).toLocaleString(locale)} · {entries.length}</p>}
+      {failed && <Notice retry={() => void refresh()}>{ux('failed')}</Notice>}
+      {!loading && !failed && entries.length > 0 && (
+        <p className="text-sm">
+          {new Date(entries[entries.length - 1]!.createdAt).toLocaleString(locale)} –{' '}
+          {new Date(entries[0]!.createdAt).toLocaleString(locale)} · {entries.length}
+        </p>
+      )}
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border-subtle p-4">
           <Search className="size-4 text-muted-foreground" />
           <Input
             placeholder={t('auditLog.filterPlaceholder')}
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            aria-label={t('auditLog.filterPlaceholder')}
+            onChange={(e) => {
+              if (isLive) setLoading(true);
+              setFilter(e.target.value);
+            }}
             className="max-w-md"
           />
         </div>
         <div className="divide-y divide-border-subtle/60">
-          {loading?<Notice>{ux('loading')}</Notice>:failed?null:entries.length === 0 ? (
+          {loading ? (
+            <Notice>{ux('loading')}</Notice>
+          ) : failed ? null : entries.length === 0 ? (
             <EmptyState
               icon={ScrollText}
               title={isLive ? t('auditLog.noEntriesTitle') : t('auditLog.backendNotConnectedTitle')}
-              description={isLive ? t('auditLog.noEntriesDescription') : t('auditLog.backendNotConnectedDescription')}
+              description={
+                isLive ? t('auditLog.noEntriesDescription') : t('auditLog.backendNotConnectedDescription')
+              }
             />
           ) : (
             entries.map((e) => (
-              <div key={e.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
+              <div
+                key={e.id}
+                className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]"
+              >
                 <ScrollText className="size-4 shrink-0 text-gold-300" />
-                <Badge variant="outline" className="font-mono text-[11px]">{e.action}</Badge>
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {e.action}
+                </Badge>
                 <div className="min-w-[45%] flex-1 break-all">
-                  <p className="break-all font-medium">{ux('actor')} · <bdi>{(e.actorUserId && names.get(e.actorUserId))||e.actorUserId||e.actorApiKeyId||ux('unknown')}</bdi></p>
-                  {(e.targetId||e.targetType) && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{e.targetType||ux('details')}</summary><code dir="ltr">{e.targetId||'—'}</code></details>}
+                  <p className="break-all font-medium">
+                    {ux('actor')} ·{' '}
+                    <bdi>
+                      {(e.actorUserId && names.get(e.actorUserId)) ||
+                        e.actorUserId ||
+                        e.actorApiKeyId ||
+                        ux('unknown')}
+                    </bdi>
+                  </p>
+                  {(e.targetId || e.targetType) && (
+                    <details className="text-xs text-muted-foreground">
+                      <summary className="cursor-pointer">{e.targetType || ux('details')}</summary>
+                      <code dir="ltr">{e.targetId || '—'}</code>
+                    </details>
+                  )}
                 </div>
-                {e.ip && <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{e.ip}</span>}
+                {e.ip && (
+                  <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{e.ip}</span>
+                )}
                 <span className="shrink-0 text-xs text-muted-foreground tnum">
                   {new Date(e.createdAt).toLocaleString(locale)}
                 </span>

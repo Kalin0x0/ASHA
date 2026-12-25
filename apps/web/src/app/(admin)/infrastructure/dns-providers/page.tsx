@@ -82,7 +82,7 @@ export default function DNSProvidersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();

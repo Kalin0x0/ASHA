@@ -39,7 +39,7 @@ export default function MetricsPage() {
     } finally {
       if(req===seq.current)setLoading(false);
     }
-  }, [metric, hours]);
+  }, [metric, hours, t]);
 
   useEffect(() => {
     void refresh();

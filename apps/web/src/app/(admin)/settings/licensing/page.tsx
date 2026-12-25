@@ -25,7 +25,7 @@ export default function LicensingPage() {
   const [seats, setSeats] = useState(5);
   const [concurrent, setConcurrent] = useState(5);
 
-  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
+  const [loadState, setLoadState] = useState<LoadState>(isLive ? 'pending' : 'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -37,7 +37,7 @@ export default function LicensingPage() {
       if (u.concurrentSessions) setConcurrent(u.concurrentSessions);
       setLoadState('ready');
     } catch {
-      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
+      setLoadState((previous) => (previous === 'ready' || previous === 'stale' ? 'stale' : 'failed'));
       toast.error(t('licensing.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -49,7 +49,10 @@ export default function LicensingPage() {
   }, [refresh]);
 
   const onSave = async () => {
-    if(!Number.isInteger(concurrent)||!Number.isInteger(seats)||seats<1||concurrent<1){toast.error(ux('invalid'));return;}
+    if (!Number.isInteger(concurrent) || !Number.isInteger(seats) || seats < 1 || concurrent < 1) {
+      toast.error(ux('invalid'));
+      return;
+    }
     setSaving(true);
     try {
       await upsertLicense({ type, seats, concurrentSessions: concurrent });
@@ -62,23 +65,20 @@ export default function LicensingPage() {
     }
   };
 
-  const pct = (used: number, max: number | null) => (max && max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0);
+  const pct = (used: number, max: number | null) =>
+    max && max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
 
-  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
+  if (loadState === 'pending' || loadState === 'failed')
+    return <LoadNotice state={loadState} retry={() => void refresh()} />;
   return (
     <div className="space-y-6">
-      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
-      <PageHeader
-        title={t('licensing.title')}
-        description={t('licensing.description')}
-      />
+      {loadState === 'stale' && <LoadNotice state={loadState} retry={() => void refresh()} />}
+      <PageHeader title={t('licensing.title')} description={t('licensing.description')} />
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
           {t.rich('licensing.liveOnly', {
-            code: (chunks) => (
-              <code className="code-chip text-xs">{chunks}</code>
-            ),
+            code: (chunks) => <code className="code-chip text-xs">{chunks}</code>,
           })}
         </Card>
       )}
@@ -89,7 +89,13 @@ export default function LicensingPage() {
           value={usage?.licensed ? 1 : 0}
           icon={BadgeCheck}
           primary
-          format={() => (usage?.licensed ? (usage?.type ? t(`licensing.types.${usage.type}`) : t('licensing.licensed')) : t('licensing.community'))}
+          format={() =>
+            usage?.licensed
+              ? usage?.type
+                ? t(`licensing.types.${usage.type}`)
+                : t('licensing.licensed')
+              : t('licensing.community')
+          }
         />
         <StatCard label={t('licensing.stats.concurrentInUse')} value={usage?.usedConcurrent ?? 0} icon={Zap} />
         <StatCard label={t('licensing.stats.namedUsers')} value={usage?.usedSeats ?? 0} icon={Users} />
@@ -98,8 +104,18 @@ export default function LicensingPage() {
       {usage?.licensed && (
         <Card elevation={1} className="space-y-4 p-5">
           <h2 className="font-display text-lg font-medium">{t('licensing.utilization')}</h2>
-          <Meter label={t('licensing.meters.concurrent')} used={usage.usedConcurrent} max={usage.concurrentSessions} pct={pct(usage.usedConcurrent, usage.concurrentSessions)} />
-          <Meter label={t('licensing.meters.seats')} used={usage.usedSeats} max={usage.seats} pct={pct(usage.usedSeats, usage.seats)} />
+          <Meter
+            label={t('licensing.meters.concurrent')}
+            used={usage.usedConcurrent}
+            max={usage.concurrentSessions}
+            pct={pct(usage.usedConcurrent, usage.concurrentSessions)}
+          />
+          <Meter
+            label={t('licensing.meters.seats')}
+            used={usage.usedSeats}
+            max={usage.seats}
+            pct={pct(usage.usedSeats, usage.seats)}
+          />
         </Card>
       )}
 
@@ -113,30 +129,40 @@ export default function LicensingPage() {
           <p id="license-mode" className="text-xs text-muted-foreground">
             {t('licensing.fields.mode')}
           </p>
-          <div className="mt-1 flex gap-2" role="radiogroup" aria-labelledby="license-mode">
+          <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="license-mode">
             {(['CONCURRENT', 'NAMED_USER'] as const).map((m) => (
-              <button
+              <label
                 key={m}
-                type="button"
-                role="radio"
-                aria-checked={type === m}
-                aria-pressed={type===m} onClick={() => setType(m)}
                 className={cn(
-                  'min-h-9 rounded-md border px-3 py-1.5 text-xs transition-colors pointer-coarse:min-h-11',
+                  'relative inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 py-1.5 text-xs transition-colors focus-within:ring-2 focus-within:ring-ring pointer-coarse:min-h-11',
                   type === m
                     ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
                     : 'border-border-subtle text-muted-foreground hover:bg-secondary',
                 )}
               >
+                <input
+                  type="radio"
+                  name="license-mode"
+                  value={m}
+                  checked={type === m}
+                  onChange={() => setType(m)}
+                  className="sr-only"
+                />
                 {t(`licensing.types.${m}`)}
-              </button>
+              </label>
             ))}
           </div>
         </div>
 
-        <p className="rounded border border-border p-3 text-sm">{ux('preview')} · {t(`licensing.types.${type}`)}<br/>
-  {t('licensing.stats.concurrentInUse')} {usage?.usedConcurrent??'—'} / {concurrent} · {t('licensing.stats.namedUsers')} {usage?.usedSeats??'—'} / {seats}</p>
-  {/* Only the limit the chosen mode enforces; the toggle above used to change
+        <p className="rounded border border-border p-3 text-sm">
+          {ux('preview')} · {t(`licensing.types.${type}`)}
+          <br />
+          {t('licensing.stats.concurrentInUse')} {usage?.usedConcurrent ?? '—'} / {concurrent} ·{' '}
+          {t('licensing.stats.namedUsers')} {usage?.usedSeats ?? '—'} / {seats}
+          <br />
+          {ux('savedLimits', { mode: t(`licensing.types.${type}`) })}
+        </p>
+        {/* Only the limit the chosen mode enforces; the toggle above used to change
             nothing you could see. */}
         <div className="max-w-xs">
           {type === 'CONCURRENT' ? (
@@ -157,7 +183,13 @@ export default function LicensingPage() {
               <label htmlFor="license-seats" className="text-xs text-muted-foreground">
                 {t('licensing.fields.seats')}
               </label>
-              <Input id="license-seats" type="number" min={1} value={seats} onChange={(e) => setSeats(Number(e.target.value))} />
+              <Input
+                id="license-seats"
+                type="number"
+                min={1}
+                value={seats}
+                onChange={(e) => setSeats(Number(e.target.value))}
+              />
             </>
           )}
         </div>
@@ -185,7 +217,10 @@ function Meter({ label, used, max, pct }: { label: string; used: number; max: nu
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-anthracite-700">
         <div
-          className={cn('h-full rounded-full transition-all', pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-warning' : 'bg-gold-500')}
+          className={cn(
+            'h-full rounded-full transition-all',
+            pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-warning' : 'bg-gold-500',
+          )}
           style={{ width: `${pct}%` }}
         />
       </div>

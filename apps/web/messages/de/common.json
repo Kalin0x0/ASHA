@@ -255,6 +255,7 @@
     "remoteCredentials": "Anmeldung",
     "remoteConnected": "Verbunden",
     "remoteDisconnected": "Getrennt",
-    "remoteError": "Fehler"
+    "remoteError": "Fehler",
+    "savedLimits": "Beide Grenzwerte werden gespeichert. Beim Start gilt nur das Limit für „{mode}“."
   }
 }

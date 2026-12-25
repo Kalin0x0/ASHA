@@ -58,7 +58,7 @@ export default function LogForwardingPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();

@@ -60,7 +60,7 @@ export default function WebhooksPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
