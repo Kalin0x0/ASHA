@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Workspace } from '@/lib/types';
 
+const STORAGE_KEY = 'asha-favorites';
+
 interface FavoritesState {
   /** Ordered list of favorited workspace IDs (order is user-controlled). */
   ids: string[];
@@ -37,9 +39,17 @@ export const useFavorites = create<FavoritesState>()(
       remove: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id), chosen: true })),
       reorder: (ids) => set({ ids, chosen: true }),
     }),
-    { name: 'asha-favorites' },
+    { name: STORAGE_KEY },
   ),
 );
+
+// Every tab keeps its own copy. One that missed a change would write the old
+// list back on its next star, and the favorite removed elsewhere would return.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) void useFavorites.persist.rehydrate();
+  });
+}
 
 /** Resolve favorite IDs to items, preserving the stored (user) order. */
 export function orderByFavorites<T extends { id: string }>(items: T[], ids: string[]): T[] {
