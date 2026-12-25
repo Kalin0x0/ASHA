@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useMemo, useRef } from 'react';
 import { AppIcon } from '@/components/composite/app-icon';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
-import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
+import { dockWorkspaces, useFavorites } from '@/lib/favorites-store';
 import type { SessionRow, Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -19,9 +19,9 @@ const REACH = 150;
 const MAX_ICONS = 14;
 
 /**
- * The macOS-style dock: the user's workspaces as magnifying icons (favorites
- * first), gold running-dots for workspaces with a live session, a launch
- * bounce, and a Launchpad tile at the end.
+ * The macOS-style dock: favorites and running workspaces as magnifying icons,
+ * gold running-dots for workspaces with a live session, a launch bounce, and a
+ * Launchpad tile at the end.
  */
 export function Dock({
   workspaces,
@@ -43,18 +43,11 @@ export function Dock({
   const favorites = useFavorites();
   const mouseX = useMotionValue(Infinity);
 
-  const items = useMemo(() => {
-    const enabled = workspaces
-      .filter((w) => w.enabled)
-      .sort((a, b) => a.friendlyName.localeCompare(b.friendlyName));
-    // orderByFavorites returns ONLY the favorited items (in the user's saved
-    // order); float those to the front, then the rest, then cap the dock length.
-    const favs = orderByFavorites(enabled, favorites.ids);
-    const rest = enabled.filter((w) => !favorites.ids.includes(w.id));
-    return [...favs, ...rest].slice(0, MAX_ICONS);
-  }, [workspaces, favorites.ids]);
-
   const runningNames = useMemo(() => new Set(sessions.map((s) => s.workspaceName)), [sessions]);
+  const items = useMemo(
+    () => dockWorkspaces(workspaces, favorites, runningNames).slice(0, MAX_ICONS),
+    [workspaces, favorites, runningNames],
+  );
 
   return (
     <nav
@@ -95,7 +88,9 @@ export function Dock({
         ))}
 
         {/* Divider + Launchpad */}
-        <span aria-hidden className="mx-1 mb-1 h-10 w-px shrink-0 self-end bg-border-subtle" />
+        {items.length > 0 && (
+          <span aria-hidden className="mx-1 mb-1 h-10 w-px shrink-0 self-end bg-border-subtle" />
+        )}
         <DockItem
           mouseX={mouseX}
           label={t('desktop.dock.launchpad')}

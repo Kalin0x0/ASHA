@@ -2,10 +2,13 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { Workspace } from '@/lib/types';
 
 interface FavoritesState {
   /** Ordered list of favorited workspace IDs (order is user-controlled). */
   ids: string[];
+  /** Whether the user has ever changed their favorites. An empty list is then their choice. */
+  chosen: boolean;
   isFavorite: (id: string) => boolean;
   toggle: (id: string) => void;
   add: (id: string) => void;
@@ -23,14 +26,16 @@ export const useFavorites = create<FavoritesState>()(
   persist(
     (set, get) => ({
       ids: [],
+      chosen: false,
       isFavorite: (id) => get().ids.includes(id),
       toggle: (id) =>
         set((s) => ({
           ids: s.ids.includes(id) ? s.ids.filter((x) => x !== id) : [...s.ids, id],
+          chosen: true,
         })),
-      add: (id) => set((s) => (s.ids.includes(id) ? s : { ids: [...s.ids, id] })),
-      remove: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id) })),
-      reorder: (ids) => set({ ids }),
+      add: (id) => set((s) => (s.ids.includes(id) ? s : { ids: [...s.ids, id], chosen: true })),
+      remove: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id), chosen: true })),
+      reorder: (ids) => set({ ids, chosen: true }),
     }),
     { name: 'asha-favorites' },
   ),
@@ -40,4 +45,22 @@ export const useFavorites = create<FavoritesState>()(
 export function orderByFavorites<T extends { id: string }>(items: T[], ids: string[]): T[] {
   const byId = new Map(items.map((i) => [i.id, i]));
   return ids.map((id) => byId.get(id)).filter((x): x is T => Boolean(x));
+}
+
+/**
+ * What the dock shows: the favorites in the user's order, then running
+ * workspaces that aren't favorites. Someone who never picked one gets every
+ * workspace, so a first visit doesn't start with an empty dock.
+ */
+export function dockWorkspaces(
+  workspaces: Workspace[],
+  favorites: { ids: string[]; chosen: boolean },
+  runningNames: Set<string>,
+): Workspace[] {
+  const enabled = workspaces
+    .filter((w) => w.enabled)
+    .sort((a, b) => a.friendlyName.localeCompare(b.friendlyName));
+  const favs = orderByFavorites(enabled, favorites.ids);
+  if (!favorites.chosen && favs.length === 0) return enabled;
+  return [...favs, ...enabled.filter((w) => !favs.includes(w) && runningNames.has(w.friendlyName))];
 }
