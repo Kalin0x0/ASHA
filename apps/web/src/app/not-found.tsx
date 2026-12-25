@@ -1,3 +1,8 @@
+'use client';
+import {usePathname} from 'next/navigation';
+import {useAuth} from '@/lib/api/auth-context';
+import {landingPage} from '@/lib/nav';
+import {useAudit} from '@/components/audit-ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { AuroraBackground } from '@/components/decor/aurora-background';
@@ -5,6 +10,10 @@ import { AshaMark } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
 
 export default function NotFound() {
+  const {user}=useAuth();
+  const path=usePathname();
+  const ux=useAudit();
+  const back=landingPage(user?.permissions,!!user?.isSystemAdmin);
   const t = useTranslations('shell.notFound');
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-hidden px-4 text-center">
@@ -16,8 +25,8 @@ export default function NotFound() {
           <h1 className="font-display text-2xl font-medium">{t('title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('description')}</p>
         </div>
-        <Button asChild>
-          <Link href="/">ASHA</Link>
+        <code dir="ltr" className="max-w-full break-all">{path}</code><Button asChild>
+          <Link href={back}>{back==='/'?ux('return'):ux('adminBack')}</Link>
         </Button>
       </div>
     </div>

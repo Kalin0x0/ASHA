@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { Bug, CheckCircle2, Search, ShieldAlert, Zap } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -23,6 +23,7 @@ const STATUS_FILTERS: (BugStatus | 'ALL' | 'ACTIVE')[] = ['ACTIVE', 'ALL', 'OPEN
 const ACTIVE: BugStatus[] = ['OPEN', 'TRIAGED', 'IN_PROGRESS'];
 
 export default function BugReportsPage() {
+  const queryNotice=useQueryNotice(['bug-reports']);
   const ux = useAudit();
   const t = useTranslations('support.page');
   const tStatus = useTranslations('support.status');
@@ -53,6 +54,7 @@ export default function BugReportsPage() {
   const fmtRel = (iso: string) =>
     hydrated ? new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />

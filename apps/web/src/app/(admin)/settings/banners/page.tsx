@@ -1,7 +1,7 @@
 'use client';
 
 import {useGroups,useWorkspaces,useUsers} from '@/lib/hooks';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Flag, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -41,12 +41,15 @@ export default function BannersPage() {
   const [opacity, setOpacity] = useState(0.15);
   const [saving, setSaving] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setBanners(await getBanners());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('banners.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -107,8 +110,10 @@ export default function BannersPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('banners.title')}
         description={t('banners.description')}

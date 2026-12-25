@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Filter, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -35,12 +35,15 @@ export default function WebFilteringPage() {
   const [blocked, setBlocked] = useState<string[]>(['ads', 'malware', 'phishing']);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setFilters(await getWebFilters());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('webFiltering.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -100,8 +103,10 @@ export default function WebFilteringPage() {
   const blockedCount = (f: ApiWebFilter) =>
     Object.values(f.categories ?? {}).filter(Boolean).length;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('webFiltering.title')}
         description={t('webFiltering.description')}

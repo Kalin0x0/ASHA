@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { AlertTriangle, Layers, Loader2, Minus, Plus, Trash2, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -89,6 +89,7 @@ export default function StagingPage() {
   const [desired, setDesired] = useState(1);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -99,7 +100,9 @@ export default function StagingPage() {
       setZones(zs);
       if (!workspaceId && ws.length > 0) setWorkspaceId(ws[0]!.id);
       if (!zoneId && zs.length > 0) setZoneId(zs[0]!.id);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('staging.toastLoadFailed'));
     } finally {
       setLoading(false);
@@ -180,8 +183,10 @@ export default function StagingPage() {
   const wsName = (s: ApiStaging) => s.workspace?.friendlyName || s.workspace?.name || s.workspaceId;
   const zoneName = (id: string) => zones.find((z) => z.id === id)?.name ?? id;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('staging.title')}
         description={t('staging.description')}

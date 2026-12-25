@@ -61,7 +61,7 @@ export default function DatabasePage() {
 
   const lastOk = backups.find((b) => b.status === 'completed');
 
-  if (failed) return <Notice retry={()=>void refresh()}>{ux('failed')}</Notice>;
+  if (failed) return <Notice retry={()=>void refresh()}>{ux('failed')} · {t('database.stats.lastBackup')} · {lastOk ? new Date(lastOk.createdAt).toLocaleString(locale) : ux('unknown')}</Notice>;
   if (isLive && loading) return <Notice>{ux('loading')}</Notice>;
   return (
     <div className="space-y-6">
@@ -86,6 +86,7 @@ export default function DatabasePage() {
         </Card>
       )}
 
+      {lastOk&&<p>{t('database.stats.lastBackup')} · {new Date(lastOk.createdAt).toLocaleString(locale)}</p>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('database.stats.backups')} value={backups.length} icon={DatabaseBackup} primary />
         <StatCard

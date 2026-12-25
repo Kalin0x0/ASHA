@@ -143,7 +143,7 @@ function Assignments() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)]">
         {/* ── Left: pick the subject ─────────────────────────────────────── */}
-        <Card className="flex max-h-[42vh] lg:max-h-[70vh] flex-col p-0">
+        <Card className={cn("flex max-h-[42vh] lg:max-h-[70vh] flex-col p-0",selected&&"max-lg:max-h-[26vh]")}>
           <div className="border-b border-border-subtle p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

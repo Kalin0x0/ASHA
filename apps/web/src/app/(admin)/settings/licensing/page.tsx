@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { BadgeCheck, Loader2, Save, Users, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ export default function LicensingPage() {
   const [seats, setSeats] = useState(5);
   const [concurrent, setConcurrent] = useState(5);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -34,7 +35,9 @@ export default function LicensingPage() {
       if (u.type) setType(u.type);
       if (u.seats) setSeats(u.seats);
       if (u.concurrentSessions) setConcurrent(u.concurrentSessions);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('licensing.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -61,8 +64,10 @@ export default function LicensingPage() {
 
   const pct = (used: number, max: number | null) => (max && max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0);
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('licensing.title')}
         description={t('licensing.description')}

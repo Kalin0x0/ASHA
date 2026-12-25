@@ -1,5 +1,6 @@
 'use client';
 
+import {LoadNotice,type LoadState} from '@/components/audit-ui';
 import { useAuth } from '@/lib/api/auth-context';
 import {canAccessRoute} from '@/lib/nav';
 import { Gauge, Loader2, Network } from 'lucide-react';
@@ -22,12 +23,15 @@ export default function AutoScalePage() {
   const [pools, setPools] = useState<ApiServerPool[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setPools(await getPools());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('autoscale.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -40,8 +44,10 @@ export default function AutoScalePage() {
 
   const autoscaled = pools.filter((p) => p.autoscaleConfig);
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('autoscale.title')}
         description={t('autoscale.description')}

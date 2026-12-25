@@ -114,7 +114,12 @@ export default function SessionDetailPage() {
 
   const usage = usageView(session);
   const paused = session.status === 'PAUSED';
-  const canChange = !session.staged && !session.serverBacked && (paused || session.status === 'RUNNING' || session.status === 'DEGRADED') &&
+  const own=!!user && user.id===session.user.id;
+  const canOpen=(!isLive||own||user?.isSystemAdmin) && !session.staged && !['ERROR','DESTROYED','TERMINATING'].includes(session.status);
+  const viewer=session.serverBacked?'/connect/'+encodeURIComponent(session.kasmId):'/session/'+encodeURIComponent(session.id);
+  const mayEnd=(!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_TERMINATE_ANY') || (own && user?.permissions?.includes('SESSION_TERMINATE_OWN'))) &&
+    !['ERROR','DESTROYED','TERMINATING'].includes(session.status);
+  const canChange = canOpen && !session.staged && !session.serverBacked && (paused || session.status === 'RUNNING' || session.status === 'DEGRADED') &&
     (!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_LAUNCH'));
   const changeState = async () => {
     if (!canChange || changing) return;
@@ -179,19 +184,19 @@ export default function SessionDetailPage() {
               <Eye className="size-4" /> {t('detail.watchLive')}
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={() => router.push(`/session/${session.id}`)}>
+          {canOpen && <Button variant="secondary" size="sm" onClick={() => router.push(viewer)}>
             <ExternalLink className="size-4" /> {t('detail.openViewer')}
-          </Button>
+          </Button>}
           {canChange && <Button variant="secondary" size="sm" disabled={changing} onClick={() => void changeState()}>
             <Pause className="size-4" /> {changing ? ux('saving') : paused ? ux('resume') : t('detail.pause')}
           </Button>}
-          <Button
+          {mayEnd && <Button
             className="col-span-2 mt-2 sm:mt-0 sm:ms-3" disabled={changing} variant="destructive"
             size="sm"
             onClick={() => void onTerminate()}
           >
             <XCircle className="size-4" /> {tc('actions.terminate')}
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -200,7 +205,7 @@ export default function SessionDetailPage() {
         <Card elevation={1} className="group relative overflow-hidden xl:col-span-2">
           <button
             type="button"
-            onClick={canWatch ? () => void watchLive() : () => router.push(`/session/${session.id}`)}
+            disabled={!canOpen && !canWatch} onClick={canWatch ? () => void watchLive() : () => router.push(viewer)}
             className="block w-full text-start ring-gold-focus"
             aria-label={canWatch ? t('detail.watchLive') : t('detail.openViewer')}
           >

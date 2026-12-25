@@ -10,7 +10,7 @@ import {
 } from '@asha/rbac';
 import { Check, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/composite/page-header';
 import { StatCard } from '@/components/composite/stat-card';
 import { Card } from '@/components/ui/card';
@@ -27,6 +27,9 @@ export default function RolesPage() {
   const ux = useAudit();
   const [first,setFirst]=useState('');
   const [second,setSecond]=useState('');
+  useEffect(()=>{
+    if(window.matchMedia('(max-width: 640px)').matches) setFirst(ROLES[0]?.name??'');
+  },[]);
   const shown=ROLES.filter(role=>!first||role.name===first||role.name===second);
   const t = useTranslations('access');
 
@@ -62,10 +65,10 @@ export default function RolesPage() {
           </select></label>}
         </div>
         <div tabIndex={0} role="region" aria-label={t('roles.title')} className="permission-grid max-h-[65dvh] overflow-auto">
-          <table className="w-full text-sm">
+          <table className={first?'w-full table-fixed text-sm':'w-full text-sm'}>
             <thead>
               <tr className="table-head">
-                <th className="px-5 py-3 font-medium">{t('roles.table.permission')}</th>
+                <th className="w-[44%] px-3 py-3 font-medium">{t('roles.table.permission')}</th>
                 {shown.map((r) => (
                   <th key={r.name} className="px-4 py-3 text-center font-medium">
                     {t(`roles.roleNames.${r.name}`)}

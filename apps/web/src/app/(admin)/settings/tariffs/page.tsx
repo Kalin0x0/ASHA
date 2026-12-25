@@ -1,7 +1,7 @@
 'use client';
 
 import {useConfirm} from '@/components/ui/confirm';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Gauge, Loader2, Plus, Save, Star, Timer, Trash2, UserCog, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -53,6 +53,7 @@ export default function TariffsPage() {
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<UpsertTariffInput>(emptyDraft());
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -62,7 +63,9 @@ export default function TariffsPage() {
       setAssignments(as);
       setUsers(us);
       setGroups(gs);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('tariffs.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -109,8 +112,10 @@ export default function TariffsPage() {
 
   const defaultTariff = tariffs.find((x) => x.isDefault);
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader title={t('tariffs.title')} description={t('tariffs.description')} />
 
       {!isLive && (

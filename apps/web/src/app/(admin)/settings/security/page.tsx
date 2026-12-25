@@ -1,7 +1,7 @@
 'use client';
 
 import {useAuth} from '@/lib/api/auth-context';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Fingerprint, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -35,12 +35,15 @@ export default function SecurityPage() {
   const [deviceName, setDeviceName] = useState('');
   const [enrolling, setEnrolling] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setPasskeys(await getPasskeys());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('security.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -83,8 +86,10 @@ export default function SecurityPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('security.title')} titleAside={<span className="text-sm">{ux('useAccount')} · {user?.email}</span>}
         description={t('security.description')}

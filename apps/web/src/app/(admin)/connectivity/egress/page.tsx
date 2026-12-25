@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Copy, DoorOpen, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -38,12 +38,15 @@ export default function EgressPage() {
   const [endpoint, setEndpoint] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setGateways(await getEgressGateways());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('egress.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -115,8 +118,10 @@ export default function EgressPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('egress.title')}
         description={t('egress.description')}
@@ -175,7 +180,7 @@ export default function EgressPage() {
       </Card>
 
       <Card elevation={1} className="space-y-4 p-5">
-        <h2 className="font-display text-lg font-medium">{t('egress.addTitle')}</h2>
+        <h2 className="font-display text-lg font-medium">{t('egress.addTitle')} · {t(`egress.providers.${provider}`)}</h2>
         <div className="flex flex-wrap gap-2">
           {PROVIDERS.map((p) => (
             <button

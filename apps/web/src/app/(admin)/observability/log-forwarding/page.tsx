@@ -1,7 +1,7 @@
 'use client';
 
 import {getFluentBitConfig} from '@/lib/api/endpoints';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -44,12 +44,15 @@ export default function LogForwardingPage() {
   const [endpoint, setEndpoint] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setForwarders(await getLogForwarders());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('logForwarding.loadError'));
     } finally {
       setLoading(false);
@@ -116,8 +119,10 @@ export default function LogForwardingPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('logForwarding.title')}
         description={t('logForwarding.description')}
@@ -189,7 +194,7 @@ export default function LogForwardingPage() {
             <Input placeholder="prod-loki" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <Label>{t('logForwarding.endpointUrl')}</Label>
+            <Label>{t('logForwarding.endpointUrl')} · {TYPES.find(opt=>opt.key===type)?.label}</Label>
             <Input dir="ltr" aria-invalid={!!endpoint&&!valid} placeholder={examples[type]} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
           </div>
         </div>

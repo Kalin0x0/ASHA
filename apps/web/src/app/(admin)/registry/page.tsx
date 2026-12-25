@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { useEffect } from 'react';
 import {
   BadgeCheck,
@@ -45,6 +46,7 @@ function gib(sizeMb?: number): string {
 }
 
 export default function RegistryPage() {
+  const ux = useAudit();
   const t = useTranslations('workspaces.registry');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -58,12 +60,15 @@ export default function RegistryPage() {
   const uninstallEntry = useUninstallEntry();
 
   const [tab, setTab] = useState<Tab>('available');
+  const queryNotice=useQueryNotice([tab==='registries'?'registries':'marketplace']);
   useEffect(()=>{
     const sync=()=>{ const v=new URLSearchParams(location.search).get('tab');setTab(v==='installed'||v==='registries'?v:'available'); };
     sync(); addEventListener('popstate',sync);return ()=>removeEventListener('popstate',sync);
   },[]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
+  const [limit,setLimit]=useState(12);
+  useEffect(()=>setLimit(12),[tab,query,category]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [newName, setNewName] = useState('');
@@ -205,6 +210,7 @@ export default function RegistryPage() {
     { key: 'registries', label: t('tabs.registries'), count: registries.length },
   ];
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />
@@ -281,11 +287,11 @@ export default function RegistryPage() {
 
           {visible.length === 0 ? (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              {tab === 'installed' ? t('installedEmpty') : t('availableEmpty')}
+              {query||category!=='All'?<button className="underline" onClick={()=>{setQuery('');setCategory('All')}}>{ux('noMatch')} · {ux('reset')}</button>:tab==='installed'?t('installedEmpty'):ux('empty')}
             </p>
           ) : (
             <div className="grid-fill gap-4">
-              {visible.map((entry) => (
+              {visible.slice(0,limit).map((entry) => (
                 <ImageCard
                   key={entry.id}
                   entry={entry}
@@ -301,6 +307,7 @@ export default function RegistryPage() {
                   sourceLabel={t('card.source')}
                 />
               ))}
+              {visible.length>limit && <Button className="col-span-full" variant="secondary" onClick={()=>setLimit(n=>n+12)}>{ux('more')} · {limit} / {visible.length}</Button>}
             </div>
           )}
         </>

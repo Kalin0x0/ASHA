@@ -1201,3 +1201,11 @@
   .asha-admin :is(.flex,.grid) > * {min-width:0;}
   .asha-admin .grid-fill {grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));}
 }
+
+.permission-grid {position:relative; isolation:isolate; max-height:65dvh; overflow:auto; contain:paint;}
+.permission-grid tr {position:static;}
+.permission-grid :is(th,td) {white-space:normal; overflow-wrap:anywhere;}
+@media (max-width:640px) {
+  .permission-grid :is(th,td) {padding-inline:.5rem;}
+  .permission-grid th {font-size:.68rem;letter-spacing:.025em;}
+}

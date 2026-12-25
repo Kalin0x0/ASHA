@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cable, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -34,12 +34,15 @@ export default function ConnectionProxiesPage() {
   const [port, setPort] = useState(4822);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setProxies(await getConnectionProxies());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('proxies.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -95,8 +98,10 @@ export default function ConnectionProxiesPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('proxies.title')}
         description={t('proxies.description')}
@@ -158,7 +163,7 @@ export default function ConnectionProxiesPage() {
           </div>
           <div>
             <Label>{t('proxies.form.host')}</Label>
-            <Input placeholder="guacd.internal" value={host} onChange={(e) => setHost(e.target.value)} />
+            <p className="mb-1 text-xs">{ux('guacd')}</p><Input dir="ltr" placeholder="guacd.internal"  value={host} onChange={(e) => setHost(e.target.value)} />
           </div>
           <div>
             <Label>{t('proxies.form.port')}</Label>

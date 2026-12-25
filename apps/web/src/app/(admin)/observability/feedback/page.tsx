@@ -1,5 +1,6 @@
 'use client';
 
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { Bot, Bug, ExternalLink, Loader2, MessageSquarePlus, MessageSquareWarning, Send, Trash2, User } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -33,6 +34,8 @@ const SELECT =
   'h-8 rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-xs outline-none ring-gold-focus';
 
 export default function FeedbackTriagePage() {
+  const queryNotice=useQueryNotice(['feedback', 'all']);
+  const ux = useAudit();
   const t = useTranslations('feedback');
   const items = useFeedback();
   const users = useUsers();
@@ -59,20 +62,20 @@ export default function FeedbackTriagePage() {
     return c;
   }, [items]);
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('triage.title')} description={t('triage.description')} />
 
-      <Card elevation={1} className="flex items-start gap-3 p-4">
-        <Bot className="mt-0.5 size-5 shrink-0 text-gold-300" />
-        <p className="text-sm text-muted-foreground">{t('triage.memoryNote')}</p>
-      </Card>
+      <details className="rounded-lg border border-border p-3 text-sm"><summary className="cursor-pointer"><Bot className="inline size-4"/> {ux('details')}</summary>
+        <p className="mt-2 text-muted-foreground">{t('triage.memoryNote')}</p>
+      </details>
 
       <div className="flex flex-wrap gap-1.5">
         {(['ALL', ...STATUSES] as const).map((s) => (
           <button
             key={s}
-            onClick={() => setFilter(s)}
+            aria-pressed={filter===s} onClick={() => setFilter(s)}
             className={cn(
               'rounded-full border px-3 py-1 text-xs font-medium transition-colors ring-gold-focus',
               filter === s

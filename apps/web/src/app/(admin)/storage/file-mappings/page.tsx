@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { FileCog, Home, Loader2, Package, Plus, Shield, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -23,6 +23,7 @@ const TARGETS = ['CONTAINER', 'WINDOWS'] as const;
 const SCOPES = ['USER', 'GROUP', 'WORKSPACE'] as const;
 
 export default function FileMappingsPage() {
+  const queryNotice=useQueryNotice(['storage', 'files']);
   const ux = useAudit();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
@@ -92,6 +93,7 @@ export default function FileMappingsPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader

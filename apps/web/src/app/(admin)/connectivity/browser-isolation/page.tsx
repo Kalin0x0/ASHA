@@ -1,5 +1,6 @@
 'use client';
 
+import {LoadNotice,type LoadState} from '@/components/audit-ui';
 import {useQuery} from '@tanstack/react-query';
 import {getEgressGateways} from '@/lib/api/endpoints';
 import { Loader2, Plus, ShieldHalf, Trash2 } from 'lucide-react';
@@ -34,12 +35,15 @@ export default function BrowserIsolationPage() {
   const [forwardProxy, setForwardProxy] = useState('');
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setConfigs(await getBrowserIsolation());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('browserIsolation.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -93,8 +97,10 @@ export default function BrowserIsolationPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('browserIsolation.title')}
         description={t('browserIsolation.description')}

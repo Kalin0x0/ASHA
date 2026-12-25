@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit, useCopy } from '@/components/audit-ui';
+import { useAudit, useCopy, useQueryNotice } from '@/components/audit-ui';
 import { Database, HardDrive, Loader2, Lock, Package, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -20,6 +20,7 @@ import {
 } from '@/lib/hooks.storage';
 
 export default function VolumeMappingsPage() {
+  const queryNotice=useQueryNotice(['storage', 'volumes']);
   const ux = useAudit();
   const copy=useCopy();
   const t = useTranslations('storage');
@@ -63,6 +64,7 @@ export default function VolumeMappingsPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader

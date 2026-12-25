@@ -1,5 +1,8 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
+import {useAuth} from '@/lib/api/auth-context';
+import {getUsers} from '@/lib/api/endpoints';
 import {useRef} from 'react';
 import { useAudit, Notice } from '@/components/audit-ui';
 import { Loader2, RefreshCw, ScrollText, Search } from 'lucide-react';
@@ -20,6 +23,9 @@ export default function AuditLogPage() {
   const t = useTranslations('observability');
   const tCommon = useTranslations('common');
   const locale = useLocale();
+  const {user}=useAuth();
+  const {data:people=[]}=useQuery({queryKey:['users'],queryFn:getUsers,enabled:isLive&&!!(user?.isSystemAdmin||user?.permissions?.includes('USER_VIEW'))});
+  const names=new Map(people.map(person=>[person.id,person.displayName||person.username]));
   const [entries, setEntries] = useState<ApiAuditEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('');
@@ -60,6 +66,7 @@ export default function AuditLogPage() {
       )}
 
       {failed && <Notice retry={()=>void refresh()}>{ux('failed')}</Notice>}
+      {entries.length>0&&<p className="text-sm">{new Date(entries[entries.length-1]!.createdAt).toLocaleString(locale)} – {new Date(entries[0]!.createdAt).toLocaleString(locale)} · {entries.length}</p>}
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center gap-2 border-b border-border-subtle p-4">
           <Search className="size-4 text-muted-foreground" />
@@ -71,7 +78,7 @@ export default function AuditLogPage() {
           />
         </div>
         <div className="divide-y divide-border-subtle/60">
-          {entries.length === 0 ? (
+          {loading?<Notice>{ux('loading')}</Notice>:failed?null:entries.length === 0 ? (
             <EmptyState
               icon={ScrollText}
               title={isLive ? t('auditLog.noEntriesTitle') : t('auditLog.backendNotConnectedTitle')}
@@ -83,7 +90,7 @@ export default function AuditLogPage() {
                 <ScrollText className="size-4 shrink-0 text-gold-300" />
                 <Badge variant="outline" className="font-mono text-[11px]">{e.action}</Badge>
                 <div className="min-w-[45%] flex-1 break-all">
-                  <p className="break-all font-medium">{ux('actor')} · <bdi>{e.actorUserId||e.actorApiKeyId||ux('unknown')}</bdi></p>
+                  <p className="break-all font-medium">{ux('actor')} · <bdi>{(e.actorUserId && names.get(e.actorUserId))||e.actorUserId||e.actorApiKeyId||ux('unknown')}</bdi></p>
                   {(e.targetId||e.targetType) && <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{e.targetType||ux('details')}</summary><code dir="ltr">{e.targetId||'—'}</code></details>}
                 </div>
                 {e.ip && <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{e.ip}</span>}

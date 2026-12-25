@@ -42,14 +42,16 @@ export default function ConfigPage() {
   };
 
   const onImport = async () => {
-    let parsed: { branding?: unknown; settings?: unknown };
+    let parsed: { version?:number; branding?: unknown; settings?: unknown };
     try {
       parsed = JSON.parse(payload);
     } catch {
       toast.error(t('config.toasts.invalidJson'));
       return;
     }
-    if(!parsed || typeof parsed!=='object' || Array.isArray(parsed) ||
+    if(!parsed || typeof parsed!=='object' || Array.isArray(parsed) || (parsed.version!=null&&parsed.version!==1) ||
+       (Array.isArray(parsed.settings) && (parsed.settings.length>100 || new Set(parsed.settings.map(v=>v?.key)).size!==parsed.settings.length)) ||
+       (parsed.branding!=null && Object.entries(parsed.branding).some(([k,v])=>!['productName','logoUrl','faviconUrl','loginBackgroundUrl','primaryColor','accentColor','customCss'].includes(k) || typeof v!=='string' || (k.endsWith('Color') && !/^#[0-9a-f]{6}$/i.test(v)))) ||
        (parsed.settings!=null && (!Array.isArray(parsed.settings) || parsed.settings.some(s=>!s || typeof s.key!=='string' || !s.key.trim() || !Object.hasOwn(s,'value')))) ||
        (parsed.branding!=null && (typeof parsed.branding!=='object' || Array.isArray(parsed.branding))) ||
        (!Object.keys(parsed.branding??{}).length && !(Array.isArray(parsed.settings)&&parsed.settings.length))) {
@@ -61,7 +63,7 @@ export default function ConfigPage() {
       const changes:string[]=[];
       const compare=(key:string,prev:unknown,next:unknown)=>{
         if(JSON.stringify(prev)!==JSON.stringify(next)){
-          const mask=/pass|token|key|secret|credential/i.test(key);
+          const mask=/pass|token|key|secret|credential/i.test(key) || typeof next==='object' || typeof prev==='object';
           changes.push(key+' · '+(mask?'•••':(JSON.stringify(prev)??'—')+' → '+JSON.stringify(next)));
         }
       };
@@ -70,7 +72,7 @@ export default function ConfigPage() {
       if(!changes.length){setDiff([]);return;}
       if(JSON.stringify(diff)!==JSON.stringify(changes)){setDiff(changes);return;}
       await importConfig({
-        branding: parsed.branding as Record<string, never> | undefined,
+        branding: (parsed.branding ?? undefined) as Record<string, never> | undefined,
         settings: parsed.settings as { key: string; value: unknown }[] | undefined,
       });
       setPayload('');
@@ -83,7 +85,10 @@ export default function ConfigPage() {
   };
 
   const onFile = (file: File) => {
+    setPayload('');
+    if(!file.size){toast.error(ux('fileHint')); return}
     const reader = new FileReader();
+    reader.onerror=()=>toast.error(ux('failed'));
     reader.onload = () => setPayload(String(reader.result ?? ''));
     reader.readAsText(file);
   };
@@ -114,7 +119,7 @@ export default function ConfigPage() {
           <p className="text-sm text-muted-foreground">
             {t('config.exportHint')}
           </p>
-          <Button size="sm" onClick={() => void onExport()} disabled={!isLive || exporting}>
+          <Button variant="secondary" size="sm" onClick={() => void onExport()} disabled={!isLive || exporting}>
             {exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
             {t('config.exportConfig')}
           </Button>
@@ -130,7 +135,7 @@ export default function ConfigPage() {
           <Button size="sm" variant="ghost" onClick={()=>setDiff(undefined)}>{ux('cancel')}</Button></div>}
           <input
             type="file"
-            accept="application/json"
+            aria-label={t('config.import')} disabled={importing} accept="application/json,.json"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) onFile(f);
@@ -150,7 +155,7 @@ export default function ConfigPage() {
           <h2 className="font-display text-lg font-medium">{t('config.payload')}</h2>
         </div>
         <textarea
-          value={payload}
+          aria-label={t('config.payload')} disabled={importing} value={payload}
           onChange={(e) => setPayload(e.target.value)}
           rows={16}
           placeholder='{ "branding": { … }, "settings": [ { "key": "…", "value": … } ] }'

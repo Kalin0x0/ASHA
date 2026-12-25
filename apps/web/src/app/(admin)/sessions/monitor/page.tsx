@@ -1,5 +1,6 @@
 'use client';
 
+import {useQueryNotice} from '@/components/audit-ui';
 import type { WsServerEvent } from '@asha/events';
 import { AppWindow, Eye, Lock, MousePointer2, Radio, ScanEye } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -43,6 +44,7 @@ const ignoreWindowError = (): void => {};
  * watched are told on their own screens for as long as it runs.
  */
 export default function SessionMonitorPage() {
+  const queryNotice=useQueryNotice(['sessions']);
   const t = useTranslations('sessions.monitor');
   const tc = useTranslations('common');
   const router = useRouter();
@@ -114,7 +116,7 @@ export default function SessionMonitorPage() {
         s.zone.toLowerCase().includes(q) ||
         s.agent.toLowerCase().includes(q)
       );
-    });
+    }).sort((a,b)=>Number(b.status==='DEGRADED')-Number(a.status==='DEGRADED'));
   }, [live, query, status]);
 
   // Which windows are open, and which have been passed on to a viewer. Kept so
@@ -270,6 +272,7 @@ export default function SessionMonitorPage() {
       ? t('notice.off')
       : t('notice.observing', { count: watched.length, seconds: intervalMs / 1000 });
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader

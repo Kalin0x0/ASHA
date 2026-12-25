@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { HardDrive, Loader2, MonitorPlay, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -86,6 +86,7 @@ export default function ServersPage() {
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const router = useRouter();
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -95,7 +96,9 @@ export default function ServersPage() {
       setZones(z);
       setVmProviders(p);
       if (!zoneId && z.length > 0) setZoneId(z[0]!.id);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -212,14 +215,16 @@ export default function ServersPage() {
 
   const zoneName = (id: string) => zones.find((z) => z.id === id)?.name ?? id;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('title')}
         description={t('description')}
       />
 
-      <AgentInstallCard />
+      <details className="space-y-3"><summary className="cursor-pointer text-sm">{ux('installAgent')}</summary><AgentInstallCard /></details>
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">

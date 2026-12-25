@@ -1,7 +1,7 @@
 'use client';
 
 import {useUsers,useWorkspaces} from '@/lib/hooks';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { FolderCog, HardDrive, Loader2, Plus, Trash2, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -32,6 +32,7 @@ function relTime(iso: string | null, t: ReturnType<typeof useTranslations>): str
 }
 
 export default function PersistentProfilesPage() {
+  const queryNotice=useQueryNotice(['storage', 'profiles']);
   const ux = useAudit();
   const t = useTranslations('storage');
   const tc = useTranslations('common');
@@ -84,6 +85,7 @@ export default function PersistentProfilesPage() {
     }
   };
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -110,7 +112,7 @@ export default function PersistentProfilesPage() {
               <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                 <FolderCog className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1 max-sm:basis-1/2">
-                  <p className="truncate font-medium">{p.volumeName}</p>
+                  <p className="break-all font-medium">{p.volumeName}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
                     {p.userId ?? t('profiles.unassigned')}
                     {p.workspaceId ? ` · ${p.workspaceId}` : ''} · {t('profiles.lastUsed', { time: relTime(p.lastUsedAt, t) })}

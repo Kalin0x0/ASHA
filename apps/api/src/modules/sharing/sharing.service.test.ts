@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     session: { findUnique: vi.fn() },
-    sessionShare: { upsert: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
+    sessionShare: { findMany: vi.fn(), upsert: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
     shareParticipant: { create: vi.fn(), updateMany: vi.fn() },
     shareChatMessage: { create: vi.fn(), findMany: vi.fn() },
   },
@@ -186,5 +186,20 @@ describe('shared session entry',()=>{
     await expect(service.preview('secret')).rejects.toThrow('not found');
     await expect(service.join('secret',{},'u','b')).rejects.toThrow('not found');
     await expect(service.listMessages('secret','u','b')).rejects.toThrow('not found');
+  });
+});
+
+describe('SharingService.active',()=>{
+  it('scopes the overview, counts current participants and excludes the join credential',async()=>{
+    prismaMock.sessionShare.findMany.mockResolvedValueOnce([{
+      id:'a',sessionId:'s',session:{workspaceName:'Desktop',user:{displayName:'Test'}},_count:{participants:2},
+    }]);
+    const svc=new SharingService({} as never,{} as never);
+    const [share]=await svc.active('tenant');
+    const query=prismaMock.sessionShare.findMany.mock.calls[0]?.[0];
+    expect(query.where).toMatchObject({orgId:'tenant',session:{orgId:'tenant'}});
+    expect(query.select).not.toHaveProperty('shareKey');
+    expect(query.select._count.select.participants.where).toEqual({leftAt:null});
+    expect(share).toMatchObject({workspaceName:'Desktop',participantCount:2,ownerName:'Test'});
   });
 });

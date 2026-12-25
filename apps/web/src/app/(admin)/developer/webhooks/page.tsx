@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2, Webhook, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -47,12 +47,15 @@ export default function WebhooksPage() {
   const [events, setEvents] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setWebhooks(await getWebhooks());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('webhooks.loadError'));
     } finally {
       setLoading(false);
@@ -128,8 +131,10 @@ export default function WebhooksPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('webhooks.title')}
         description={t('webhooks.description')}
@@ -161,7 +166,7 @@ export default function WebhooksPage() {
                 <Webhook className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{w.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{w.url}</p><p className="text-xs" role="status">{checks[w.id]}</p>
+                  <p dir="ltr" className="break-all text-xs text-muted-foreground">{w.url}</p><p className="text-xs" role="status">{checks[w.id]}</p>
                 </div>
                 <span className="hidden text-xs text-muted-foreground sm:inline">{t('webhooks.eventCount', { count: w.events.length })}</span>
                 <Badge variant={w.enabled ? 'success' : 'outline'}>{w.enabled ? tCommon('labels.enabled') : tCommon('labels.disabled')}</Badge>

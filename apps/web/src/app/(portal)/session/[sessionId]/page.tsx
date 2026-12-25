@@ -956,16 +956,16 @@ export default function StreamingViewerPage() {
             )}
           </ControlButton>
 
-          <ControlButton label={t('toolbar.shareSession')} onClick={onShare}>
+          {!notMine && (!isLive || user?.isSystemAdmin || user?.permissions?.includes('SESSION_SHARE')) && <ControlButton label={t('toolbar.shareSession')} onClick={onShare}>
             <Share2 className="size-4" />
-          </ControlButton>
+          </ControlButton>}
           <ControlButton label={t('toolbar.settings')} onClick={openKasmSettings}>
             <Settings className="size-4" />
           </ControlButton>
           {!notMine && (
             <button
-              onClick={() => void onTerminate()}
-              className="ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
+              aria-label={t('toolbar.end')} onClick={() => void onTerminate()}
+              className="ms-3 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-destructive/90 px-3 text-xs pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive ring-gold-focus"
             >
               <Power className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('toolbar.end')}</span>
             </button>

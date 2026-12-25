@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { FolderTree, Loader2, Lock, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -58,12 +58,15 @@ export default function StorageMappingsPage() {
   const [config, setConfig] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setMappings(await getStorageMappings());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('mappings.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -122,8 +125,10 @@ export default function StorageMappingsPage() {
 
   const required=fields.filter(f=>f.key!=='endpoint' && !(kind==='S3' && ['accessKeyId','secretAccessKey'].includes(f.key) && !config.accessKeyId && !config.secretAccessKey)).map(f=>f.key);
   const complete=!!name.trim() && required.every(key=>config[key]?.trim()) && mountPath.startsWith('/');
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('mappings.title')}
         description={t('mappings.description')}
@@ -177,7 +182,7 @@ export default function StorageMappingsPage() {
       </Card>
 
       <Card elevation={1} className="space-y-4 p-5">
-        <h2 className="font-display text-lg font-medium">{t('mappings.addTitle')}</h2>
+        <h2 className="font-display text-lg font-medium">{t('mappings.addTitle')} · {kind}</h2>
         <div className="flex flex-wrap gap-2">
           {KINDS.map((k) => (
             <button

@@ -1,5 +1,6 @@
 'use client';
 
+import {useQueryNotice} from '@/components/audit-ui';
 import {
   CalendarClock,
   ChevronDown,
@@ -64,6 +65,7 @@ function useRelTime() {
 }
 
 export default function AutomationPage() {
+  const queryNotice=useQueryNotice(['maintenance']);
   const t = useTranslations('automation');
   const tasks = useMaintenanceTasks();
   const [dialog, setDialog] = useState<{ open: boolean; task: MaintenanceTaskRow | null }>({
@@ -81,6 +83,7 @@ export default function AutomationPage() {
     };
   }, [tasks]);
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -158,7 +161,7 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
   };
 
   const onRun = async () => {
-    if(!await confirm({title:t('actions.runNow')+' · '+task.name,description:t(`types.${task.type}.label`)+' · '+scheduleLabel()}))return;
+    if(!await confirm({title:t('actions.runNow')+' · '+task.name,description:t(`types.${task.type}.description`)+' · '+scheduleLabel()}))return;
     setBusy(true);
     try {
       const res = await run(task.id); setExpanded(true);

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { Users as UsersIcon, UsersRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useUsers } from '@/lib/hooks';
 
 export default function GroupsPage() {
+  const queryNotice=useQueryNotice(['users']);
   const ux = useAudit();
   const t = useTranslations('access');
   const users = useUsers();
@@ -27,6 +28,7 @@ export default function GroupsPage() {
 
   const assignments = users.reduce((s, u) => s + u.groups.length, 0);
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -48,7 +50,7 @@ export default function GroupsPage() {
                   <UsersRound className="size-5" />
                 </span>
                 <div>
-                  <Link className="font-medium underline underline-offset-4" href={'/users?group='+encodeURIComponent(g.name)}>{g.name}</Link>
+                  <Link className="font-medium underline underline-offset-4" href={'/users?group='+encodeURIComponent(g.name)}>{g.name} · {ux('members')}</Link>
                   <p className="text-xs text-muted-foreground">
                     {t('groups.memberCount', { count: g.members })}
                   </p>

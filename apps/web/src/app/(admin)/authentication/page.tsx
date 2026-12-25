@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit, useCopy } from '@/components/audit-ui';
+import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import {
   Check,
   Copy,
@@ -90,6 +90,7 @@ export default function AuthenticationPage() {
   const [scimToken, setScimToken] = useState<string | null>(null);
   const [scimBusy, setScimBusy] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -97,7 +98,9 @@ export default function AuthenticationPage() {
       const [ps, gs] = await Promise.all([getAuthProviders(), getGroups()]);
       setProviders(ps);
       setGroups(gs);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('authentication.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -183,8 +186,10 @@ export default function AuthenticationPage() {
 
   const enabledCount = providers.filter((p) => p.enabled).length;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('authentication.title')}
         description={t('authentication.description')}
@@ -200,7 +205,7 @@ export default function AuthenticationPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('authentication.stats.providers')} value={providers.length} icon={KeyRound} primary />
         <StatCard label={tc('labels.enabled')} value={enabledCount} icon={ShieldCheck} />
-        <StatCard label={t('authentication.stats.scim')} value={1} icon={UserCog} format={() => 'RFC 7644'} />
+        <StatCard label={t('authentication.stats.scim')} value={0} icon={UserCog} format={() => ux('unchecked')} />
       </div>
 
       <nav className="flex flex-wrap gap-4 text-sm underline">
@@ -334,7 +339,7 @@ export default function AuthenticationPage() {
           <h2 id="provisioning" className="scroll-mt-24 font-display text-lg font-medium">{t('authentication.scim.title')}</h2>
         </div>
         <p className="text-sm text-muted-foreground">
-          {t('authentication.scim.description')}{' '}
+          RFC 7644 · {t('authentication.scim.description')}{' '}
           <code className="code-chip text-xs">/scim/v2/&lt;orgId&gt;/Users</code>.
         </p>
         {scimToken ? (

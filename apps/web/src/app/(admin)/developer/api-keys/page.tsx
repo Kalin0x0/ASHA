@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit, useCopy } from '@/components/audit-ui';
+import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -38,12 +38,15 @@ export default function ApiKeysPage() {
   const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<string | null>(null);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setKeys(await getApiKeys());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('apiKeys.loadError'));
     } finally {
       setLoading(false);
@@ -102,8 +105,10 @@ export default function ApiKeysPage() {
 
   const active = keys.filter((k) => !k.revokedAt);
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('apiKeys.title')}
         description={t('apiKeys.description')}

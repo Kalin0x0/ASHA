@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cloud, Loader2, PlugZap, Plus, Server, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -130,17 +130,21 @@ export default function VMProvidersPage() {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const [search,setSearch]=useState('');
   const [kind, setKind] = useState<VMProviderKind>('PROXMOX');
   const [name, setName] = useState('');
   const [config, setConfig] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setProviders(await getVMProviders());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('vmProviders.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -215,8 +219,10 @@ export default function VMProvidersPage() {
 
   const required=fields.filter(f=>f.key!=='caCert').map(f=>f.key);
   const complete=!!name.trim() && required.every(key=>config[key]?.trim());
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('vmProviders.title')}
         description={t('vmProviders.description')}
@@ -275,9 +281,10 @@ export default function VMProvidersPage() {
       </Card>
 
       <Card elevation={1} className="space-y-4 p-5">
-        <h2 className="font-display text-lg font-medium">{t('vmProviders.addProvider')}</h2>
+        <h2 className="font-display text-lg font-medium">{t('vmProviders.addProvider')} · {t(`vmProviders.kinds.${kind}`)}</h2>
+        <Input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label={ux('search')} placeholder={ux('search')}/>
         <div className="flex flex-wrap gap-2">
-          {IMPLEMENTED.map((k) => (
+          {IMPLEMENTED.filter(k=>t(`vmProviders.kinds.${k}`).toLowerCase().includes(search.toLowerCase().trim())).map((k) => (
             <button
               key={k}
               aria-pressed={kind===k} onClick={() => {

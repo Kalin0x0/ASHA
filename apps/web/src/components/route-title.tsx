@@ -12,7 +12,8 @@ export function RouteTitle() {
     const set = () => {
       const heading = document.querySelector('main h1, body h1')?.textContent?.trim();
       const label = heading || (item ? t(`items.${item.key}`) : path.split('/')[1] || t('items.workstation'));
-      if (label) document.title = label + ' · ASHA';
+      const title=label+' · ASHA';
+      if (label && document.title!==title) document.title=title;
     };
     set();
     const observer = new MutationObserver(() => {
@@ -22,7 +23,10 @@ export function RouteTitle() {
       }
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    // Streaming metadata may replace the title after the page has hydrated.
+    const head=new MutationObserver(set);
+    head.observe(document.head,{childList:true,subtree:true,characterData:true});
+    return () => {observer.disconnect(); head.disconnect()};
   }, [path, t]);
   return null;
 }

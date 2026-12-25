@@ -47,6 +47,7 @@ import {
   deleteAccountRequest,
   getAccountRequestSettings,
   getAccountRequests,
+  getAccountRequestStats,
   rejectAccountRequest,
   setAccountRequestSettings,
 } from '@/lib/api/endpoints';
@@ -95,6 +96,7 @@ export default function AccessRequestsPage() {
   const locale = useLocale();
   const confirm = useConfirm();
 
+  const [counts,setCounts]=useState({pending:0,approved:0,rejected:0});
   const [rows, setRows] = useState<ApiAccountRequest[]>([]);
   const [failed, setFailed]=useState(false);
   const [loading, setLoading] = useState(true);
@@ -120,7 +122,9 @@ export default function AccessRequestsPage() {
     }
     setLoading(true); setFailed(false);
     try {
-      setRows(await getAccountRequests());
+      const [list,totals]=await Promise.all([getAccountRequests(),getAccountRequestStats()]);
+      setRows(list);
+      setCounts(totals);
     } catch (err) {
       setFailed(true); toast.error(err instanceof Error ? err.message : t('errors.load'));
     } finally {
@@ -157,9 +161,7 @@ export default function AccessRequestsPage() {
   };
 
   const shown=filter==='PENDING' ? rows.filter(r=>r.status==='PENDING') : rows;
-  const pending = rows.filter((r) => r.status === 'PENDING').length;
-  const approved = rows.filter((r) => r.status === 'APPROVED').length;
-  const rejected = rows.filter((r) => r.status === 'REJECTED').length;
+  const {pending,approved,rejected}=counts;
 
   const openApprove = (row: ApiAccountRequest) => {
     setApproving(row);
@@ -319,12 +321,19 @@ export default function AccessRequestsPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      {isLive && <p className="text-xs text-muted-foreground">{ux('allTime')}</p>}
+      <div className="grid grid-cols-3 gap-1 text-center text-xs sm:hidden">
+        <p>{t('stats.pending')} <b className="block text-lg">{pending}</b></p>
+        <p>{t('stats.approved')} <b className="block text-lg">{approved}</b></p>
+        <p>{t('stats.rejected')} <b className="block text-lg">{rejected}</b></p>
+      </div>
+      <div className="hidden gap-4 sm:grid sm:grid-cols-3">
         <StatCard label={t('stats.pending')} value={pending} icon={Clock} primary tone="warning" />
         <StatCard label={t('stats.approved')} value={approved} icon={UserCheck} tone="success" />
         <StatCard label={t('stats.rejected')} value={rejected} icon={X} />
       </div>
 
+      {isLive&&pending+approved+rejected>rows.length&&<p className="text-xs">{ux('firstRows',{n:rows.length})}</p>}
       {!isLive ? (
         <Card elevation={1} className="p-6">
           <div className="flex items-start gap-3">

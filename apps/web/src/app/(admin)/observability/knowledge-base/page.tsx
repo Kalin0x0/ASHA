@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit } from '@/components/audit-ui';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { BrainCircuit, FileCode2, Repeat2, Search, Sparkles } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useBugFixes } from '@/lib/hooks';
 
 export default function KnowledgeBasePage() {
+  const queryNotice=useQueryNotice(['bug-fixes']);
   const ux = useAudit();
   const t = useTranslations('support.knowledge');
   const tFix = useTranslations('support.fix');
@@ -29,6 +30,7 @@ export default function KnowledgeBasePage() {
 
   const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
 
+  if(queryNotice)return queryNotice;
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('description')} />

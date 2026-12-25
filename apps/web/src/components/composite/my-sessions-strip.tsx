@@ -1,5 +1,6 @@
 'use client';
 
+import {useAudit} from '@/components/audit-ui';
 import { Loader2, Pause, Play, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -39,6 +40,8 @@ export function OpenSessions({
   orientation?: 'vertical' | 'horizontal';
   className?: string;
 }) {
+  const ux=useAudit();
+  const [expanded,setExpanded]=useState(false);
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const confirm = useConfirm();
@@ -136,11 +139,12 @@ export function OpenSessions({
         <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
           {mine.length}
         </span>
+        {!vertical&&mine.length>1&&<button className="ms-auto text-sm underline" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?ux('collapse'):ux('all')}</button>}
       </div>
 
       <div
         className={cn(
-          vertical
+          expanded ? 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3' : vertical
             ? 'flex flex-col gap-3'
             : 'flex gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]',
         )}
@@ -154,7 +158,7 @@ export function OpenSessions({
               workspace={ws}
               thumb={thumbs[s.kasmId] ?? (ws ? thumbs[ws.id] : undefined)}
               busy={busy[s.id]}
-              vertical={vertical}
+              vertical={vertical||expanded}
               onResume={onResume}
               onStop={onStop}
               onDelete={onDelete}

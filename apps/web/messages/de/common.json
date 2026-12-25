@@ -232,6 +232,18 @@
     "logHelp": "Ziel mit Protokoll und Port angeben. Der Test prüft die Fluent-Bit-Konfiguration. Der Versand läuft im externen Dienst.",
     "role": "Rolle",
     "compare": "Vergleichen mit",
-    "online": "Agenten online"
+    "online": "Agenten online",
+    "adminBack": "Zur Verwaltung",
+    "members": "Mitglieder ansehen",
+    "more": "Mehr anzeigen",
+    "collapse": "Einklappen",
+    "installAgent": "Windows-Agent installieren",
+    "guacd": "Dieser Proxy verbindet den Browser über Guacamole mit RDP-, VNC- oder SSH-Servern.",
+    "pullHint": "Der erneute Download kann neue Starts verzögern.",
+    "stale": "Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten werden angezeigt.",
+    "allTime": "Gesamte Organisation · alle Zeiträume",
+    "firstRows": "Die Liste enthält {n} Einträge. Die Summen gelten für alle Anfragen.",
+    "fileHint": "Die Datei ist leer. Bitte eine JSON-Datei mit Einstellungen wählen.",
+    "publicViews": "Öffentliche Vorschauen"
   }
 }

@@ -462,3 +462,19 @@ describe('SessionsService.create workspace access grant', () => {
     expect(prismaMock.workspace.findFirst).not.toHaveBeenCalled();
   });
 });
+
+describe('SessionsService.history', () => {
+  it('only requests completed user sessions from the active organization and tolerates missing relations', async () => {
+    const svc = new SessionsService({} as never, {} as never, {} as never);
+    prismaMock.session.findMany.mockResolvedValueOnce([{
+      id: 's1', createdAt: new Date(0), updatedAt: new Date(90000), status: 'DESTROYED',
+      destroyedAt: null, startedAt: null, terminationReason: null, user: null, zone: null, agent: null,
+    }]);
+    const [item] = await svc.history('tenant');
+    expect(prismaMock.session.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { orgId: 'tenant', userId: { not: null }, status: { in: ['DESTROYED','ERROR'] } },
+      take: 500,
+    }));
+    expect(item).toMatchObject({durationSec:90,endReason:'UNKNOWN',user:{email:''}});
+  });
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import {LoadNotice,type LoadState} from '@/components/audit-ui';
 import {useAudit} from '@/components/audit-ui';
 import { Gauge, Loader2, Network, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -34,12 +35,15 @@ export default function ServerPoolsPage() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
     try {
       setPools(await getPools());
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('serverPools.toasts.loadFailed'));
     } finally {
       setLoading(false);
@@ -98,8 +102,10 @@ export default function ServerPoolsPage() {
     }
   };
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('serverPools.title')}
         description={t('serverPools.description')}

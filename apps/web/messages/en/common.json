@@ -232,6 +232,18 @@
     "logHelp": "Enter protocol, host and port. The test checks the Fluent Bit configuration. Delivery runs in the external service.",
     "role": "Role",
     "compare": "Compare with",
-    "online": "Agents online"
+    "online": "Agents online",
+    "adminBack": "Back to administration",
+    "members": "View members",
+    "more": "Show more",
+    "collapse": "Collapse",
+    "installAgent": "Install Windows agent",
+    "guacd": "This proxy connects the browser to RDP, VNC or SSH servers via Guacamole.",
+    "pullHint": "Pulling the image again may delay new launches.",
+    "stale": "Refresh failed. Showing the last loaded data.",
+    "allTime": "Organization-wide totals · all time",
+    "firstRows": "List limited to {n} entries. Totals include all requests.",
+    "fileHint": "The file is empty. Choose a JSON file with settings.",
+    "publicViews": "Public previews"
   }
 }

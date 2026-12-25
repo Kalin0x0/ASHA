@@ -1,6 +1,6 @@
 'use client';
 
-import { useAudit, useCopy } from '@/components/audit-ui';
+import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cast, Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
@@ -38,6 +38,7 @@ export default function CastingPage() {
   const [maxConcurrent, setMaxConcurrent] = useState<number | ''>('');
   const [creating, setCreating] = useState(false);
 
+  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -46,7 +47,9 @@ export default function CastingPage() {
       setCasts(c);
       setWorkspaces(ws);
       if (!workspaceId && ws.length > 0) setWorkspaceId(ws[0]!.id);
+      setLoadState('ready');
     } catch {
+      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
       toast.error(t('casting.toastLoadFailed'));
     } finally {
       setLoading(false);
@@ -109,11 +112,13 @@ export default function CastingPage() {
   const wsName = (c: ApiCasting) => c.workspace?.friendlyName || c.workspace?.name || c.workspaceId;
   const castUrl = (c: ApiCasting) => `${window.location.origin}/cast/${c.key}`;
 
+  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
   return (
     <div className="space-y-6">
+      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
       <PageHeader
         title={t('casting.title')}
-        description={t('casting.description')}
+        description={ux('castHint')}
       />
 
       {!isLive && (
@@ -126,10 +131,10 @@ export default function CastingPage() {
         </Card>
       )}
 
-      <p className="text-sm">{ux('castHint')}</p>
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('casting.stats.castLinks')} value={casts.length} icon={Cast} primary />
-        <StatCard label={t('casting.stats.anonymous')} value={casts.filter((c) => c.allowAnonymous).length} icon={Cast} />
+        <StatCard label={ux('publicViews')} value={casts.filter((c) => c.enabled && c.allowAnonymous && !c.requireAuth).length} icon={Cast} />
       </div>
 
       <Card elevation={1} className="overflow-hidden">
@@ -148,7 +153,7 @@ export default function CastingPage() {
                   <p className="truncate font-medium">{wsName(c)}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">/cast/{c.key}</p>
                 </div>
-                {c.allowAnonymous ? <Badge variant="warning">{ux('preview')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
+                {c.allowAnonymous && !c.requireAuth ? <Badge variant="warning">{ux('preview')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
                 {c.maxConcurrent != null && <Badge variant="outline">{t('casting.maxBadge', { count: c.maxConcurrent })}</Badge>}
                 <Badge variant={c.enabled ? 'success' : 'outline'}>{c.enabled ? t('casting.live') : tc('labels.off')}</Badge>
                 <Button

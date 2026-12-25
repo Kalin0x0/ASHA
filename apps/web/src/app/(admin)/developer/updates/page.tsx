@@ -31,6 +31,11 @@ export default function UpdatesPage() {
   const t = useTranslations('developer.updates');
   const locale = useLocale();
   const latest = CHANGELOG[0];
+  const months = new Map<string,typeof CHANGELOG>();
+  for (const release of CHANGELOG.slice(1)) {
+    const month=release.date.slice(0,7);
+    months.set(month,[...(months.get(month)??[]),release]);
+  }
 
   const [checking, setChecking] = useState(false);
   const [status, setStatus] = useState<UpdateStatus | null>(null);
@@ -54,6 +59,57 @@ export default function UpdatesPage() {
     }
   };
 
+  const renderRelease=(release:(typeof CHANGELOG)[number])=>{
+          const isLatest = release === latest;
+          const grouped = TYPE_ORDER.map((type) => ({
+            type,
+            items: release.changes.filter((c) => c.type === type),
+          })).filter((g) => g.items.length > 0);
+
+          return (
+            <details key={release.version} open={isLatest} className="rounded-xl border border-border bg-card p-5"><summary className="cursor-pointer">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Badge variant={isLatest ? 'gold' : 'outline'} className="text-sm" >
+                  <span dir="ltr">v{release.version}</span>
+                </Badge>
+                {isLatest && (
+                  <Badge variant="success">{t('latest')}</Badge>
+                )}
+                <span className="text-xs text-muted-foreground">{formatDate(release.date, locale)}</span>
+                {release.title && (
+                  <span className="w-full text-sm font-medium text-foreground sm:w-auto">
+                    {localize(release.title, locale)}
+                  </span>
+                )}
+              </div>
+
+              </summary><div className="mt-4 space-y-4">
+                {grouped.map(({ type, items }) => {
+                  const meta = TYPE_META[type];
+                  const Icon = meta.icon;
+                  return (
+                    <div key={type}>
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <Icon className={cn('size-3.5', meta.text)} />
+                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {t(`types.${type}`)}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5 ps-1">
+                        {items.map((item, i) => (
+                          <li key={i} className="flex gap-2.5 text-sm text-foreground/90">
+                            <span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', meta.dot)} />
+                            <span>{localize(item.text, locale)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          );
+  };
   const updateAvailable = status?.updateAvailable ?? false;
 
   return (
@@ -111,57 +167,11 @@ export default function UpdatesPage() {
 
       {/* Release timeline */}
       <div className="space-y-4">
-        {CHANGELOG.map((release) => {
-          const isLatest = release === latest;
-          const grouped = TYPE_ORDER.map((type) => ({
-            type,
-            items: release.changes.filter((c) => c.type === type),
-          })).filter((g) => g.items.length > 0);
-
-          return (
-            <details key={release.version} open={isLatest} className="rounded-xl border border-border bg-card p-5"><summary className="cursor-pointer">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Badge variant={isLatest ? 'gold' : 'outline'} className="text-sm" >
-                  <span dir="ltr">v{release.version}</span>
-                </Badge>
-                {isLatest && (
-                  <Badge variant="success">{t('latest')}</Badge>
-                )}
-                <span className="text-xs text-muted-foreground">{formatDate(release.date, locale)}</span>
-                {release.title && (
-                  <span className="w-full text-sm font-medium text-foreground sm:w-auto">
-                    {localize(release.title, locale)}
-                  </span>
-                )}
-              </div>
-
-              </summary><div className="mt-4 space-y-4">
-                {grouped.map(({ type, items }) => {
-                  const meta = TYPE_META[type];
-                  const Icon = meta.icon;
-                  return (
-                    <div key={type}>
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <Icon className={cn('size-3.5', meta.text)} />
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {t(`types.${type}`)}
-                        </span>
-                      </div>
-                      <ul className="space-y-1.5 ps-1">
-                        {items.map((item, i) => (
-                          <li key={i} className="flex gap-2.5 text-sm text-foreground/90">
-                            <span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', meta.dot)} />
-                            <span>{localize(item.text, locale)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-              </div>
-            </details>
-          );
-        })}
+        {latest && renderRelease(latest)}
+        {Array.from(months,([month,releases])=><details key={month} className="space-y-2 rounded-xl border border-border p-4">
+          <summary className="cursor-pointer">{new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(month+'-01T00:00:00'))} · {releases.length}</summary>
+          {releases.map(renderRelease)}
+        </details>)}
       </div>
     </div>
   );
