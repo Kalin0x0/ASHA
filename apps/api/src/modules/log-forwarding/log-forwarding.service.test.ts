@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
@@ -76,6 +76,57 @@ describe('LogForwardingService', () => {
     // Masked token => unchanged original; host updated.
     expect(data.secretRef).toContain('original-secret');
     expect(data.secretRef).toContain('new-host');
+  });
+
+  it('emits a traceable test without secrets or a false receipt', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    try {
+      prismaMock.logForwarderConfig.findFirst.mockResolvedValueOnce({
+        enabled: true,
+        name: 'my target',
+        type: 'syslog',
+        endpoint: 'tcp://logs.example.com:514',
+        secretRef: 'sealed:{"token":"private"}',
+      });
+      const result = await svc.testOutput('org1', 'u1', 'f1');
+      expect(prismaMock.logForwarderConfig.findFirst).toHaveBeenCalledWith({ where: { id: 'f1', orgId: 'org1' } });
+      expect(result.deliveryConfirmed).toBe(false);
+      expect(JSON.parse(log.mock.calls[0][0] as string)).toEqual({
+        event: 'logforwarder.test',
+        testId: result.testId,
+        at: result.at,
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorUserId: 'u1',
+          orgId: 'org1',
+          targetId: 'f1',
+          metadata: { testId: result.testId, at: result.at },
+        }),
+      );
+      expect(JSON.stringify(result)).not.toContain('private');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('does not emit for a missing, disabled or misconfigured forwarder', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
+    try {
+      for (const row of [
+        null,
+        { enabled: false },
+        { enabled: true },
+        { enabled: true, type: 'http', endpoint: 'invalid' },
+      ]) {
+        prismaMock.logForwarderConfig.findFirst.mockResolvedValueOnce(row);
+        await expect(svc.testOutput('org1', 'u1', 'f1')).rejects.toThrow();
+      }
+      expect(log).not.toHaveBeenCalled();
+      expect(audit.record).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('renders a syslog Fluent Bit config from the endpoint URL', async () => {

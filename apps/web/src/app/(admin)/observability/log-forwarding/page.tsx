@@ -1,6 +1,5 @@
 'use client';
 
-import {getFluentBitConfig} from '@/lib/api/endpoints';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -19,6 +18,8 @@ import {
   createLogForwarder,
   deleteLogForwarder,
   getLogForwarders,
+  testLogForwarder,
+  getFluentBitConfig,
   updateLogForwarder,
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
@@ -44,7 +45,7 @@ export default function LogForwardingPage() {
   const [endpoint, setEndpoint] = useState('');
   const [creating, setCreating] = useState(false);
 
-  const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
+  const [loadState, setLoadState] = useState<LoadState>(isLive ? 'pending' : 'ready');
   const refresh = useCallback(async () => {
     if (!isLive) return;
     setLoading(true);
@@ -52,7 +53,7 @@ export default function LogForwardingPage() {
       setForwarders(await getLogForwarders());
       setLoadState('ready');
     } catch {
-      setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
+      setLoadState((previous) => (previous === 'ready' || previous === 'stale' ? 'stale' : 'failed'));
       toast.error(t('logForwarding.loadError'));
     } finally {
       setLoading(false);
@@ -63,20 +64,54 @@ export default function LogForwardingPage() {
     void refresh();
   }, [refresh]);
 
-  const examples={syslog:'tcp://syslog.example.com:514',loki:'http://loki.example.com:3100',http:'https://logs.example.com/events',splunk_hec:'https://splunk.example.com:8088',elasticsearch:'http://elastic.example.com:9200'};
-  const valid=(()=>{try{const u=new URL(endpoint);return !!u.hostname && !u.username && !u.password && (type==='syslog'?u.protocol==='tcp:':['http:','https:'].includes(u.protocol));}catch{return false}})();
-  const [checks,setChecks]=useState<Record<string,string>>({});
-  const check=async(id:string)=>{
+  const examples = {
+    syslog: 'tcp://syslog.example.com:514',
+    loki: 'http://loki.example.com:3100',
+    http: 'https://logs.example.com/events',
+    splunk_hec: 'https://splunk.example.com:8088',
+    elasticsearch: 'http://elastic.example.com:9200',
+  };
+  const valid = (() => {
+    try {
+      const u = new URL(endpoint);
+      return (
+        !!u.hostname &&
+        !u.username &&
+        !u.password &&
+        (type === 'syslog' ? u.protocol === 'tcp:' : ['http:', 'https:'].includes(u.protocol))
+      );
+    } catch {
+      return false;
+    }
+  })();
+  const [checks, setChecks] = useState<Record<string, string>>({});
+  const check = async (id: string) => {
     setBusyId(id);
-    try{
-      const {content}=await getFluentBitConfig(id);
-      if(!content.includes('[OUTPUT]'))throw new Error();
-      setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+ux('configOk')}));
-    }catch{setChecks(old=>({...old,[id]:new Date().toLocaleString()+' · '+ux('failed')}))}
-    finally{setBusyId(null)}
+    try {
+      const { content } = await getFluentBitConfig(id);
+      if (!content.includes('[OUTPUT]')) throw new Error();
+      setChecks((old) => ({ ...old, [id]: new Date().toLocaleString() + ' · ' + ux('configOk') }));
+    } catch {
+      setChecks((old) => ({ ...old, [id]: new Date().toLocaleString() + ' · ' + ux('failed') }));
+    } finally {
+      setBusyId(null);
+    }
+  };
+  const [results, setResults] = useState<Record<string, { at: string; testId?: string }>>({});
+  async function emitTest(id: string) {
+    setBusyId(id);
+    try {
+      const { at, testId } = await testLogForwarder(id);
+      if (!testId || !at) throw new Error();
+      setResults((old) => ({ ...old, [id]: { at, testId } }));
+    } catch {
+      setResults((old) => ({ ...old, [id]: { at: new Date().toISOString() } }));
+    } finally {
+      setBusyId(null);
+    }
   }
   const onCreate = async () => {
-    if(!valid)return;
+    if (!valid) return;
     if (!name) return;
     setCreating(true);
     try {
@@ -119,25 +154,26 @@ export default function LogForwardingPage() {
     }
   };
 
-  if(loadState==='pending'||loadState==='failed')return <LoadNotice state={loadState} retry={()=>void refresh()}/>;
+  if (loadState === 'pending' || loadState === 'failed')
+    return <LoadNotice state={loadState} retry={() => void refresh()} />;
   return (
     <div className="space-y-6">
-      {loadState==='stale' && <LoadNotice state={loadState} retry={()=>void refresh()}/>}
-      <PageHeader
-        title={t('logForwarding.title')}
-        description={t('logForwarding.description')}
-      />
+      {loadState === 'stale' && <LoadNotice state={loadState} retry={() => void refresh()} />}
+      <PageHeader title={t('logForwarding.title')} description={t('logForwarding.description')} />
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">
-          {t('logForwarding.liveOnlyNotice')}{' '}
-          <code className="code-chip text-xs">NEXT_PUBLIC_API_MODE=live</code>.
+          {t('logForwarding.liveOnlyNotice')} <code className="code-chip text-xs">NEXT_PUBLIC_API_MODE=live</code>.
         </Card>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('logForwarding.forwarders')} value={forwarders.length} icon={Send} primary />
-        <StatCard label={tCommon('labels.enabled')} value={forwarders.filter((f) => f.enabled).length} icon={Send} />
+        <StatCard
+          label={tCommon('labels.enabled')}
+          value={forwarders.filter((f) => f.enabled).length}
+          icon={Send}
+        />
       </div>
 
       <Card elevation={1} className="overflow-hidden">
@@ -154,17 +190,54 @@ export default function LogForwardingPage() {
                 <Send className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{f.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{f.endpoint ?? '—'}</p><p role="status" className="text-xs">{checks[f.id]}</p>
+                  <p dir="ltr" className="break-all text-xs text-muted-foreground">
+                    {f.endpoint ?? '—'}
+                  </p>
+                  <p role="status" className="text-xs">
+                    {checks[f.id]}
+                  </p>
                 </div>
-                <Button variant="secondary" size="sm" disabled={busyId===f.id} onClick={()=>void check(f.id)}>{ux('checkConfig')}</Button>
+                <Button variant="secondary" size="sm" disabled={busyId !== null} onClick={() => void check(f.id)}>
+                  {ux('checkConfig')}
+                </Button>
+                {f.enabled && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyId !== null}
+                    onClick={() => void emitTest(f.id)}
+                    aria-label={ux('testEvent') + ' · ' + f.name}
+                  >
+                    {ux('testEvent')}
+                  </Button>
+                )}
                 <Badge variant="gold">{f.type}</Badge>
-                <Badge variant={f.enabled ? 'success' : 'outline'}>{f.enabled ? tCommon('labels.enabled') : tCommon('labels.disabled')}</Badge>
-                <Button variant="secondary" size="sm" disabled={busyId === f.id} onClick={() => void onToggle(f)}>
+                <Badge variant={f.enabled ? 'success' : 'outline'}>
+                  {f.enabled ? tCommon('labels.enabled') : tCommon('labels.disabled')}
+                </Badge>
+                <Button variant="secondary" size="sm" disabled={busyId !== null} onClick={() => void onToggle(f)}>
                   {f.enabled ? tCommon('actions.disable') : tCommon('actions.enable')}
                 </Button>
-                <Button variant="ghost" size="icon-sm" disabled={busyId === f.id} onClick={() => void onDelete(f.id)}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={busyId !== null}
+                  aria-label={tCommon('confirm.deleteNamed', { name: f.name })}
+                  onClick={() => void onDelete(f.id)}
+                >
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
+                {results[f.id] && (
+                  <div className="basis-full break-words text-sm" role="status">
+                    {new Date(results[f.id]!.at).toLocaleString()} ·{' '}
+                    {results[f.id]!.testId ? ux('testLogged') : ux('testLogFailed')}
+                    {results[f.id]!.testId && (
+                      <code dir="ltr" className="block select-all break-all">
+                        {results[f.id]!.testId}
+                      </code>
+                    )}
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -177,7 +250,13 @@ export default function LogForwardingPage() {
           {TYPES.map((t) => (
             <button
               key={t.key}
-              aria-pressed={type===t.key} onClick={() => { if(t.key!==type && (!endpoint||window.confirm(ux('confirmSwitch')))){setType(t.key);setEndpoint('')} }}
+              aria-pressed={type === t.key}
+              onClick={() => {
+                if (t.key !== type && (!endpoint || window.confirm(ux('confirmSwitch')))) {
+                  setType(t.key);
+                  setEndpoint('');
+                }
+              }}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
                 type === t.key
                   ? 'border-gold-500/40 bg-gold-500/10 text-gold-300'
@@ -190,15 +269,27 @@ export default function LogForwardingPage() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <Label>{tCommon('labels.name')}</Label>
-            <Input placeholder="prod-loki" value={name} onChange={(e) => setName(e.target.value)} />
+            <Label htmlFor="log-name">{tCommon('labels.name')}</Label>
+            <Input id="log-name" placeholder="prod-loki" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <Label>{t('logForwarding.endpointUrl')} · {TYPES.find(opt=>opt.key===type)?.label}</Label>
-            <Input dir="ltr" aria-invalid={!!endpoint&&!valid} placeholder={examples[type]} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
+            <Label htmlFor="log-endpoint">
+              {t('logForwarding.endpointUrl')} · {TYPES.find((opt) => opt.key === type)?.label}
+            </Label>
+            <Input
+              id="log-endpoint"
+              dir="ltr"
+              aria-invalid={!!endpoint && !valid}
+              placeholder={examples[type]}
+              value={endpoint}
+              onChange={(e) => setEndpoint(e.target.value)}
+            />
           </div>
         </div>
-        <p className="break-all text-sm"><bdi dir="ltr">{examples[type]}</bdi> · {ux('logHelp')} {type==='splunk_hec'&& 'SPLUNK_HEC_TOKEN'} {endpoint&&!valid&&ux('invalid')}</p>
+        <p className="break-all text-sm">
+          <bdi dir="ltr">{examples[type]}</bdi> · {ux('logHelp')} {type === 'splunk_hec' && 'SPLUNK_HEC_TOKEN'}{' '}
+          {endpoint && !valid && ux('invalid')}
+        </p>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name.trim() || !valid || creating}>
           {creating ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
           {t('logForwarding.addForwarder')}

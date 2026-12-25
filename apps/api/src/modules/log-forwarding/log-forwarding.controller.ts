@@ -45,6 +45,12 @@ export class LogForwardingController {
   }
 
   @RequirePermissions('SETTINGS_MANAGE')
+  @Post(':id/test')
+  test(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.testOutput(user.orgId, user.sub, id);
+  }
+
+  @RequirePermissions('SETTINGS_MANAGE')
   @Get(':id/fluent-bit-config')
   renderConfig(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.svc.renderFluentBitConfig(user.orgId, id);

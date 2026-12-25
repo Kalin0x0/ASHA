@@ -63,6 +63,7 @@ const member = prismaMock.userGroup.findFirst;
 const count = prismaMock.session.count;
 const svc = new CastingService({} as never);
 const row = {
+  enabled: true,
   workspace: { id: 'ws', friendlyName: 'Desktop', type: 'CONTAINER' },
   maxConcurrent: 2,
   groupId: 'g',
@@ -73,11 +74,22 @@ describe('cast links', () => {
     expect(await svc.preview('key')).toEqual({ name: 'Desktop' });
     expect(findFirst.mock.calls[0]?.[0].where).toMatchObject({
       key: 'key',
-      enabled: true,
       allowAnonymous: true,
       requireAuth: false,
       groupId: null,
     });
+  });
+  it('explains disabled public links without returning workspace information', async () => {
+    findFirst.mockResolvedValueOnce({ ...row, enabled: false, groupId: null });
+    await expect(svc.preview('key')).rejects.toMatchObject({ status: 410 });
+  });
+  it('reveals disabled status only to a member of the assigned group', async () => {
+    findFirst.mockResolvedValueOnce({ ...row, enabled: false });
+    member.mockResolvedValueOnce(null);
+    await expect(svc.target('o', 'u', 'key')).rejects.toMatchObject({ status: 404 });
+    findFirst.mockResolvedValueOnce({ ...row, enabled: false });
+    member.mockResolvedValueOnce({ id: 'm' });
+    await expect(svc.target('o', 'u', 'key')).rejects.toMatchObject({ status: 410 });
   });
   it('refuses a link outside the assigned group', async () => {
     findFirst.mockResolvedValueOnce(row);

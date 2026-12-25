@@ -229,7 +229,7 @@
     "proxy": "Enter the proxy address with protocol and port. The gateway starts disabled.",
     "checkConfig": "Check configuration",
     "configOk": "Fluent Bit output generated. Check delivery at the destination separately.",
-    "logHelp": "Enter protocol, host and port. The test checks the Fluent Bit configuration. Delivery runs in the external service.",
+    "logHelp": "Include the protocol and port. Fluent Bit handles delivery. A test event goes to the API log and may reach all connected collectors.",
     "role": "Role",
     "compare": "Compare with",
     "online": "Agents online",
@@ -244,6 +244,17 @@
     "allTime": "Organization-wide totals · all time",
     "firstRows": "List limited to {n} entries. Totals include all requests.",
     "fileHint": "The file is empty. Choose a JSON file with settings.",
-    "publicViews": "Public previews"
+    "publicViews": "Public previews",
+    "castDisabled": "This casting link is disabled. Ask the owner to enable it.",
+    "shareExpired": "This share expired. Ask the session owner for a new link.",
+    "testEvent": "Create test event",
+    "testLogged": "Test event created. Look for this ID at the destination to confirm receipt.",
+    "testLogFailed": "Test event not confirmed. Check activation and destination.",
+    "noAgents": "No agents registered. Connect an agent to this organization to get started.",
+    "remoteConnecting": "Connecting…",
+    "remoteCredentials": "Sign in",
+    "remoteConnected": "Connected",
+    "remoteDisconnected": "Disconnected",
+    "remoteError": "Error"
   }
 }

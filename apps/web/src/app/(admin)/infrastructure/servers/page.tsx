@@ -224,7 +224,7 @@ export default function ServersPage() {
         description={t('description')}
       />
 
-      <details className="space-y-3"><summary className="cursor-pointer text-sm">{ux('installAgent')}</summary><AgentInstallCard /></details>
+      <details id="install-agent" className="space-y-3"><summary className="cursor-pointer text-sm">{ux('installAgent')}</summary><AgentInstallCard /></details>
 
       {!isLive && (
         <Card elevation={1} className="p-4 text-sm text-muted-foreground">

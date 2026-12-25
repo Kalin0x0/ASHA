@@ -84,6 +84,7 @@ describe('navigation after sign-in', () => {
     }
   });
   it('lands a narrowly scoped admin on a usable tool', () => {
+    expect(landingPage(['USER_VIEW'], false)).toBe('/users');
     expect(landingPage(['APIKEY_MANAGE'], false)).toBe('/developer/api-keys');
   });
 });

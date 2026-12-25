@@ -29,7 +29,7 @@ export function Notice({ children, retry }: { children: React.ReactNode; retry?:
 }
 
 /** Observe the owning query without starting a second fetch or replacing its fetcher. */
-export function useQueryNotice(queryKey: readonly string[]) {
+export function useQueryNotice(queryKey: readonly string[], hideOutdated = false) {
   const ux = useAudit();
   const client = useQueryClient();
   const q = useSyncExternalStore(
@@ -38,7 +38,7 @@ export function useQueryNotice(queryKey: readonly string[]) {
     () => undefined,
   );
   if (!isLive) return null;
-  if (q?.status === 'error' && q.data===undefined)
+  if (q?.status === 'error' && (q.data === undefined || hideOutdated))
     return <Notice retry={() => void client.refetchQueries({ queryKey, exact: true })}>{ux('failed')}</Notice>;
   return !q || q.status === 'pending' ? <Notice>{ux('loading')}</Notice> : null;
 }
@@ -77,13 +77,15 @@ export function useCopy() {
   };
 }
 
-
 /** Preserve a confirmed list (and any open editor) when a later refresh fails. */
-export type LoadState='pending'|'ready'|'failed'|'stale';
+export type LoadState = 'pending' | 'ready' | 'failed' | 'stale';
 
-export function LoadNotice({state,retry}:{state:LoadState;retry:()=>void}){
- const ux=useAudit();
- if(state==='ready')return null;
- return state==='pending'?<Notice>{ux('loading')}</Notice>:
- <Notice retry={retry}>{state==='stale'?ux('stale'):ux('failed')}</Notice>;
+export function LoadNotice({ state, retry }: { state: LoadState; retry: () => void }) {
+  const ux = useAudit();
+  if (state === 'ready') return null;
+  return state === 'pending' ? (
+    <Notice>{ux('loading')}</Notice>
+  ) : (
+    <Notice retry={retry}>{state === 'stale' ? ux('stale') : ux('failed')}</Notice>
+  );
 }

@@ -229,7 +229,7 @@
     "proxy": "Proxy-Adresse mit Protokoll und Port eintragen. Das Gateway wird inaktiv angelegt.",
     "checkConfig": "Konfiguration prüfen",
     "configOk": "Fluent-Bit-Ausgabe erzeugt. Zustellung am Ziel separat prüfen.",
-    "logHelp": "Ziel mit Protokoll und Port angeben. Der Test prüft die Fluent-Bit-Konfiguration. Der Versand läuft im externen Dienst.",
+    "logHelp": "Ziel mit Protokoll und Port angeben. Fluent Bit übernimmt die Zustellung. Ein Testereignis erscheint im API-Log und kann von allen angeschlossenen Empfängern verarbeitet werden.",
     "role": "Rolle",
     "compare": "Vergleichen mit",
     "online": "Agenten online",
@@ -244,6 +244,17 @@
     "allTime": "Gesamte Organisation · alle Zeiträume",
     "firstRows": "Die Liste enthält {n} Einträge. Die Summen gelten für alle Anfragen.",
     "fileHint": "Die Datei ist leer. Bitte eine JSON-Datei mit Einstellungen wählen.",
-    "publicViews": "Öffentliche Vorschauen"
+    "publicViews": "Öffentliche Vorschauen",
+    "castDisabled": "Dieser Casting-Link ist deaktiviert. Bitte die zuständige Person um Freigabe bitten.",
+    "shareExpired": "Diese Freigabe ist abgelaufen. Bitte den Sitzungsinhaber um einen neuen Link bitten.",
+    "testEvent": "Testereignis erzeugen",
+    "testLogged": "Testereignis erzeugt. Suche die folgende ID am Ziel, um den Empfang zu bestätigen.",
+    "testLogFailed": "Testereignis nicht bestätigt. Aktivierung und Zieladresse prüfen.",
+    "noAgents": "Keine Agenten registriert. Zur Einrichtung einen Agenten mit dieser Organisation verbinden.",
+    "remoteConnecting": "Verbinde …",
+    "remoteCredentials": "Anmeldung",
+    "remoteConnected": "Verbunden",
+    "remoteDisconnected": "Getrennt",
+    "remoteError": "Fehler"
   }
 }

@@ -79,7 +79,11 @@ function Room({ code }: { code: string }) {
       <p>{ux('watchHint')}</p>
       {preview.isError ? (
         <Notice retry={() => void preview.refetch()}>
-          {preview.error instanceof ApiError && preview.error.status < 500 ? ux('denied') : ux('failed')}
+          {preview.error instanceof ApiError && preview.error.status === 400
+            ? ux('shareExpired')
+            : preview.error instanceof ApiError && preview.error.status < 500
+              ? ux('denied')
+              : ux('failed')}
         </Notice>
       ) : !info ? (
         <Notice>{ux('loading')}</Notice>

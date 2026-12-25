@@ -1207,5 +1207,6 @@
 .permission-grid :is(th,td) {white-space:normal; overflow-wrap:anywhere;}
 @media (max-width:640px) {
   .permission-grid :is(th,td) {padding-inline:.5rem;}
-  .permission-grid th {font-size:.68rem;letter-spacing:.025em;}
+  .permission-grid th {font-size:.7rem;letter-spacing:normal;text-transform:none;padding-inline:.25rem;}
+  .permission-grid th:first-child {width:40%;}
 }

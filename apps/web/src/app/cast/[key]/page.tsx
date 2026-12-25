@@ -46,7 +46,11 @@ export default function CastPage() {
       <p>{ux('castHint')}</p>
       {target.isError ? (
         <Notice retry={() => void target.refetch()}>
-          {target.error instanceof ApiError && target.error.status < 500 ? ux('denied') : ux('failed')}
+          {target.error instanceof ApiError && target.error.status === 410
+            ? ux('castDisabled')
+            : target.error instanceof ApiError && target.error.status < 500
+              ? ux('denied')
+              : ux('failed')}
         </Notice>
       ) : !user ? (
         <Link className="block underline" href={'/login?next=' + encodeURIComponent('/cast/' + key)}>

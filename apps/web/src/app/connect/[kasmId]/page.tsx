@@ -1919,8 +1919,8 @@ export default function ConnectPage() {
         <div className="min-w-0 flex-1 leading-tight">
           <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
             {/* An upright phone has room for the buttons or for this line. */}
-            {!(narrow && zoomed) && <span className="truncate">{workspaceName}</span>}
-            <StatusPill state={state} dotOnly={tight} />
+            {!(narrow && (zoomed || !connected)) && <span className="truncate">{workspaceName}</span>}
+            <StatusPill state={state} dotOnly={tight && connected} />
           </p>
           {!narrow && (
             <p className="truncate text-[11px] text-muted-foreground">
@@ -2062,7 +2062,7 @@ export default function ConnectPage() {
             className={cn(narrow && 'hidden')}
           />
           {(state === 'disconnected' || state === 'error') && (
-            <Button variant="outline" size="sm" onClick={retryNow} aria-label={t('connect.toolbar.reconnect')} className="ms-1 shrink-0" >
+            <Button variant="outline" size="sm" onClick={retryNow} aria-label={t('connect.toolbar.reconnect')} className="order-first shrink-0" >
               <RefreshCw className="size-3.5" /> <span className={cn('hidden', !narrow && 'sm:inline')}>{t('connect.toolbar.reconnect')}</span>
             </Button>
           )}
@@ -2076,7 +2076,7 @@ export default function ConnectPage() {
               size="sm"
               onClick={() => void endSession()}
               disabled={ending}
-              title={t('connect.toolbar.endSession')}
+              aria-label={t('connect.toolbar.endSession')} title={t('connect.toolbar.endSession')}
               className="ms-1"
             >
               {ending ? <Loader2 className="size-3.5 animate-spin" /> : <Power className="size-3.5" />}{' '}
@@ -2512,17 +2512,18 @@ function PanelRow({
 }
 
 function StatusPill({ state, dotOnly = false }: { state: ViewState; dotOnly?: boolean }) {
+  const ux = useAudit();
   const map: Record<ViewState, { label: string; dot: string; text: string }> = {
-    connecting: { label: 'Connecting', dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
-    credentials: { label: 'Sign-in', dot: 'bg-gold-400', text: 'text-gold-300' },
-    connected: { label: 'Connected', dot: 'bg-emerald-400', text: 'text-emerald-300' },
-    disconnected: { label: 'Disconnected', dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
-    error: { label: 'Error', dot: 'bg-destructive', text: 'text-destructive' },
+    connecting: { label: ux('remoteConnecting'), dot: 'bg-gold-400 animate-pulse', text: 'text-gold-300' },
+    credentials: { label: ux('remoteCredentials'), dot: 'bg-gold-400', text: 'text-gold-300' },
+    connected: { label: ux('remoteConnected'), dot: 'bg-emerald-400', text: 'text-emerald-300' },
+    disconnected: { label: ux('remoteDisconnected'), dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
+    error: { label: ux('remoteError'), dot: 'bg-destructive', text: 'text-destructive' },
   };
   const s = map[state];
   if (dotOnly) {
     return (
-      <span className="inline-flex shrink-0 items-center">
+      <span role="status" title={s.label} className="inline-flex shrink-0 items-center">
         <span className={`size-2 rounded-full ${s.dot}`} />
         <span className="sr-only">{s.label}</span>
       </span>

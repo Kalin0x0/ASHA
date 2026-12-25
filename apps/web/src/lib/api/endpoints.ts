@@ -1202,6 +1202,11 @@ export interface ApiLogForwarder {
   config: Record<string, unknown>;
   createdAt: string;
 }
+export const testLogForwarder = (id: string) =>
+  apiFetch<{ testId: string; at: string; deliveryConfirmed: boolean }>(
+    '/log-forwarders/' + encodeURIComponent(id) + '/test',
+    { method: 'POST' },
+  );
 export const getLogForwarders = () => apiFetch<ApiLogForwarder[]>('/log-forwarders');
 export const createLogForwarder = (body: {
   name: string;
@@ -1302,6 +1307,7 @@ export const deleteStaging = (id: string) =>
 
 export interface ApiCasting {
   key: string;
+  groupId?: string | null;
   id: string;
   workspaceId: string;
   allowAnonymous: boolean;

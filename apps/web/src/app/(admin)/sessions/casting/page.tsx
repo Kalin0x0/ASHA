@@ -134,7 +134,7 @@ export default function CastingPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatCard label={t('casting.stats.castLinks')} value={casts.length} icon={Cast} primary />
-        <StatCard label={ux('publicViews')} value={casts.filter((c) => c.enabled && c.allowAnonymous && !c.requireAuth).length} icon={Cast} />
+        <StatCard label={ux('publicViews')} value={casts.filter((c) => c.enabled && c.allowAnonymous && !c.requireAuth && !c.groupId).length} icon={Cast} />
       </div>
 
       <Card elevation={1} className="overflow-hidden">
@@ -153,7 +153,7 @@ export default function CastingPage() {
                   <p className="truncate font-medium">{wsName(c)}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">/cast/{c.key}</p>
                 </div>
-                {c.allowAnonymous && !c.requireAuth ? <Badge variant="warning">{ux('preview')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
+                {c.allowAnonymous && !c.requireAuth && !c.groupId ? <Badge variant="warning">{ux('preview')}</Badge> : <Badge variant="outline">{t('casting.authRequired')}</Badge>}
                 {c.maxConcurrent != null && <Badge variant="outline">{t('casting.maxBadge', { count: c.maxConcurrent })}</Badge>}
                 <Badge variant={c.enabled ? 'success' : 'outline'}>{c.enabled ? t('casting.live') : tc('labels.off')}</Badge>
                 <Button

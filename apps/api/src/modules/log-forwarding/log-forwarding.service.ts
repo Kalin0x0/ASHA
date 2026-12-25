@@ -1,4 +1,5 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Env } from '@asha/config';
 import type { UpdateLogForwarderDto, UpsertLogForwarderDto } from '@asha/contracts';
 import { prisma } from '@asha/db';
@@ -17,6 +18,8 @@ import { ENV } from '../../common/env.module';
  */
 @Injectable()
 export class LogForwardingService {
+  private readonly logger = new Logger('LogForwarding');
+
   constructor(
     private readonly audit: AuditService,
     @Inject(ENV) private readonly env: Env,
@@ -39,7 +42,14 @@ export class LogForwardingService {
         enabled: dto.enabled,
       },
     });
-    await this.audit.record({ orgId, actorUserId, action: 'logforwarder.create', targetType: 'LogForwarderConfig', targetId: created.id, metadata: { type: dto.type } });
+    await this.audit.record({
+      orgId,
+      actorUserId,
+      action: 'logforwarder.create',
+      targetType: 'LogForwarderConfig',
+      targetId: created.id,
+      metadata: { type: dto.type },
+    });
     return created;
   }
 
@@ -71,15 +81,53 @@ export class LogForwardingService {
         enabled: dto.enabled,
       },
     });
-    await this.audit.record({ orgId, actorUserId, action: 'logforwarder.update', targetType: 'LogForwarderConfig', targetId: id });
+    await this.audit.record({
+      orgId,
+      actorUserId,
+      action: 'logforwarder.update',
+      targetType: 'LogForwarderConfig',
+      targetId: id,
+    });
     return prisma.logForwarderConfig.findFirst({ where: { id, orgId } });
   }
 
   async remove(orgId: string, actorUserId: string, id: string) {
     const res = await prisma.logForwarderConfig.deleteMany({ where: { id, orgId } });
     if (res.count === 0) throw new NotFoundException('Log forwarder not found');
-    await this.audit.record({ orgId, actorUserId, action: 'logforwarder.delete', targetType: 'LogForwarderConfig', targetId: id });
+    await this.audit.record({
+      orgId,
+      actorUserId,
+      action: 'logforwarder.delete',
+      targetType: 'LogForwarderConfig',
+      targetId: id,
+    });
     return { ok: true };
+  }
+
+  // The external shipper consumes container logs. Never contact an arbitrary
+  // endpoint from the API, or report successful delivery without a receipt.
+  async testOutput(orgId: string, actorUserId: string, id: string) {
+    const fwd = await prisma.logForwarderConfig.findFirst({ where: { id, orgId } });
+    if (!fwd) throw new NotFoundException('Log forwarder not found');
+    if (!fwd.enabled) throw new BadRequestException('Log forwarder disabled');
+    const config = fwd.secretRef ? unsealConfig(fwd.secretRef, this.env.SECRET_SEAL_KEY) : fwd.config;
+    const host = (config as Record<string, unknown> | null)?.host;
+    if (!fwd.endpoint && !(typeof host === 'string' && host.trim())) {
+      throw new BadRequestException('No destination configured');
+    }
+    this.buildConfig({ ...fwd, config });
+    const testId = randomUUID();
+    const at = new Date().toISOString();
+    this.logger.log(JSON.stringify({ event: 'logforwarder.test', testId, at }));
+    await this.audit.record({
+      orgId,
+      actorUserId,
+      action: 'logforwarder.test',
+      targetType: 'LogForwarderConfig',
+      targetId: id,
+      metadata: { testId, at },
+    });
+    return { testId, at, deliveryConfirmed: false };
   }
 
   /** Render an open-source Fluent Bit OUTPUT section for this forwarder. */
@@ -91,12 +139,7 @@ export class LogForwardingService {
     return { filename: `fluent-bit-${fwd.name}.conf`, content: this.buildConfig({ ...fwd, config }) };
   }
 
-  private buildConfig(fwd: {
-    name: string;
-    type: string;
-    endpoint: string | null;
-    config: unknown;
-  }): string {
+  private buildConfig(fwd: { name: string; type: string; endpoint: string | null; config: unknown }): string {
     const cfg = (fwd.config ?? {}) as Record<string, string>;
     const url = (() => {
       try {

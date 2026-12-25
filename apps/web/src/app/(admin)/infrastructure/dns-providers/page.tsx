@@ -173,7 +173,7 @@ export default function DNSProvidersPage() {
                 <Route className="size-4 text-gold-300" />
                 <div className="min-w-0 flex-1 max-sm:basis-1/2">
                   <p className="truncate font-medium">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{p.zoneName ?? '—'}</p>
+                  <p className="truncate text-xs text-muted-foreground">{p.zoneName ?? '—'} · {ux('unchecked')}</p>
                 </div>
                 <Badge variant="gold">{t(`dnsProviders.kinds.${p.provider}`)}</Badge>
                 <Badge variant={p.enabled ? 'success' : 'outline'}>{p.enabled ? tc('labels.enabled') : tc('labels.disabled')}</Badge>
@@ -198,6 +198,7 @@ export default function DNSProvidersPage() {
               aria-pressed={kind===k} onClick={() => {
                 if(kind===k || (Object.values(config).some(Boolean) && !window.confirm(ux('confirmSwitch'))))return;
                 setKind(k);
+                setActivate(false);
                 setConfig({});
               }}
               className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
