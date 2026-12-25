@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/api/auth-context';
 import { canAccessRoute } from '@/lib/nav';
@@ -21,6 +22,16 @@ export default function AgentsPage() {
   const t = useTranslations('infrastructure');
   const agents = useAgents();
   const zones = useZones();
+  const scrolledTo = useRef('');
+  useEffect(() => {
+    const hash = location.hash;
+    if (!hash.startsWith('#agent-') || hash === scrolledTo.current) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el) {
+      scrolledTo.current = hash;
+      el.scrollIntoView({ block: 'center' });
+    }
+  }, [agents]);
 
   const online = agents.filter((a) => a.status === 'ONLINE').length;
   const totalSessions = agents.reduce((s, a) => s + a.sessions, 0);

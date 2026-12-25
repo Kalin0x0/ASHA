@@ -227,3 +227,22 @@ describe('upsert — the org default assignment', () => {
     );
   });
 });
+
+describe('tariff removal', () => {
+  it('refuses deletion if a plan acquired an assignment since the page loaded', async () => {
+    prismaMock.tariff.deleteMany.mockResolvedValueOnce({ count: 0 });
+    prismaMock.tariff.findFirst.mockResolvedValueOnce({ id: 'plan' });
+    await expect(svc.remove('org1','u1','plan')).rejects.toMatchObject({ status: 409 });
+    expect(prismaMock.tariff.deleteMany).toHaveBeenCalledWith({
+      where: { id:'plan', orgId:'org1', assignments: { none: {} } },
+    });
+  });
+  it('uses the same missing-plan response outside the organization', async () => {
+    prismaMock.tariff.deleteMany.mockResolvedValueOnce({ count: 0 });
+    prismaMock.tariff.findFirst.mockResolvedValueOnce(null);
+    await expect(svc.remove('org1','u1','plan')).rejects.toMatchObject({ status: 404 });
+    expect(prismaMock.tariff.findFirst).toHaveBeenCalledWith({
+      where: { id:'plan', orgId:'org1' }, select:{ id:true },
+    });
+  });
+});

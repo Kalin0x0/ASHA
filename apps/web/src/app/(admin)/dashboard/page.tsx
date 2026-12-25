@@ -206,7 +206,15 @@ function EventsTable({ report }: { report: ApiMonitoringReport }) {
                   <div className="flex items-start gap-2">
                     <Icon aria-hidden className={cn('mt-0.5 size-3.5 shrink-0', className)} />
                     <p className="min-w-0 text-foreground">
-                      {url?<Link className="underline underline-offset-4" href={url}>{text}</Link>:text}
+                      {url ? <Link className="underline underline-offset-4" id={'event-'+e.id} href={url}
+                        onClick={(click) => {
+                          if (click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+                          try {
+                            sessionStorage.setItem('asha.dashboard.return',JSON.stringify({
+                              query:location.search,at:Date.now(),top:click.currentTarget.closest('main')?.scrollTop ?? 0,event:e.id
+                            }));
+                          } catch { /* Storage is optional. */ }
+                        }}>{text}</Link> : text}
                       {detail && <span className="text-muted-foreground"> – {detail}</span>}
                     </p>
                   </div>
@@ -304,6 +312,25 @@ export default function DashboardPage() {
     window.history.replaceState(null,'','?'+params);
   },[ready,range,filter]);
   const { data, isLoading, isFetching, isError, forbidden, updatedAt, refetch } = useMonitoring(range, filter);
+  // main, rather than the window, owns the scroll position. Restore after
+  // the selected time range and its event table have been loaded.
+  useEffect(() => {
+    if (!ready || !data || isLoading) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        const key = 'asha.dashboard.return';
+        const raw = sessionStorage.getItem(key);
+        if (!raw) return;
+        sessionStorage.removeItem(key);
+        const saved = JSON.parse(raw) as { query:string; at:number; top:number; event:string };
+        if (saved.query !== location.search || Date.now() - saved.at > 1800000) return;
+        const main = document.querySelector('main');
+        if (main) main.scrollTop = saved.top;
+        document.getElementById('event-' + saved.event)?.focus({ preventScroll:true });
+      } catch { /* Navigation also works without storage. */ }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, data, isLoading]);
   const duration = useDuration();
   const { num } = useNumbers();
   const zones = data?.filters?.zones ?? [];
