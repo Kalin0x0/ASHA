@@ -79,6 +79,7 @@ Built from scratch or on open-source tooling — **nothing derived from any prop
 | 🎥 | **KasmVNC** (HTTPS iframe) **and** WebRTC/H.264 via **Neko** as a first-class protocol. |
 | 🖥 | **Remote protocols** — RDP/VNC through **guacd**, SSH through **ssh2** (full PTY, resize, key/password auth). |
 | ⚡ | **GPU encoding** — hardware H.264 via NVENC (nvidia-container-runtime) or VAAPI (DRI render node), wired into both Docker and Kubernetes drivers. |
+| 🪟 | **Windows app** — every desktop in a window of its own, with tray, taskbar menu and auto-update; optionally in Windows' own Remote Desktop client with drives, printers, smart cards and several monitors, tunnelled over HTTPS. [Install & roll out](docs/WINDOWS-APP.md) |
 | ⏯ | **Session control** — pause/resume (container freeze), live resize, multi-monitor resolution selector in the viewer. |
 | 🎛 | **Device passthrough** — webcam / USB / smartcard into the session container (Docker `Devices`, Kubernetes `CharDevice`). |
 | 🧩 | **Connectivity sidecars** — Squid (web filtering), WireGuard (egress), Neko (browser isolation), PulseAudio (audio), CUPS (printing) — auto-launched with sessions and torn down with them. |
@@ -274,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.4.0** — ASHA for Windows: an installable app with every desktop in a window of its own, on request in Windows' own Remote Desktop client with local drives, printers, smart cards and several monitors.
 - **1.3.35** — The dock shows your favorites and running desktops, so a favorite you remove leaves it, also with ASHA open in a second tab.
 - **1.3.34** — You stay signed in through a lost line, a VPN switch or a reload, and a desktop you are working on is no longer ended as inactive.
 - **1.3.33** — Windows desktops type what the local keyboard types, whatever keyboard language is active in the desktop, and shortcuts work under Persian, Arabic and Cyrillic layouts.
