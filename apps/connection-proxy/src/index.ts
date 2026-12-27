@@ -3,6 +3,7 @@ import { createLogger } from '@asha/logger';
 import { WebSocketServer } from 'ws';
 import { assertProductionSecrets, proxyEnv } from './env.js';
 import { driveConfig, sweepDrives } from './handlers/file-transfer.js';
+import { handleTunnel } from './handlers/tunnel.js';
 import { handleUpgrade } from './proxy.js';
 import { SessionStore } from './session-store.js';
 
@@ -59,8 +60,22 @@ async function main(): Promise<void> {
     },
   });
 
+  // The Windows app's own Remote Desktop connection. It arrives encrypted, so
+  // there is nothing for deflate to find.
+  const tunnels = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 16 * 1024 * 1024 });
+
   httpServer.on('upgrade', (req, socket, head) => {
     const url = req.url ?? '';
+    const tunnel = /^\/tunnel\/([a-z0-9]+)$/i.exec(url);
+    if (tunnel) {
+      tunnels.handleUpgrade(req, socket, head, (ws) => {
+        handleTunnel(ws, req, tunnel[1]!, store).catch((e) => {
+          log.error({ err: (e as Error).message }, 'Tunnel handler threw');
+          ws.close(1011, 'Internal error');
+        });
+      });
+      return;
+    }
     if (!url.startsWith('/session/')) {
       socket.destroy();
       return;
@@ -96,7 +111,7 @@ async function main(): Promise<void> {
     // Tell every live viewer this is a RESTART (1012), not a crash, so the
     // browser distinguishes it and auto-reconnects once the proxy is back —
     // important for the maintenance "restart terminal server" action.
-    for (const client of wss.clients) {
+    for (const client of [...wss.clients, ...tunnels.clients]) {
       try {
         client.close(1012, 'Service restarting');
       } catch {
@@ -104,6 +119,7 @@ async function main(): Promise<void> {
       }
     }
     wss.close();
+    tunnels.close();
     store.quit();
     httpServer.close();
   };

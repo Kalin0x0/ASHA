@@ -12,6 +12,9 @@ export type StreamMode = 'control' | 'view';
  */
 const WATCH_TOKEN_TYPE = 'watch';
 
+/** The ticket that opens one tunnel for the Windows app. Mirrored in the API's NativeClientService. */
+const NATIVE_TICKET_TYPE = 'native';
+
 export interface TokenPayload {
   sub: string;
   orgId: string;
@@ -53,6 +56,32 @@ export function verifyToken(token: string): TokenPayload {
     if (e instanceof AuthError) throw e;
     throw new AuthError(`Invalid token: ${(e as Error).message}`);
   }
+}
+
+export interface NativeTicket {
+  sub: string;
+  orgId: string;
+  kasmId: string;
+  jti: string;
+  sid?: string;
+}
+
+/**
+ * Verify the ticket for a tunnel. It is the only token a tunnel takes: an access
+ * token never went through the policy check that decides whether a desktop may
+ * leave ASHA's own viewer.
+ */
+export function verifyNativeTicket(token: string): NativeTicket {
+  let payload: TokenPayload;
+  try {
+    payload = jwt.verify(token, proxyEnv.jwtSecret) as TokenPayload;
+  } catch (e) {
+    throw new AuthError(`Invalid ticket: ${(e as Error).message}`);
+  }
+  const { sub, orgId, kasmId, jti, sid, typ, exp } = payload;
+  if (typ !== NATIVE_TICKET_TYPE) throw new AuthError('Not a tunnel ticket');
+  if (!sub || !orgId || !kasmId || typeof jti !== 'string' || !jti || !exp) throw new AuthError('Incomplete ticket');
+  return { sub, orgId, kasmId, jti, sid };
 }
 
 /**

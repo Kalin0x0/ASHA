@@ -79,6 +79,12 @@ const OPEN_KEY = (kasmId: string) => `asha:proxy:open:${kasmId}`;
 /** Outlives a missed report or two, and the gap while a viewer redials. */
 const OPEN_TTL_SEC = 180;
 
+/** Tunnel tickets already used. Has to outlive the ticket itself (60 s). */
+const TICKET_KEY = (jti: string) => `asha:proxy:ticket:${jti}`;
+const TICKET_TTL_SEC = 120;
+/** How long the API writes a session record for; an open tunnel renews it. */
+const SESSION_TTL_SEC = 3600;
+
 /** Most transfer entries kept waiting for the API; older ones are dropped. */
 const TRANSFER_AUDIT_CAP = 10_000;
 
@@ -217,6 +223,32 @@ export class SessionStore implements GuacUuidStore, WatchRecordStore, OpenStream
   async markStreamOpen(kasmId: string, sid: string): Promise<void> {
     if (!this.healthy) return;
     await this.redis.set(OPEN_KEY(kasmId), JSON.stringify({ sid }), 'EX', OPEN_TTL_SEC).catch(() => undefined);
+  }
+
+  /**
+   * Use up a tunnel ticket. False if somebody already did, and also when Redis
+   * cannot say: a ticket nobody can cross off could be used again and again.
+   */
+  async takeTicket(jti: string): Promise<boolean> {
+    try {
+      return (await this.redis.set(TICKET_KEY(jti), '1', 'EX', TICKET_TTL_SEC, 'NX')) === 'OK';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Renew the record of a session somebody is working in. The viewer does this
+   * through the API's keepalive, a tunnel has no viewer. False once the API has
+   * deleted the record, null when Redis cannot tell. Never rejects.
+   */
+  async holdSession(kasmId: string): Promise<boolean | null> {
+    if (!this.healthy) return null;
+    try {
+      return (await this.redis.expire(REDIS_KEY(kasmId), SESSION_TTL_SEC)) === 1;
+    } catch {
+      return null;
+    }
   }
 
   /**
