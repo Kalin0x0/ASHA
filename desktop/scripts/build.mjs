@@ -21,4 +21,6 @@ await Promise.all([
   build({ ...shared, entryPoints: ['src/ui/app.ts'], platform: 'browser', format: 'iife', target: 'chrome140' }),
 ]);
 for (const file of ['app.html', 'app.css', 'logo.png']) copyFileSync(path.join(root, 'src/ui', file), path.join(out, file));
-copyFileSync(path.join(root, 'assets/icon.ico'), path.join(out, 'icon.ico'));
+for (const file of ['icon.ico', 'trayTemplate.png', 'trayTemplate@2x.png']) {
+  copyFileSync(path.join(root, 'assets', file), path.join(out, file));
+}

@@ -169,6 +169,43 @@ export type Language = 'en' | 'de' | 'fa';
 
 const ALL: Record<Language, Strings> = { en, de, fa };
 
+/** Where macOS works differently, or calls the same thing by another name. */
+const MAC: Record<Language, Partial<Strings>> = {
+  en: {
+    autostart: 'Open at login',
+    autostartHint: 'ASHA starts without a window and waits until you need it.',
+    keepInTray: 'Show in the menu bar',
+    systemKeys: 'Send Esc to the desktop',
+    systemKeysHint: 'In full screen, Esc works on the desktop. Hold it to leave.',
+    untrusted: 'The certificate of this server is not trusted on this Mac. Ask your administrator to install it.',
+    updateReady: 'A new version is available.',
+    updateReadyDetail: 'Download it and drag it into Applications. It replaces this one.',
+    restartNow: 'Download',
+  },
+  de: {
+    autostart: 'Beim Anmelden öffnen',
+    autostartHint: 'ASHA startet ohne Fenster und wartet, bis du es brauchst.',
+    keepInTray: 'In der Menüleiste zeigen',
+    systemKeys: 'Esc an den Desktop geben',
+    systemKeysHint: 'Im Vollbild wirkt Esc auf dem Desktop. Gedrückt halten beendet das Vollbild.',
+    untrusted: 'Dieser Mac vertraut dem Zertifikat des Servers nicht. Deine Administration kann es installieren.',
+    updateReady: 'Eine neue Version ist verfügbar.',
+    updateReadyDetail: 'Lade sie herunter und zieh sie in den Ordner „Programme“. Sie ersetzt diese hier.',
+    restartNow: 'Herunterladen',
+  },
+  fa: {
+    autostart: 'باز شدن هنگام ورود',
+    autostartHint: 'آشا بدون پنجره اجرا می‌شود و منتظر می‌ماند تا لازمش داشته باشید.',
+    keepInTray: 'نمایش در نوار منو',
+    systemKeys: 'فرستادن Esc به دسکتاپ',
+    systemKeysHint: 'در حالت تمام‌صفحه، Esc روی دسکتاپ کار می‌کند. برای خروج، آن را نگه دارید.',
+    untrusted: 'این مک به گواهی سرور اعتماد ندارد. از مدیر سیستم بخواهید آن را نصب کند.',
+    updateReady: 'نسخهٔ تازه در دسترس است.',
+    updateReadyDetail: 'آن را دانلود کنید و به پوشهٔ برنامه‌ها بکشید تا جای این نسخه را بگیرد.',
+    restartNow: 'دانلود',
+  },
+};
+
 export function pickLanguage(preferred: readonly string[]): Language {
   for (const tag of preferred) {
     const base = tag.toLowerCase().split('-')[0];
@@ -177,6 +214,6 @@ export function pickLanguage(preferred: readonly string[]): Language {
   return 'en';
 }
 
-export function stringsFor(language: Language): Strings {
-  return ALL[language];
+export function stringsFor(language: Language, mac: boolean): Strings {
+  return mac ? { ...ALL[language], ...MAC[language] } : ALL[language];
 }

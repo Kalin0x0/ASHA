@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import type { Rectangle } from 'electron';
 import { serverOrigin } from './addresses';
 import { type DesktopEntry, readDesktops } from './bridge';
+import { APP_ID } from './window-settings';
 
 export interface WindowPlace extends Partial<Rectangle> {
   maximized?: boolean;
@@ -10,9 +12,9 @@ export interface WindowPlace extends Partial<Rectangle> {
 
 export interface Settings {
   server: string | null;
-  /** Give the desktop the Windows key and Alt+Tab while it fills the screen. */
+  /** Give the desktop the Windows key and Alt+Tab, or Esc on a Mac, while it fills the screen. */
   systemKeys: boolean;
-  /** Closing the main window leaves ASHA in the notification area. */
+  /** Closing the main window leaves ASHA in the notification area. On a Mac: show the menu bar icon. */
   tray: boolean;
   trayExplained: boolean;
   microphone: boolean;
@@ -79,14 +81,12 @@ export class SettingsStore {
       /* first start */
     }
     this.current = parseSettings(text);
-    const policy =
-      registryValue('HKLM\\Software\\Policies\\ASHA', 'Server') ??
-      registryValue('HKCU\\Software\\Policies\\ASHA', 'Server');
+    const provided = process.platform === 'darwin' ? fromPreferences : fromRegistry;
+    const policy = provided.policy();
     this.policyServer = policy ? serverOrigin(policy) : null;
     if (this.policyServer) this.current.server = this.policyServer;
     else if (!this.current.server) {
-      // Left by the installer when it was given an address.
-      const preset = registryValue('HKCU\\Software\\ASHA', 'Server') ?? registryValue('HKLM\\Software\\ASHA', 'Server');
+      const preset = provided.preset();
       this.current.server = preset ? serverOrigin(preset) : null;
     }
   }
@@ -104,6 +104,36 @@ export class SettingsStore {
     } catch (e) {
       console.error('settings not saved:', (e as Error).message);
     }
+  }
+}
+
+/** The address from outside the app: set by an administrator, or only suggested. */
+const fromRegistry = {
+  policy: () =>
+    registryValue('HKLM\\Software\\Policies\\ASHA', 'Server') ??
+    registryValue('HKCU\\Software\\Policies\\ASHA', 'Server'),
+  // Left by the installer when it was given an address.
+  preset: () => registryValue('HKCU\\Software\\ASHA', 'Server') ?? registryValue('HKLM\\Software\\ASHA', 'Server'),
+};
+
+const fromPreferences = {
+  // Where a configuration profile from the device management ends up.
+  policy: () =>
+    preference(`/Library/Managed Preferences/${userInfo().username}/${APP_ID}`, 'Server') ??
+    preference(`/Library/Managed Preferences/${APP_ID}`, 'Server'),
+  preset: () => preference(APP_ID, 'Server') ?? preference(`/Library/Preferences/${APP_ID}`, 'Server'),
+};
+
+function preference(domain: string, name: string): string | null {
+  try {
+    const out = execFileSync('/usr/bin/defaults', ['read', domain, name], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 5000,
+    });
+    return out.trim() || null;
+  } catch {
+    return null;
   }
 }
 

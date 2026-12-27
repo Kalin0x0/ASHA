@@ -45,7 +45,7 @@ function exposeDesktop(): void {
 
   const bridge: DesktopBridge = {
     version: arg('asha-version'),
-    features: FEATURES,
+    features: process.platform === 'win32' ? FEATURES : FEATURES.filter((f) => f !== 'native-rdp'),
     openNative: (request) => ipcRenderer.invoke('native:open', request) as Promise<void>,
     onTicket: (handler) => {
       ticket = handler;
@@ -60,7 +60,8 @@ function exposeDesktop(): void {
   contextBridge.exposeInMainWorld('ashaDesktop', bridge);
 
   // In full screen the desktop gets the keys Windows would otherwise take for
-  // itself: the Windows key, Alt+Tab, Ctrl+Esc. Holding Esc still gets out.
+  // itself: the Windows key, Alt+Tab, Ctrl+Esc. On a Mac that is only Esc.
+  // Holding Esc still gets out.
   if (arg('asha-system-keys') === '1') {
     const keyboard = (navigator as Navigator & { keyboard?: { lock(): Promise<void>; unlock(): void } }).keyboard;
     document.addEventListener('fullscreenchange', () => {

@@ -9,12 +9,14 @@ import {
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   Menu,
+  type MenuItemConstructorOptions,
   nativeImage,
   Notification,
   screen,
   session,
   type Session,
   shell,
+  systemPreferences,
   Tray,
   type WebContents,
 } from 'electron';
@@ -30,12 +32,14 @@ import {
 } from './addresses';
 import { type DesktopEntry, type NativeTicket, readDesktops, readNativeRequest, readTicket } from './bridge';
 import type { ConnectError, LocalSetting, LocalState } from './local';
+import { macMenu } from './mac-menu';
 import { NativeDesktops } from './native';
 import { SettingsStore, type WindowPlace } from './settings';
 import { pickLanguage, stringsFor } from './strings';
 import { Updates } from './updates';
 import { APP_ID } from './window-settings';
 
+const MAC = process.platform === 'darwin';
 const GROUND = '#160f24';
 const TICKET_TIMEOUT_MS = 20_000;
 /** What the server's own pages may use. Everything else is refused. */
@@ -58,9 +62,11 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function start(): Promise<void> {
-  app.setAppUserModelId(APP_ID);
-  // None of the usual menu shortcuts: they would take keys away from the desktop.
-  Menu.setApplicationMenu(null);
+  if (!MAC) {
+    app.setAppUserModelId(APP_ID);
+    // None of the usual menu shortcuts: they would take keys away from the desktop.
+    Menu.setApplicationMenu(null);
+  }
 
   let portal: BrowserWindow | null = null;
   let settingsWindow: BrowserWindow | null = null;
@@ -76,8 +82,16 @@ async function start(): Promise<void> {
     if (id) launch(id);
     else showPortal();
   });
+  // A Mac hands over links this way, also the one it started the app for.
+  app.on('open-url', (e, url) => {
+    e.preventDefault();
+    const id = workspaceFromLink(url);
+    if (!id) return;
+    if (portal) launch(id);
+    else pendingLaunch = id;
+  });
   app.on('window-all-closed', () => {
-    if (!tray) app.quit();
+    if (!tray && !MAC) app.quit();
   });
   app.on('before-quit', () => {
     quitting = true;
@@ -89,17 +103,23 @@ async function start(): Promise<void> {
 
   const store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'));
   const language = pickLanguage(app.getPreferredSystemLanguages());
-  const strings = stringsFor(language);
+  const strings = stringsFor(language, MAC);
   const ses = session.fromPartition('persist:asha');
   const updates = new Updates(() => notifyUpdate());
-  const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.ico'));
+  // A Mac takes the icon of windows and messages from the app itself.
+  const icon = MAC ? undefined : nativeImage.createFromPath(path.join(__dirname, 'icon.ico'));
+  const atLogin = MAC ? app.getLoginItemSettings().wasOpenedAtLogin : process.argv.includes('--hidden');
 
   guardSession(ses);
   registerIpc();
-  buildTray();
-  buildJumpList();
+  buildMenus();
   native = nativeFor(store.get().server);
-  createPortal(!process.argv.includes('--hidden'));
+  createPortal(!atLogin);
+  if (MAC) {
+    app.on('activate', (_e, hasVisibleWindows) => {
+      if (!hasVisibleWindows) showPortal();
+    });
+  }
   updates.start();
 
   // ── Windows ──────────────────────────────────────────────────────────────
@@ -138,19 +158,27 @@ async function start(): Promise<void> {
     remember(win, 'portal');
     // The page names itself after the route it is on; the taskbar needs no more.
     win.on('close', (e) => {
-      if (quitting || !store.get().tray || !tray) return;
+      // On a Mac an app outlives its windows, and the Dock brings this one back.
+      if (quitting || (!MAC && (!store.get().tray || !tray))) return;
       e.preventDefault();
+      if (MAC && win.isFullScreen()) {
+        // Hidden right away, it would leave an empty black screen behind.
+        win.once('leave-full-screen', () => win.hide());
+        win.setFullScreen(false);
+        return;
+      }
       win.hide();
-      if (!store.get().trayExplained) {
+      if (!MAC && !store.get().trayExplained) {
         store.update({ trayExplained: true });
-        tray.displayBalloon({ title: 'ASHA', content: strings.trayNote, icon });
+        tray?.displayBalloon({ title: 'ASHA', content: strings.trayNote, icon });
       }
     });
     win.on('closed', () => {
       if (portal === win) portal = null;
     });
     guardContents(win.webContents, server);
-    addBrowserKeys(win.webContents);
+    // On a Mac the menu has them.
+    if (!MAC) addBrowserKeys(win.webContents);
     if (server) loadServer(win, `${server}/`);
     else void win.loadFile(path.join(__dirname, 'app.html'), { hash: 'setup' });
   }
@@ -197,6 +225,7 @@ async function start(): Promise<void> {
     let key: string | null = null;
     remember(win, 'viewer');
     guardContents(contents, origin);
+    if (MAC) keepMacKeys(win);
     const moved = (url: string) => {
       if (isOnServer(url, origin) && isViewer(url)) {
         const next = viewerKey(url);
@@ -335,6 +364,24 @@ async function start(): Promise<void> {
     });
   }
 
+  /**
+   * A desktop takes every shortcut it is given, ⌘ as Ctrl. These stay with the Mac,
+   * or there would be no way out of a desktop by keyboard.
+   */
+  function keepMacKeys(win: BrowserWindow): void {
+    win.webContents.on('before-input-event', (e, input) => {
+      if (input.type !== 'keyDown' || !input.meta) return;
+      // Under a Persian or Cyrillic layout the letter is another one, the key is not.
+      const key = (/^[a-z]$/i.test(input.key) ? input.key : input.code.replace('Key', '')).toLowerCase();
+      if (key === 'q') app.quit();
+      else if (key === 'h') app.hide();
+      else if (key === 'm') win.minimize();
+      else if (key === 'f' && input.control) win.setFullScreen(!win.isFullScreen());
+      else return;
+      e.preventDefault();
+    });
+  }
+
   function guardSession(s: Session): void {
     const fromServer = (url: string | undefined) => {
       const { server } = store.get();
@@ -364,6 +411,16 @@ async function start(): Promise<void> {
   }
 
   async function askForMicrophone(win: BrowserWindow | null): Promise<boolean> {
+    if (MAC) {
+      const status = systemPreferences.getMediaAccessStatus('microphone');
+      if (status === 'denied' || status === 'restricted') return false;
+      if (status === 'not-determined') {
+        // macOS puts the same question itself, and once is enough.
+        const allowed = await systemPreferences.askForMediaAccess('microphone');
+        if (allowed) store.update({ microphone: true });
+        return allowed;
+      }
+    }
     const question = {
       type: 'question' as const,
       message: strings.microphone,
@@ -402,8 +459,7 @@ async function start(): Promise<void> {
       const desktops = readDesktops(value);
       if (JSON.stringify(desktops) === JSON.stringify(store.get().desktops)) return;
       store.update({ desktops });
-      buildTray();
-      buildJumpList();
+      buildMenus();
     });
     ipcMain.on('launch:ready', (e) => {
       if (!fromPortal(e) || e.sender !== portal?.webContents) return;
@@ -430,8 +486,9 @@ async function start(): Promise<void> {
     });
     ipcMain.handle('local:set', (e, key: LocalSetting, value: unknown) => {
       if (!fromLocalPage(e) || typeof value !== 'boolean') throw new Error('Request refused');
-      if (key === 'autostart') app.setLoginItemSettings({ openAtLogin: value, args: ['--hidden'] });
+      if (key === 'autostart') app.setLoginItemSettings({ openAtLogin: value, ...(MAC ? {} : { args: ['--hidden'] }) });
       else if (key === 'tray' || key === 'systemKeys') store.update({ [key]: value });
+      if (key === 'tray') buildTray();
     });
     ipcMain.on('local:retry', (e) => {
       if (!fromLocalPage(e)) return;
@@ -476,8 +533,9 @@ async function start(): Promise<void> {
     });
   }
 
+  /** Windows' own Remote Desktop client; there is none to embed on a Mac. */
   function nativeFor(server: string | null): NativeDesktops | null {
-    return server ? new NativeDesktops(server, ses, askForTicket) : null;
+    return server && !MAC ? new NativeDesktops(server, ses, askForTicket) : null;
   }
 
   // ── Server ───────────────────────────────────────────────────────────────
@@ -505,8 +563,7 @@ async function start(): Promise<void> {
       for (const viewer of [...viewers.values()]) viewer.destroy();
       store.update({ server: origin, desktops: [], microphone: false });
       native = nativeFor(origin);
-      buildTray();
-      buildJumpList();
+      buildMenus();
     }
     // The bridge of a window belongs to the server it was made for.
     const old = portal;
@@ -566,26 +623,48 @@ async function start(): Promise<void> {
     void win.loadFile(path.join(__dirname, 'app.html'), { hash: 'settings' });
   }
 
-  function buildTray(): void {
-    if (!tray) {
-      tray = new Tray(icon);
-      tray.setToolTip('ASHA');
-      tray.on('click', showPortal);
-      tray.on('balloon-click', showPortal);
-    }
+  /** Every place outside the windows that lists the desktops. */
+  function buildMenus(): void {
+    buildTray();
+    if (MAC) {
+      app.dock?.setMenu(Menu.buildFromTemplate(desktopItems()));
+      Menu.setApplicationMenu(macMenu(language, strings, desktopItems(), openSettings));
+    } else buildJumpList();
+  }
+
+  function desktopItems(): MenuItemConstructorOptions[] {
     const { desktops, server } = store.get();
     const entries = (list: DesktopEntry[]) =>
       list.map((d) => ({ label: d.name.replace(/&/g, '&&'), click: () => launch(d.id) }));
+    return [
+      { label: strings.open, click: showPortal },
+      ...(server && desktops.length > 0
+        ? [
+            { type: 'separator' as const },
+            ...entries(desktops.slice(0, 8)),
+            ...(desktops.length > 8 ? [{ label: strings.desktops, submenu: entries(desktops.slice(8)) }] : []),
+          ]
+        : []),
+    ];
+  }
+
+  function buildTray(): void {
+    if (MAC && !store.get().tray) {
+      tray?.destroy();
+      tray = null;
+      return;
+    }
+    if (!tray) {
+      tray = new Tray(icon ?? path.join(__dirname, 'trayTemplate.png'));
+      tray.setToolTip('ASHA');
+      if (!MAC) {
+        tray.on('click', showPortal);
+        tray.on('balloon-click', showPortal);
+      }
+    }
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: strings.open, click: showPortal },
-        ...(server && desktops.length > 0
-          ? [
-              { type: 'separator' as const },
-              ...entries(desktops.slice(0, 8)),
-              ...(desktops.length > 8 ? [{ label: strings.desktops, submenu: entries(desktops.slice(8)) }] : []),
-            ]
-          : []),
+        ...desktopItems(),
         { type: 'separator' },
         { label: strings.settings, click: openSettings },
         { label: strings.quit, click: () => app.quit() },
@@ -619,7 +698,7 @@ async function start(): Promise<void> {
   }
 
   function autostart(): boolean {
-    return app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
+    return app.getLoginItemSettings(MAC ? undefined : { args: ['--hidden'] }).openAtLogin;
   }
 
   function notifyUpdate(): void {
@@ -629,7 +708,7 @@ async function start(): Promise<void> {
   }
 
   function restartForUpdate(): void {
-    quitting = true;
+    quitting = !MAC;
     updates.install();
   }
 }

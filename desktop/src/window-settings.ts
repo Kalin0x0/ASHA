@@ -2,7 +2,10 @@ import type { NativeRequest } from './bridge';
 import type { Settings } from './settings';
 import type { Strings } from './strings';
 
-/** Groups all windows under one taskbar button; the installer's shortcut has it too. */
+/**
+ * Groups all windows under one taskbar button; the installer's shortcut has it too.
+ * On a Mac it is the bundle identifier, and the name of the app's preferences.
+ */
 export const APP_ID = 'com.asha.desktop';
 
 /** What the desktop window is told, one key=value per line, ended by an empty one. */
