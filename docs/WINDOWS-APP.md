@@ -3,7 +3,7 @@
 The app shows an ASHA server's desktops as ordinary windows on a Windows PC: each
 in a window of its own, with its own taskbar button, listed in the notification
 area and in the taskbar menu. It lives in [`desktop/`](../desktop) and runs on
-Windows 10 and 11 (x64).
+Windows 10 and 11 (x64). There is also [ASHA for macOS](MAC-APP.md).
 
 ## Install
 
@@ -76,4 +76,5 @@ npm run dist     # out\ASHA-Setup.exe
 
 The version in `desktop/package.json` is the version of the release. A release
 needs `ASHA-Setup.exe`, `ASHA-Setup.exe.blockmap` and `latest.yml` from `out\`:
-installed apps find the update through the last one.
+installed apps find the update through the last one. The files of the
+[Mac app](MAC-APP.md#build-it) belong in the same release.
