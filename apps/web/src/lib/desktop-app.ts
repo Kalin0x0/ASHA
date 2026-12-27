@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * What ASHA for Windows offers the pages it shows, as `window.ashaDesktop`. The
+ * What the ASHA app offers the pages it shows, as `window.ashaDesktop`. The
  * app has its own copy in desktop/src/bridge.ts. The two are updated separately,
  * so a page may meet an older app: ask `features` before using anything new.
  */
@@ -45,8 +45,9 @@ declare global {
   }
 }
 
-/** Where the installer of the current version lives. */
+/** Where the installers of the current version live. */
 export const WINDOWS_APP_URL = 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA-Setup.exe';
+export const MAC_APP_URL = 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA.dmg';
 
 export function desktopApp(): DesktopBridge | null {
   return typeof window === 'undefined' ? null : (window.ashaDesktop ?? null);

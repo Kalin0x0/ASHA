@@ -16,8 +16,8 @@ const OVER = [403, 404, 409];
 const VIEWER = /^\/(connect|session|observe|share|cast)\//;
 
 /**
- * This side of the Windows app: hands it the desktops for its tray and taskbar
- * menus, starts the one that was picked there, and gets a new ticket whenever a
+ * This side of the ASHA app: hands it the desktops for its menus in the taskbar
+ * or the Dock, starts the one that was picked there, and gets a new ticket whenever a
  * native desktop has to reconnect. Renders nothing in a browser.
  */
 export function DesktopAppHost() {

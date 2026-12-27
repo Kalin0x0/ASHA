@@ -8,6 +8,8 @@
   "installHint": "Asha als Desktop-App installieren",
   "windowsApp": "Windows-App",
   "windowsAppHint": "ASHA für Windows herunterladen",
+  "macApp": "Mac-App",
+  "macAppHint": "ASHA für den Mac herunterladen",
   "offlineBadge": "Offline — zwischengespeicherte Daten",
   "offlineTitle": "Du bist offline",
   "offlineBody": "Asha erreicht das Netzwerk gerade nicht. Stelle die Verbindung wieder her, um aktuelle Daten zu laden — bereits geöffnete Seiten sind ggf. weiterhin aus dem Cache verfügbar.",
