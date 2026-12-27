@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.5.0',
+    date: '2026-12-28',
+    title: {
+      en: 'ASHA for the Mac',
+      de: 'ASHA als Mac-App',
+      fa: 'آشا برای مک',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'ASHA is now also an app for the Mac, with Apple silicon or Intel. Every desktop opens in a window of its own, and you start your desktops from the Dock or the menu bar. The install button in the portal has the download.',
+          de: 'ASHA gibt es jetzt auch als App für den Mac, mit Apple-Chip oder Intel. Jeder Desktop öffnet sich in einem eigenen Fenster, und du startest deine Desktops aus dem Dock oder der Menüleiste. Den Download findest du im Portal über den Installieren-Knopf.',
+          fa: 'آشا حالا برنامهٔ مک هم دارد، هم برای تراشه‌های اپل و هم برای اینتل. هر دسکتاپ در پنجرهٔ جداگانهٔ خود باز می‌شود و می‌توانید دسکتاپ‌ها را از داک یا نوار منو اجرا کنید. دکمهٔ نصب در پورتال، لینک دانلود را دارد.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'In the Mac app ⌘ works as Ctrl on your desktop, also for shortcuts a browser keeps for itself, such as ⌘W and ⌘T.',
+          de: 'In der Mac-App wirkt ⌘ auf deinem Desktop als Strg, auch bei Kurzbefehlen, die ein Browser für sich behält, zum Beispiel ⌘W und ⌘T.',
+          fa: 'در برنامهٔ مک، کلید ⌘ روی دسکتاپ شما کار Ctrl را انجام می‌دهد؛ حتی در میان‌برهایی مثل ⌘W و ⌘T که مرورگر برای خودش نگه می‌دارد.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-27',
     title: {
