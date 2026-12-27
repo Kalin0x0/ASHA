@@ -140,6 +140,38 @@ async function ensureRefreshed(rejected: string | null): Promise<Renewal> {
   return refreshing;
 }
 
+/** Has this access token run out? One that cannot be read is left to the server to judge. */
+function hasLapsed(token: string): boolean {
+  try {
+    const claims = token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(claims)) as { exp?: number };
+    return typeof exp === 'number' && exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/** Is the sign-in due for a renewal before it can open a stream? */
+export function signInLapsed(): boolean {
+  const token = getAccessToken();
+  return Boolean(token && getRefreshToken() && hasLapsed(token));
+}
+
+/**
+ * Renew a sign-in that ran out, for a caller that cannot answer a 401 by itself.
+ * Settles after `waitMs` at the latest, renewed or not: on a line that just came
+ * back the answer can take longer than anyone wants to look at a spinner.
+ */
+export async function renewSignIn(waitMs: number): Promise<void> {
+  if (!signInLapsed()) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, waitMs);
+  });
+  await Promise.race([ensureRefreshed(getAccessToken()), limit]);
+  clearTimeout(timer);
+}
+
 async function rawFetch(path: string, opts: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';

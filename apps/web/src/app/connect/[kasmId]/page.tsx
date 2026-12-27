@@ -41,7 +41,7 @@ import { CredentialPrompt } from '@/components/viewer/credential-prompt';
 import { DropOverlay, FileTransferSection, useFileDrop, useFileTransfers } from '@/components/viewer/file-transfers';
 import { MenuHandle } from '@/components/viewer/menu-handle';
 import { TouchKeyBar } from '@/components/viewer/touch-key-bar';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, renewSignIn, signInLapsed } from '@/lib/api/client';
 import { useAuth } from '@/lib/api/auth-context';
 import { getSessionConnection, respondSessionControl, startSessionControl, stopSessionControl, terminateSession } from '@/lib/api/endpoints';
 import { getAccessToken } from '@/lib/api/auth-store';
@@ -157,6 +157,8 @@ const MAX_WATCH_REMINTS = 3;
 // remote RDP/NLA handshake (e.g. missing/blocked credentials) that the proxy's
 // own guacd timeout can't see once the proxy↔guacd handshake itself completed.
 const CONNECT_WATCHDOG_MS = 18_000;
+/** How long a dial waits for a sign-in that ran out to be renewed. */
+const SIGN_IN_RENEW_WAIT_MS = 5_000;
 /** Visible height (CSS px at zoom 1) under which toolbar, key bar and desktop no
  *  longer fit together. An upright phone keeps about twice this above its keyboard. */
 const CRAMPED_HEIGHT = 240;
@@ -679,7 +681,27 @@ export default function ConnectPage() {
   const onWatchClosedRef = useRef(onWatchClosed);
   onWatchClosedRef.current = onWatchClosed;
 
+  // Set once a dial has waited for its renewal, so the next one goes out either way.
+  const renewalAskedRef = useRef(false);
+
   useEffect(() => {
+    // Back after a break the sign-in has run out, and the proxy turns a dial on it
+    // away: the desktop took a second attempt to appear. Renewed first instead.
+    if (isLive && !watchTokenRef.current && !renewalAskedRef.current && signInLapsed()) {
+      let settled = false;
+      renewalAskedRef.current = true;
+      void renewSignIn(SIGN_IN_RENEW_WAIT_MS).then(() => {
+        if (settled) return;
+        settled = true;
+        setAttempt((a) => a + 1);
+      });
+      return () => {
+        if (settled) return;
+        settled = true;
+        renewalAskedRef.current = false;
+      };
+    }
+    renewalAskedRef.current = false;
     // An observer streams on the short-lived watch token the API minted for this
     // one session; everyone else streams on their own access token.
     const token = watchTokenRef.current ?? getAccessToken();

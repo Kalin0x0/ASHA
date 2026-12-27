@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiFetch } from './client';
+import { ApiError, apiFetch, renewSignIn, signInLapsed } from './client';
 import { clearAuth, getAccessToken, getAuth, getRefreshToken, setAuth } from './auth-store';
 
 /**
@@ -198,5 +198,72 @@ describe('apiFetch and the sign-in', () => {
     });
     await expect(apiFetch('/sessions')).rejects.toBeInstanceOf(ApiError);
     expect(getAccessToken()).toBeNull();
+  });
+});
+
+/**
+ * A stream cannot answer a 401: it is dialled with whatever token is there and
+ * turned away. After a break that token is always a spent one.
+ */
+describe('renewing before a stream is dialled', () => {
+  const originalFetch = globalThis.fetch;
+  const user = { id: 'u', orgId: 'o', email: 'u@x', username: 'u', displayName: null, isSystemAdmin: false };
+  let clock = Date.now() + 90 * 24 * 3_600_000;
+
+  /** An access token that is good for `seconds` from now, unpadded base64url like the real ones. */
+  const access = (seconds: number) => {
+    const claims = { sub: 'ü?>', exp: Math.floor(Date.now() / 1000) + seconds };
+    return `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+  };
+  const signIn = (accessToken: string, refreshToken = 'r1') =>
+    setAuth({ accessToken, refreshToken, expiresIn: 900, tokenType: 'Bearer' }, user);
+  const answer = (fn: () => Promise<Response>) => {
+    globalThis.fetch = vi.fn(fn) as unknown as typeof fetch;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: (clock += 3_600_000) });
+  });
+
+  afterEach(() => {
+    clearAuth();
+    vi.useRealTimers();
+    globalThis.fetch = originalFetch;
+  });
+
+  it('swaps a spent token for a fresh one', async () => {
+    const fresh = access(900);
+    signIn(access(-60));
+    answer(async () => new Response(JSON.stringify({ accessToken: fresh, refreshToken: 'r2', expiresIn: 900, tokenType: 'Bearer' })));
+    expect(signInLapsed()).toBe(true);
+    await renewSignIn(5_000);
+    expect(getAccessToken()).toBe(fresh);
+    expect(signInLapsed()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['is still good', () => signIn(access(60))],
+    ['cannot be read', () => signIn('a1')],
+    ['cannot be renewed', () => signIn(access(-60), '')],
+    ['is not there', () => clearAuth()],
+  ])('sends nothing when the token %s', async (_what, prepare) => {
+    prepare();
+    answer(async () => new Response('{}', { status: 500 }));
+    await renewSignIn(5_000);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not hold the dial up on a line that gives no answer', async () => {
+    signIn(access(-60));
+    answer(() => new Promise(() => {}));
+    const done = vi.fn();
+    void renewSignIn(5_000).then(done);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(done).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toHaveBeenCalled();
+    expect(getRefreshToken()).toBe('r1');
+    await vi.advanceTimersByTimeAsync(30_000);
   });
 });
