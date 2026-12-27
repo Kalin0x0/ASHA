@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.4.1',
+    date: '2026-12-27',
+    title: {
+      en: 'Back at your desktop sooner',
+      de: 'Schneller zurück am Desktop',
+      fa: 'بازگشت سریع‌تر به دسکتاپ',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'After a break your desktop appears on the first attempt again. ASHA now renews an expired sign-in before it connects.',
+          de: 'Nach einer Pause erscheint dein Desktop wieder beim ersten Versuch. ASHA erneuert eine abgelaufene Anmeldung jetzt schon vor dem Verbinden.',
+          fa: 'پس از وقفه، دسکتاپ شما دوباره با همان تلاش اول باز می‌شود. آشا حالا ورودِ منقضی‌شده را پیش از اتصال تمدید می‌کند.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'An open desktop no longer keeps asking for administration lists your account may not see. That leaves more room on slow connections.',
+          de: 'Ein geöffneter Desktop fragt nicht mehr ständig Verwaltungslisten ab, die dein Konto nicht sehen darf. Das entlastet langsame Leitungen.',
+          fa: 'دسکتاپِ باز دیگر پیوسته فهرست‌های مدیریتی را که حساب شما به آن‌ها دسترسی ندارد درخواست نمی‌کند. این کار بار اینترنت‌های کند را کم می‌کند.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-27',
     title: {

@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.4.1** — After a break a desktop connects on the first attempt: an expired sign-in is renewed before the stream is dialled. Open desktops stop polling administration lists their user may not read.
 - **1.4.0** — ASHA for Windows: an installable app with every desktop in a window of its own, on request in Windows' own Remote Desktop client with local drives, printers, smart cards and several monitors.
 - **1.3.35** — The dock shows your favorites and running desktops, so a favorite you remove leaves it, also with ASHA open in a second tab.
 - **1.3.34** — You stay signed in through a lost line, a VPN switch or a reload, and a desktop you are working on is no longer ended as inactive.
