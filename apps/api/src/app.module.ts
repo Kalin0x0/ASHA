@@ -28,6 +28,7 @@ import { LicensingModule } from './modules/licensing/licensing.module';
 import { TariffsModule } from './modules/tariffs/tariffs.module';
 import { LogForwardingModule } from './modules/log-forwarding/log-forwarding.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
+import { NativeClientModule } from './modules/native-client/native-client.module';
 import { ObservationModule } from './modules/observation/observation.module';
 import { RegistryModule } from './modules/registry/registry.module';
 import { ScimModule } from './modules/scim/scim.module';
@@ -91,6 +92,7 @@ import { ZonesModule } from './modules/zones/zones.module';
     AuthModule,
     WorkspacesModule,
     SessionsModule,
+    NativeClientModule,
     AgentsModule,
     RegistrationTokensModule,
     UsersModule,
