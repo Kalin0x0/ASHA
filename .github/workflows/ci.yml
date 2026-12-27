@@ -89,3 +89,47 @@ jobs:
             desktop/out/ASHA-Setup.exe.blockmap
             desktop/out/latest.yml
           if-no-files-found: error
+
+  mac-app:
+    name: mac app
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build the disk image
+        run: npm run dist:mac
+
+      - name: Try the app
+        run: npm run check:mac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-check
+          path: desktop/out/check
+          if-no-files-found: ignore
+
+      # What a release needs next to the Windows files.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asha-mac
+          path: |
+            desktop/out/ASHA.dmg
+            desktop/out/latest-mac.yml
+          if-no-files-found: error
