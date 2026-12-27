@@ -172,6 +172,12 @@ export async function renewSignIn(waitMs: number): Promise<void> {
   clearTimeout(timer);
 }
 
+/** A 4xx is an answer, and asking again at once gets the same one. A 408 is our own timeout. */
+export function worthRetrying(failures: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408) return false;
+  return failures < 1;
+}
+
 async function rawFetch(path: string, opts: RequestOptions, token: string | null): Promise<Response> {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';

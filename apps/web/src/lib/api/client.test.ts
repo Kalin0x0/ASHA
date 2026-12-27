@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiFetch, renewSignIn, signInLapsed } from './client';
+import { ApiError, apiFetch, renewSignIn, signInLapsed, worthRetrying } from './client';
 import { clearAuth, getAccessToken, getAuth, getRefreshToken, setAuth } from './auth-store';
 
 /**
@@ -265,5 +265,20 @@ describe('renewing before a stream is dialled', () => {
     expect(done).toHaveBeenCalled();
     expect(getRefreshToken()).toBe('r1');
     await vi.advanceTimersByTimeAsync(30_000);
+  });
+});
+
+describe('worthRetrying', () => {
+  it.each([400, 401, 403, 404, 409, 429])('takes a %i for an answer', (status) => {
+    expect(worthRetrying(0, new ApiError(status, 'no'))).toBe(false);
+  });
+
+  it.each([
+    ['a gateway error', new ApiError(502, 'Bad Gateway')],
+    ['a timeout', new ApiError(408, 'The server did not respond in time.')],
+    ['a lost line', new TypeError('Failed to fetch')],
+  ])('asks once more after %s', (_what, error) => {
+    expect(worthRetrying(0, error)).toBe(true);
+    expect(worthRetrying(1, error)).toBe(false);
   });
 });
