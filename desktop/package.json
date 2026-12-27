@@ -1,9 +1,9 @@
 {
   "name": "asha",
   "productName": "ASHA",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
-  "description": "ASHA for Windows: your desktops in windows of their own",
+  "description": "ASHA for Windows and macOS: your desktops in windows of their own",
   "author": "Naiemi Group",
   "license": "MIT",
   "homepage": "https://github.com/Kalin0x0/ASHA",
@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "start": "npm run build:app && electron .",
     "pack": "npm run build && electron-builder --win dir --publish never",
-    "dist": "npm run build && electron-builder --win nsis --publish never"
+    "dist": "npm run build && electron-builder --win nsis --publish never",
+    "dist:mac": "npm run build:app && electron-builder --mac --config electron-builder.mac.yml --publish never",
+    "check:mac": "node scripts/check-mac.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

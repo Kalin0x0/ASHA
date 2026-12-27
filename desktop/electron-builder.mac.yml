@@ -1,0 +1,33 @@
+extends: electron-builder.yml
+
+mac:
+  icon: assets/icon-mac.png
+  category: public.app-category.business
+  # One download for Apple silicon and Intel: a browser cannot tell them apart.
+  target:
+    target: dmg
+    arch: universal
+  # Signed without a certificate, which Apple silicon insists on at least. With an
+  # Apple developer certificate both lines go, and the app can update itself.
+  identity: '-'
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Your voice is then available on the desktop, for example for calls.
+    NSLocalNetworkUsageDescription: ASHA needs this when your server is on the same network.
+  extraResources:
+    - from: assets/mac
+      to: .
+
+dmg:
+  title: ASHA
+  # The web client links to this name; see MAC_APP_URL there.
+  artifactName: ASHA.${ext}
+
+protocols:
+  name: ASHA
+  schemes: [asha]
+
+# The key for this is in the keychain, and macOS would ask for the login password
+# after every update of an app without a certificate. The sign-in is not a cookie.
+electronFuses:
+  enableCookieEncryption: false
