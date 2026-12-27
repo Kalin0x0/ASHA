@@ -125,6 +125,29 @@ Still open from this round: SSO, LDAP and passkey sign-ins do not enforce
   active. A sign-out, a password change or a disabled account therefore still ends
   an open desktop within the idle limit, as before.
 
+## Windows app round (2026-12-27)
+
+- The Windows app can open an RDP desktop in the Remote Desktop client of Windows
+  (`rdp.nativeClient`, off unless an admin sets it). That connection is encrypted
+  from the PC to the host, and the proxy only carries it: no clipboard or file
+  rule, no watermark, no observation and no recording reach it. A desktop whose
+  workspace has any of those restrictions is refused a ticket for that reason.
+- `/tunnel/:kasmId` on the connection-proxy accepts a ticket (`typ: native`) and
+  nothing else. It lives for 60 seconds, is bound to user, organization and
+  session, is spent once in Redis (an unreachable Redis refuses it) and travels in
+  the Authorization header, which a web page cannot set on a WebSocket. The target
+  comes from the session record. Every ticket is audited as
+  `session.native_connect`.
+- On the PC the tunnel ends on a loopback port that takes one connection at a time.
+  Another program of the same user could dial it before the Remote Desktop window
+  does, and would then face the sign-in of the Windows host.
+- The app refuses a server certificate that Windows does not trust, has no way to
+  skip that, and gives pages no access to Node.js. It answers the bridge only to
+  the main window and only on the origin of the configured server.
+
+Still open from this round: the installer is not code-signed, so its updates rest
+on GitHub's account security and TLS alone.
+
 ## Still open — not claimed fixed
 
 - Browser refresh/access-token storage: migrate localStorage credentials to an

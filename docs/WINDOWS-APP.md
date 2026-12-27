@@ -1,0 +1,79 @@
+# ASHA for Windows
+
+The app shows an ASHA server's desktops as ordinary windows on a Windows PC: each
+in a window of its own, with its own taskbar button, listed in the notification
+area and in the taskbar menu. It lives in [`desktop/`](../desktop) and runs on
+Windows 10 and 11 (x64).
+
+## Install
+
+Download `ASHA-Setup.exe` from the [latest release](https://github.com/Kalin0x0/ASHA/releases/latest)
+or from the install button in the portal. It installs for the signed-in user and
+needs no administrator rights. On the first start it asks for the address of the
+server.
+
+The installer is not code-signed yet, so SmartScreen warns about an unknown
+publisher: **More info → Run anyway**. Each release lists the SHA-256 of the file.
+
+### Roll out to many PCs
+
+```powershell
+# Silent, with the address filled in
+.\ASHA-Setup.exe /S /SERVER=https://asha.example.com
+```
+
+A policy fixes the address for good. Users then cannot change it:
+
+| Registry value | Effect |
+| --- | --- |
+| `HKLM\Software\Policies\ASHA` → `Server` (or the same under `HKCU`) | Address set and locked. |
+| `HKCU\Software\ASHA` → `Server` | Suggested address, written by `/SERVER=`. |
+
+The server's certificate has to be trusted by Windows. A private CA therefore
+belongs in the certificate store of the PC, as it does for a browser.
+
+### Updates
+
+The app looks for a new release every six hours, downloads it in the background
+and installs it when it is closed.
+
+## Two ways to open a Windows desktop
+
+| | ASHA window | Windows Remote Desktop |
+| --- | --- | --- |
+| Shown by | the web viewer | the Remote Desktop client that is part of Windows |
+| Local drives, printers, smart cards, several monitors | – | ✓ |
+| Observation, watermark, clipboard and file rules | ✓ | not possible |
+| Sign-in to Windows | as set for the server | by the user, in the window |
+| Available for | every workspace | RDP servers, once an admin allows it |
+
+The second way is **off** until an admin switches on *Settings → General → Windows
+app: direct Remote Desktop*. A desktop with a watermark or with a blocked
+clipboard, file transfer, printing or sound keeps opening in the ASHA window
+either way. What this trades away is written down in
+[HARDENING.md](HARDENING.md#windows-app-round-2026-12-27).
+
+No port has to be opened for it. The Remote Desktop connection travels through
+the HTTPS address of the server, and every connection needs a single-use ticket
+that is valid for one minute.
+
+## Links
+
+`asha://open/<workspace id>` starts the app and opens that workspace, for a
+shortcut on the desktop or a link in an intranet page.
+
+## Build it
+
+Needs Windows and Node 24; the native part is compiled with the C# compiler that
+comes with .NET Framework 4.8.
+
+```powershell
+cd desktop
+npm ci
+npm start        # run from source
+npm run dist     # out\ASHA-Setup.exe
+```
+
+The version in `desktop/package.json` is the version of the release. A release
+needs `ASHA-Setup.exe`, `ASHA-Setup.exe.blockmap` and `latest.yml` from `out\`:
+installed apps find the update through the last one.
