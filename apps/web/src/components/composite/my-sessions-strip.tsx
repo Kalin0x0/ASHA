@@ -3,13 +3,13 @@
 import {useAudit} from '@/components/audit-ui';
 import { Loader2, Pause, Play, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAuth } from '@/lib/api/auth-context';
 import { CURRENT_USER } from '@/lib/current-user';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import { useLaunchableWorkspaces, useOwnSessions, usePauseSession, useResumeSession, useTerminateSession } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
 import { useThumbnails } from '@/lib/thumbnail-store';
@@ -45,7 +45,7 @@ export function OpenSessions({
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const confirm = useConfirm();
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const { user } = useAuth();
   const sessions = useOwnSessions();
   const workspaces = useLaunchableWorkspaces();
@@ -94,7 +94,7 @@ export function OpenSessions({
     const ws = wsByName.get(s.workspaceName);
     launchTransition(
       { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
-      () => router.push(GUAC.has(s.connectionType) ? `/connect/${s.kasmId}` : `/session/${s.id}`),
+      () => openDesktop(GUAC.has(s.connectionType) ? `/connect/${s.kasmId}` : `/session/${s.id}`),
     );
   };
   const onResume = (s: SessionRow) => {

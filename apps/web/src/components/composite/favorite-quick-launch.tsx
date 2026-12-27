@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { Loader2, Play, Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
+import { desktopApp, useOpenDesktop } from '@/lib/desktop-app';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
 import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
 
@@ -19,7 +19,7 @@ import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
  */
 export function FavoriteQuickLaunch({ limit = 4 }: { limit?: number }) {
   const t = useTranslations('portal');
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const workspaces = useLaunchableWorkspaces();
   const launch = useLaunchSession();
   const favorites = useFavorites();
@@ -43,7 +43,8 @@ export function FavoriteQuickLaunch({ limit = 4 }: { limit?: number }) {
       setLaunchingId(null);
       return;
     }
-    router.push(`/session/${session.id}`);
+    if (desktopApp()) setLaunchingId(null);
+    openDesktop(`/session/${session.id}`);
   };
 
   return (

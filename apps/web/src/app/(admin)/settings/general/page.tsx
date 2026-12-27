@@ -1,7 +1,7 @@
 'use client';
 
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
-import { Eye, Loader2, MousePointer2, Plus, Save, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
+import { Eye, Loader2, MonitorUp, MousePointer2, Plus, Save, Settings2, ShieldCheck, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -23,12 +23,13 @@ type NoticeMode = 'live' | 'ack';
 const CONSENT_MODE_KEY = 'assist.consentMode';
 type ConsentMode = 'approve' | 'notify';
 const REQUIRE_MFA_KEY = 'security.requireMfa';
+const NATIVE_CLIENT_KEY = 'rdp.nativeClient';
 /**
  * Keys with a control of their own stay out of the raw list below. Otherwise
  * that list's Save writes back whatever it loaded, and quietly undoes a switch
  * flipped a moment earlier.
  */
-const DEDICATED_KEYS = new Set([NOTICE_MODE_KEY, CONSENT_MODE_KEY, REQUIRE_MFA_KEY]);
+const DEDICATED_KEYS = new Set([NOTICE_MODE_KEY, CONSENT_MODE_KEY, REQUIRE_MFA_KEY, NATIVE_CLIENT_KEY]);
 const SELECT = 'h-9 w-full max-w-xs rounded-md border border-border-subtle bg-[var(--surface-1)] px-2 text-sm';
 
 // Curated defaults so a fresh org shows meaningful keys to edit.
@@ -50,6 +51,8 @@ export default function GeneralSettingsPage() {
   const [consentSaving, setConsentSaving] = useState(false);
   const [requireMfa, setRequireMfa] = useState(false);
   const [mfaSaving, setMfaSaving] = useState(false);
+  const [nativeClient, setNativeClient] = useState(false);
+  const [nativeSaving, setNativeSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -72,6 +75,8 @@ export default function GeneralSettingsPage() {
       setConsentMode(consent === 'notify' ? 'notify' : 'approve');
       const mfa = settings.find((s) => s.key === REQUIRE_MFA_KEY)?.valueJson;
       setRequireMfa(mfa === true || mfa === 'true');
+      const native = settings.find((s) => s.key === NATIVE_CLIENT_KEY)?.valueJson;
+      setNativeClient(native === true || native === 'true');
       setLoadState('ready');
     } catch {
       setLoadState(previous=>previous==='ready'||previous==='stale'?'stale':'failed');
@@ -120,6 +125,20 @@ export default function GeneralSettingsPage() {
       await refresh();
     } finally {
       setMfaSaving(false);
+    }
+  };
+
+  const onSaveNativeClient = async (on: boolean) => {
+    setNativeClient(on);
+    setNativeSaving(true);
+    try {
+      await upsertGeneralSettings([{ key: NATIVE_CLIENT_KEY, value: on }]);
+      toast.success(t('general.toasts.saved'));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t('general.toasts.saveFailed'));
+      await refresh();
+    } finally {
+      setNativeSaving(false);
     }
   };
 
@@ -198,6 +217,32 @@ export default function GeneralSettingsPage() {
         </div>
         <p className="rounded-md border border-border-subtle bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">
           {requireMfa ? t('twoFactorPolicy.helpOn') : t('twoFactorPolicy.helpOff')}
+        </p>
+      </Card>
+
+      <Card elevation={1} className="space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <MonitorUp className="size-5 text-gold-300" />
+          <p className="mb-1 text-xs text-primary">{ux('immediate')}</p><h2 id="native-client-title" className="font-display text-lg font-medium">
+            {t('nativeClient.title')}
+          </h2>
+          {(loading || nativeSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        </div>
+        <div className="flex items-start justify-between gap-6">
+          <p id="native-client-description" className="text-sm text-muted-foreground">
+            {t('nativeClient.description')}
+          </p>
+          <Switch
+            checked={nativeClient}
+            onCheckedChange={(on) => void onSaveNativeClient(on)}
+            disabled={!isLive || nativeSaving}
+            aria-labelledby="native-client-title"
+            aria-describedby="native-client-description"
+            className="mt-0.5"
+          />
+        </div>
+        <p className="rounded-md border border-border-subtle bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          {nativeClient ? t('nativeClient.helpOn') : t('nativeClient.helpOff')}
         </p>
       </Card>
 

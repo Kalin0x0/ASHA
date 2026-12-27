@@ -6,6 +6,8 @@
   },
   "install": "Install app",
   "installHint": "Install Asha as a desktop app",
+  "windowsApp": "Windows app",
+  "windowsAppHint": "Download ASHA for Windows",
   "offlineBadge": "Offline — showing cached data",
   "offlineTitle": "You're offline",
   "offlineBody": "Asha can't reach the network right now. Reconnect to load fresh data — pages you've already opened may still be available from the cache.",

@@ -5,6 +5,12 @@
     "helpOn": "Wer noch keine Authenticator-App hat, wird bei der nächsten Anmeldung durch die Einrichtung geführt: QR-Code scannen, Code eingeben, Backup-Codes sichern. Anmeldungen per Single Sign-on, LDAP oder Passkey sind nicht betroffen.",
     "helpOff": "Die Bestätigung in zwei Schritten ist freiwillig. Nutzer können sie im Profil einschalten; danach kann nur ein Administrator sie zurücksetzen."
   },
+  "nativeClient": {
+    "title": "Windows-App: direkter Remotedesktop",
+    "description": "ASHA für Windows darf Desktops mit dem Remotedesktop-Programm von Windows öffnen: mit lokalen Laufwerken, Druckern, Smartcards und mehreren Monitoren.",
+    "helpOn": "Diese Verbindung ist vom PC bis zum Windows-Rechner verschlüsselt. ASHA leitet sie weiter, kann aber nicht hineinsehen. Beobachten und Aufzeichnen sind dort nicht möglich. Desktops mit Wasserzeichen oder mit gesperrter Zwischenablage, gesperrten Dateien, Druckern oder Ton öffnen sich weiterhin im Viewer.",
+    "helpOff": "Die Windows-App öffnet jeden Desktop im Viewer. Dort gelten alle Schutzregeln."
+  },
   "assist": {
     "title": "Fernsteuerung (Support)",
     "description": "Wie es abläuft, wenn ein Administrator zur Hilfe den Desktop eines Nutzers übernimmt. Steuerung ist nie unsichtbar — der Nutzer sieht sie immer und kann sie beenden.",

@@ -1009,6 +1009,19 @@ export const getServerRdpFile = (id: string, o: RdpFileOptions = {}) => {
   return apiFetch<ApiRdpFile>(`/servers/${id}/rdp-file${qs ? `?${qs}` : ''}`);
 };
 
+/** Whether the Windows app may use Windows' own Remote Desktop client. */
+export const getNativeClient = () => apiFetch<{ enabled: boolean }>('/native-client');
+
+/** One connection of that client to one session. Each reconnect needs a new one. */
+export interface ApiNativeTicket {
+  ticket: string;
+  path: string;
+  user?: string;
+  nla: boolean;
+}
+export const createNativeTicket = (sessionId: string) =>
+  apiFetch<ApiNativeTicket>(`/native-client/sessions/${sessionId}/ticket`, { method: 'POST' });
+
 /** Open a browser session against a fixed server (RDP/VNC/SSH via the proxy). */
 export interface ApiServerConnect {
   sessionId: string;

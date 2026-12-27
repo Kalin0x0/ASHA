@@ -3,7 +3,6 @@
 import {useAudit,useQueryNotice} from '@/components/audit-ui';
 import { Search, SearchX, Sparkles, Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AdminToolsShelf } from '@/components/composite/admin-tools-shelf';
@@ -12,11 +11,9 @@ import { FavoritesRail } from '@/components/composite/favorites-rail';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { OpenSessions } from '@/components/composite/my-sessions-strip';
 import { WorkspaceCard } from '@/components/composite/workspace-card';
+import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { Input } from '@/components/ui/input';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
-import { launchTransition } from '@/lib/launch-overlay-store';
-import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
-import type { Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 /**
@@ -28,17 +25,21 @@ import { cn } from '@/lib/utils';
 export function WorkstationLauncher() {
   const t = useTranslations('portal');
   const tc = useTranslations('common');
-  const router = useRouter();
   const ux=useAudit();
   const notice=useQueryNotice(['workspaces','launchable']);
-  const workspaces = useLaunchableWorkspaces();
-  const launch = useLaunchSession();
+  const {
+    workspaces,
+    launchingId,
+    launchTarget,
+    setLaunchTarget,
+    onLaunch,
+    launchWebNative,
+    launchWebNativeInTab,
+    launchNative,
+  } = useWorkspaceLaunch();
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [launchingId, setLaunchingId] = useState<string | null>(null);
-  // RDP-capable desktops open a chooser ("Web Native" vs "RDP Client") first.
-  const [launchTarget, setLaunchTarget] = useState<Workspace | null>(null);
 
   const enabledAll = useMemo(() => workspaces.filter((w) => w.enabled), [workspaces]);
 
@@ -74,61 +75,6 @@ export function WorkstationLauncher() {
     () => filtered.filter((w) => !favorites.ids.includes(w.id)),
     [filtered, favorites.ids],
   );
-
-  // The actual "Web Native" launch: create the session and open the in-browser
-  // viewer (RDP/VNC/SSH → /connect, containers → streaming /session).
-  const launchWebNative = async (id: string) => {
-    setLaunchingId(id);
-    const ws = workspaces.find((w) => w.id === id);
-    const session = await launch(id);
-    if (!session) {
-      toast.error(t('launcher.launchError'));
-      setLaunchingId(null);
-      return;
-    }
-    setLaunchTarget(null);
-    const path = ws && ws.type !== 'CONTAINER' ? `/connect/${session.kasmId}` : `/session/${session.id}`;
-    launchTransition(
-      {
-        name: ws?.friendlyName ?? session.workspaceName,
-        iconUrl: ws?.iconUrl,
-        dockerImage: ws?.dockerImage,
-        category: ws?.category,
-      },
-      () => router.push(path),
-    );
-  };
-
-  // Same launch, but delivered into a pre-opened browser tab (`win`) so the
-  // launcher stays put. `win` is opened synchronously on click to dodge the
-  // pop-up blocker; we point it at the session URL once the launch resolves.
-  const launchWebNativeInTab = async (id: string, win: Window | null) => {
-    setLaunchingId(id);
-    const ws = workspaces.find((w) => w.id === id);
-    const session = await launch(id);
-    setLaunchingId(null);
-    if (!session) {
-      win?.close();
-      toast.error(t('launcher.launchError'));
-      return;
-    }
-    setLaunchTarget(null);
-    const path = ws && ws.type !== 'CONTAINER' ? `/connect/${session.kasmId}` : `/session/${session.id}`;
-    const url = `${window.location.origin}${path}`;
-    if (win) win.location.href = url;
-    else window.open(url, '_blank', 'noopener'); // fallback if the tab was blocked
-  };
-
-  const onLaunch = (id: string) => {
-    const ws = workspaces.find((w) => w.id === id);
-    // RDP desktops offer a choice: stream in the browser ("Web Native") or
-    // download a `.rdp` for the native client (multi-monitor, clipboard, drives).
-    if (ws && ws.type === 'SERVER' && ws.protocol === 'RDP') {
-      setLaunchTarget(ws);
-      return;
-    }
-    void launchWebNative(id);
-  };
 
   const onToggleFavorite = (id: string) => {
     const wasFav = favorites.isFavorite(id);
@@ -319,6 +265,7 @@ export function WorkstationLauncher() {
         onOpenChange={(o) => !o && setLaunchTarget(null)}
         onWebNative={(ws) => void launchWebNative(ws.id)}
         onWebNewTab={(ws, win) => void launchWebNativeInTab(ws.id, win)}
+        onNative={(ws, options) => void launchNative(ws.id, options)}
         launching={launchingId !== null}
       />
     </div>

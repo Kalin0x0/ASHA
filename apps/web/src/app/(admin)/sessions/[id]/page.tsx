@@ -19,6 +19,7 @@ import { Progress } from '@/components/ui/progress';
 import { SessionStatusPill } from '@/components/ui/status-pill';
 import { useAuth } from '@/lib/api/auth-context';
 import { isLive } from '@/lib/api/mode';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import { useSession, useStartObservation, useTerminateSession, useWorkspaces } from '@/lib/hooks';
 import { canAccessRoute } from '@/lib/nav';
 import { OBSERVE_THUMB_WIDTH, isObservableSession, watchRoute } from '@/lib/observation';
@@ -43,6 +44,7 @@ export default function SessionDetailPage() {
   const confirm = useConfirm();
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const { user } = useAuth();
   const session = useSession(params.id);
   const notice = useQueryNotice(['session', params.id]);
@@ -184,7 +186,7 @@ export default function SessionDetailPage() {
               <Eye className="size-4" /> {t('detail.watchLive')}
             </Button>
           )}
-          {canOpen && <Button variant="secondary" size="sm" onClick={() => router.push(viewer)}>
+          {canOpen && <Button variant="secondary" size="sm" onClick={() => openDesktop(viewer)}>
             <ExternalLink className="size-4" /> {t('detail.openViewer')}
           </Button>}
           {canChange && <Button variant="secondary" size="sm" disabled={changing} onClick={() => void changeState()}>
@@ -205,7 +207,7 @@ export default function SessionDetailPage() {
         <Card elevation={1} className="group relative overflow-hidden xl:col-span-2">
           <button
             type="button"
-            disabled={!canOpen && !canWatch} onClick={canWatch ? () => void watchLive() : () => router.push(viewer)}
+            disabled={!canOpen && !canWatch} onClick={canWatch ? () => void watchLive() : () => openDesktop(viewer)}
             className="block w-full text-start ring-gold-focus"
             aria-label={canWatch ? t('detail.watchLive') : t('detail.openViewer')}
           >

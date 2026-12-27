@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { DesktopIcons } from '@/components/desktop/desktop-icons';
 import { LaunchOverlay } from '@/components/desktop/launch-overlay';
@@ -11,6 +10,7 @@ import { Taskbar } from '@/components/desktop/taskbar';
 import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { GlassFilter } from '@/components/ui/liquid-glass';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import { useFavorites } from '@/lib/favorites-store';
 import { useResumeSession } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
@@ -23,7 +23,7 @@ import type { SessionRow, Workspace } from '@/lib/types';
  * tray, and a Start menu. Clean by design.
  */
 export function Desktop() {
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const {
     workspaces,
     launchingId,
@@ -32,6 +32,7 @@ export function Desktop() {
     onLaunch,
     launchWebNative,
     launchWebNativeInTab,
+    launchNative,
   } = useWorkspaceLaunch();
   const mySessions = useMySessions();
   const resume = useResumeSession();
@@ -67,7 +68,7 @@ export function Desktop() {
     const ws = workspaces.find((w) => w.friendlyName === s.workspaceName);
     launchTransition(
       { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
-      () => router.push(sessionViewerPath(s)),
+      () => openDesktop(sessionViewerPath(s)),
     );
   };
 
@@ -117,6 +118,7 @@ export function Desktop() {
         onOpenChange={(o) => !o && setLaunchTarget(null)}
         onWebNative={(ws) => void launchWebNative(ws.id)}
         onWebNewTab={(ws, win) => void launchWebNativeInTab(ws.id, win)}
+        onNative={(ws, options) => void launchNative(ws.id, options)}
         launching={launchingId !== null}
       />
 

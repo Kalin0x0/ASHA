@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
 import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
 import { useAuth } from '@/lib/api/auth-context';
@@ -16,6 +17,7 @@ import { useUIStore } from '@/lib/ui-store';
 
 export function CommandPalette() {
   const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const { user } = useAuth();
   const groups = visibleNavGroups(user?.permissions, user?.isSystemAdmin ?? false);
   const { commandOpen, setCommandOpen } = useUIStore();
@@ -37,7 +39,7 @@ export function CommandPalette() {
       toast.error(t('launchError'));
       return;
     }
-    router.push(`/session/${session.id}`);
+    openDesktop(`/session/${session.id}`);
   };
 
   useEffect(() => {
