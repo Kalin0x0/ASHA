@@ -1,0 +1,245 @@
+:root {
+  color-scheme: dark;
+  --ground: #160f24;
+  --raised: #21183a;
+  --line: #75678f;
+  --line-soft: rgb(250 246 239 / 0.12);
+  --ink: #faf6ef;
+  --quiet: #c4b9d6;
+  --violet: #6d35d9;
+  --violet-hover: #7a45e0;
+  --violet-press: #5c2abd;
+  --lavender: #b794ff;
+  --error: #ffb4a8;
+  font: 15px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  color: var(--ink);
+  background: var(--ground);
+  user-select: none;
+}
+
+main {
+  width: 100%;
+  max-width: 448px;
+}
+
+body[data-view='settings'] {
+  place-items: start center;
+}
+
+.logo {
+  display: block;
+  height: 48px;
+  width: auto;
+  margin-block-end: 32px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font: 600 26px/1.25 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+:lang(fa) h1 {
+  letter-spacing: 0;
+}
+
+.lead {
+  margin: 0 0 24px;
+  color: var(--quiet);
+}
+
+label[for='address'] {
+  display: block;
+  margin-block-end: 8px;
+  font-weight: 600;
+}
+
+.field {
+  display: flex;
+  gap: 8px;
+}
+
+input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  color: inherit;
+  font: inherit;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  user-select: text;
+}
+
+input[type='text']::placeholder {
+  color: #a094b5;
+}
+
+input[type='text']:read-only {
+  border-color: var(--line-soft);
+  color: var(--quiet);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+button {
+  min-height: 44px;
+  padding: 0 18px;
+  color: var(--ink);
+  font: 600 15px/1 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+button:hover {
+  background: rgb(250 246 239 / 0.07);
+}
+
+button.primary {
+  background: var(--violet);
+  border-color: var(--violet);
+}
+
+button.primary:hover {
+  background: var(--violet-hover);
+}
+
+button.primary:active {
+  background: var(--violet-press);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lavender);
+  outline-offset: 2px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#note {
+  /* Room for two lines, so a message does not push the page around. */
+  min-height: 45px;
+  margin: 8px 0 0;
+  color: var(--quiet);
+}
+
+#note.error {
+  color: var(--error);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 0;
+  border-block-start: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+
+.switch strong,
+.switch small {
+  display: block;
+}
+
+.switch strong {
+  font-weight: 600;
+}
+
+.switch small {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.switch input {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.switch input::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  width: 14px;
+  height: 14px;
+  background: var(--quiet);
+  border-radius: 50%;
+  transition: transform 150ms, background-color 150ms;
+}
+
+.switch input:checked {
+  background: var(--violet);
+  border-color: var(--lavender);
+}
+
+.switch input:checked::before {
+  background: var(--ink);
+  transform: translateX(20px);
+}
+
+[dir='rtl'] .switch input:checked::before {
+  transform: translateX(-20px);
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line-soft);
+  color: var(--quiet);
+}
+
+#update {
+  flex: 1;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

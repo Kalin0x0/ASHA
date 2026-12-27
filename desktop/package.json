@@ -1,0 +1,35 @@
+{
+  "name": "asha",
+  "productName": "ASHA",
+  "version": "1.4.0",
+  "private": true,
+  "description": "ASHA for Windows: your desktops in windows of their own",
+  "author": "Naiemi Group",
+  "license": "MIT",
+  "homepage": "https://github.com/Kalin0x0/ASHA",
+  "main": "dist/main.js",
+  "scripts": {
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-native.ps1",
+    "build:app": "node scripts/build.mjs",
+    "build": "npm run build:native && npm run build:app",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build:app && electron .",
+    "pack": "npm run build && electron-builder --win dir --publish never",
+    "dist": "npm run build && electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "semver@>=7": "7.8.6",
+    "tar@>=7": "8.2.2",
+    "minimatch@>=9": "11.0.28"
+  }
+}
