@@ -79,7 +79,7 @@ Built from scratch or on open-source tooling — **nothing derived from any prop
 | 🎥 | **KasmVNC** (HTTPS iframe) **and** WebRTC/H.264 via **Neko** as a first-class protocol. |
 | 🖥 | **Remote protocols** — RDP/VNC through **guacd**, SSH through **ssh2** (full PTY, resize, key/password auth). |
 | ⚡ | **GPU encoding** — hardware H.264 via NVENC (nvidia-container-runtime) or VAAPI (DRI render node), wired into both Docker and Kubernetes drivers. |
-| 🪟 | **Windows app** — every desktop in a window of its own, with tray, taskbar menu and auto-update; optionally in Windows' own Remote Desktop client with drives, printers, smart cards and several monitors, tunnelled over HTTPS. [Install & roll out](docs/WINDOWS-APP.md) |
+| 🪟 | **Apps for Windows and macOS** — every desktop in a window of its own, started from the taskbar, the Dock or a link. On Windows with auto-update, and optionally in Windows' own Remote Desktop client with drives, printers, smart cards and several monitors, tunnelled over HTTPS. Install & roll out: [Windows](docs/WINDOWS-APP.md) · [macOS](docs/MAC-APP.md) |
 | ⏯ | **Session control** — pause/resume (container freeze), live resize, multi-monitor resolution selector in the viewer. |
 | 🎛 | **Device passthrough** — webcam / USB / smartcard into the session container (Docker `Devices`, Kubernetes `CharDevice`). |
 | 🧩 | **Connectivity sidecars** — Squid (web filtering), WireGuard (egress), Neko (browser isolation), PulseAudio (audio), CUPS (printing) — auto-launched with sessions and torn down with them. |
@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.5.0** — ASHA for macOS: the app with every desktop in a window of its own, now also for Macs with Apple silicon or Intel.
 - **1.4.1** — After a break a desktop connects on the first attempt: an expired sign-in is renewed before the stream is dialled. Open desktops stop polling administration lists their user may not read.
 - **1.4.0** — ASHA for Windows: an installable app with every desktop in a window of its own, on request in Windows' own Remote Desktop client with local drives, printers, smart cards and several monitors.
 - **1.3.35** — The dock shows your favorites and running desktops, so a favorite you remove leaves it, also with ASHA open in a second tab.
