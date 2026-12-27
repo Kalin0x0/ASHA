@@ -148,6 +148,19 @@ Still open from this round: SSO, LDAP and passkey sign-ins do not enforce
 Still open from this round: the installer is not code-signed, so its updates rest
 on GitHub's account security and TLS alone.
 
+## Mac app round (2026-12-28)
+
+- The Mac app is the same program with the same limits on what a page may do. It
+  has no Remote Desktop client of its own, asks for no tunnel ticket and opens no
+  port.
+- An administrator fixes the server address through managed preferences, which a
+  user cannot change.
+
+Still open from this round: without an Apple developer certificate the app is
+neither notarized nor hardened, users have to allow it by hand, and it cannot
+update itself. Its cookies are not encrypted on disk, since macOS would ask for
+the login password after every update; the sign-in is in localStorage, as below.
+
 ## Still open — not claimed fixed
 
 - Browser refresh/access-token storage: migrate localStorage credentials to an
