@@ -3,7 +3,6 @@
 import { motion } from 'framer-motion';
 import { Loader2, Minus, Play, Square, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
@@ -11,6 +10,7 @@ import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAuth } from '@/lib/api/auth-context';
 import { CURRENT_USER } from '@/lib/current-user';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import {
   useLaunchableWorkspaces,
   useOwnSessions,
@@ -65,7 +65,7 @@ export function SessionWindows({
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const confirm = useConfirm();
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const workspaces = useLaunchableWorkspaces();
   const thumbs = useThumbnails((s) => s.thumbs);
   const terminate = useTerminateSession();
@@ -98,7 +98,7 @@ export function SessionWindows({
     const ws = wsByName.get(s.workspaceName);
     launchTransition(
       { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
-      () => router.push(sessionViewerPath(s)),
+      () => openDesktop(sessionViewerPath(s)),
     );
   };
   const onPause = (s: SessionRow) => {

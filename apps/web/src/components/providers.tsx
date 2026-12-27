@@ -9,6 +9,7 @@ import { Toaster } from 'sonner';
 import { OfflineIndicator } from '@/components/composite/offline-indicator';
 import { ConfirmProvider } from '@/components/ui/confirm';
 import { ErrorReporter } from '@/components/composite/error-reporter';
+import { DesktopAppHost } from '@/components/desktop/desktop-app-host';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { localeDir } from '@/i18n/locales';
 import { AuthProvider } from '@/lib/api/auth-context';
@@ -44,6 +45,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               <TooltipProvider delayDuration={200} skipDelayDuration={300}>
                 <ConfirmProvider>{children}</ConfirmProvider>
                 <ErrorReporter />
+                <DesktopAppHost />
                 <OfflineIndicator />
                 <Toaster
                   position="bottom-right"

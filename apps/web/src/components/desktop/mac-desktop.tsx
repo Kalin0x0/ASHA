@@ -1,7 +1,6 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Dock } from '@/components/desktop/dock';
 import { LaunchOverlay } from '@/components/desktop/launch-overlay';
@@ -11,6 +10,7 @@ import { SessionWindows, sessionViewerPath, useMySessions } from '@/components/d
 import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { GlassFilter } from '@/components/ui/liquid-glass';
+import { useOpenDesktop } from '@/lib/desktop-app';
 import { useResumeSession } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
 import type { Workspace } from '@/lib/types';
@@ -22,7 +22,7 @@ import type { Workspace } from '@/lib/types';
  */
 export function MacDesktop() {
   const t = useTranslations('portal');
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
   const {
     workspaces,
     launchingId,
@@ -31,6 +31,7 @@ export function MacDesktop() {
     onLaunch,
     launchWebNative,
     launchWebNativeInTab,
+    launchNative,
   } = useWorkspaceLaunch();
   const mySessions = useMySessions();
   const resume = useResumeSession();
@@ -55,7 +56,7 @@ export function MacDesktop() {
       if (live.status === 'PAUSED') resume(live.id);
       launchTransition(
         { name: ws.friendlyName, iconUrl: ws.iconUrl, dockerImage: ws.dockerImage, category: ws.category },
-        () => router.push(sessionViewerPath(live)),
+        () => openDesktop(sessionViewerPath(live)),
       );
       return;
     }
@@ -109,6 +110,7 @@ export function MacDesktop() {
           onOpenChange={(o) => !o && setLaunchTarget(null)}
           onWebNative={(ws) => void launchWebNative(ws.id)}
           onWebNewTab={(ws, win) => void launchWebNativeInTab(ws.id, win)}
+          onNative={(ws, options) => void launchNative(ws.id, options)}
           launching={launchingId !== null}
         />
 

@@ -396,6 +396,16 @@ export function useDownloadRdp() {
   }, []);
 }
 
+/** Off until an administrator turns it on. Only the Windows app has a reason to ask. */
+export function useNativeClient(wanted = true): boolean {
+  const { data } = useQuery({ queryKey: ['native-client'], queryFn: api.getNativeClient, enabled: wanted });
+  return data?.enabled ?? false;
+}
+
+export function useNativeTicket() {
+  return useCallback((sessionId: string) => api.createNativeTicket(sessionId), []);
+}
+
 const FEEDBACK_KEY = ['feedback'] as const;
 
 export function useFeedback(status?: string): FeedbackItem[] {
@@ -654,6 +664,7 @@ const ACTIVITY_MESSAGE: Record<string, string> = {
   'session.resume': 'resumed a session',
   'server.connect': 'connected to a server',
   'server.rdp-file': 'downloaded an RDP file',
+  'session.native_connect': 'connected with the Windows app',
   'session.file_upload': 'uploaded a file to a desktop',
   'session.file_download': 'downloaded a file from a desktop',
   'registry.sync': 'synced a registry',

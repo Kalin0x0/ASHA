@@ -4,7 +4,6 @@ import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { HardDrive, Loader2, MonitorPlay, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AgentInstallCard } from '@/components/composite/agent-install-card';
@@ -36,6 +35,7 @@ import {
   updateServer,
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
+import { desktopApp, useOpenDesktop } from '@/lib/desktop-app';
 import { REMOTE_LAYOUTS, type RemoteLayout } from '@/lib/keyboard-layout';
 
 const CONNECTION_TYPES = ['RDP', 'VNC', 'SSH'] as const;
@@ -84,7 +84,7 @@ export default function ServersPage() {
   const [vmRef, setVmRef] = useState('');
   const [creating, setCreating] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
-  const router = useRouter();
+  const openDesktop = useOpenDesktop();
 
   const [loadState,setLoadState]=useState<LoadState>(isLive?'pending':'ready');
   const refresh = useCallback(async () => {
@@ -144,7 +144,8 @@ export default function ServersPage() {
     setConnectingId(id);
     try {
       const res = await connectServer(id);
-      router.push(`/connect/${res.kasmId}`);
+      openDesktop(`/connect/${res.kasmId}`);
+      if (desktopApp()) setConnectingId(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not open the session');
       setConnectingId(null);

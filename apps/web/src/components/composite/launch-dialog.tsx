@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, ExternalLink, Globe, Loader2, Monitor, Play } from 'lucide-react';
+import { AppWindow, Download, ExternalLink, Globe, Loader2, Monitor, MonitorUp, Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -14,11 +14,19 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { RdpFileOptions } from '@/lib/api/endpoints';
-import { useDownloadRdp } from '@/lib/hooks';
+import {
+  DEFAULT_NATIVE_OPTIONS,
+  type NativeOptions,
+  rememberChoice,
+  rememberedChoice,
+  useDesktopApp,
+} from '@/lib/desktop-app';
+import { useDownloadRdp, useNativeClient } from '@/lib/hooks';
 import type { Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-type Mode = 'web' | 'web-tab' | 'rdp';
+/** `native`: Windows' own Remote Desktop client, offered by the Windows app only. */
+type Mode = 'web' | 'web-tab' | 'rdp' | 'native';
 
 const FIELD =
   'h-10 w-full rounded-md border border-border-subtle bg-[var(--surface-1)] px-3 text-sm outline-none ring-gold-focus';
@@ -29,6 +37,7 @@ export function LaunchDialog({
   onOpenChange,
   onWebNative,
   onWebNewTab,
+  onNative,
   launching = false,
 }: {
   workspace: Workspace | null;
@@ -39,12 +48,16 @@ export function LaunchDialog({
    *  synchronously on click so the pop-up isn't blocked; the caller navigates it
    *  to the session URL once the launch resolves (or closes it on failure). */
   onWebNewTab: (workspace: Workspace, win: Window | null) => void;
+  onNative: (workspace: Workspace, options: NativeOptions) => void;
   launching?: boolean;
 }) {
   const t = useTranslations('portal.openIn');
   const tc = useTranslations('common');
   const downloadRdp = useDownloadRdp();
   const rdpCapable = workspace?.protocol === 'RDP';
+  const app = useDesktopApp();
+  const nativeClient = useNativeClient(app !== null);
+  const nativeCapable = nativeClient && rdpCapable && Boolean(app?.features.includes('native-rdp'));
 
   const [mode, setMode] = useState<Mode>('web');
   const [opts, setOpts] = useState<Required<RdpFileOptions>>({
@@ -53,15 +66,19 @@ export function LaunchDialog({
     drives: true,
     printers: true,
   });
+  const [nativeOpts, setNativeOpts] = useState<NativeOptions>(DEFAULT_NATIVE_OPTIONS);
   const [downloading, setDownloading] = useState(false);
 
-  // Reset to the default choice whenever a new workspace dialog opens.
+  // Reset to the default choice whenever a new workspace dialog opens. The
+  // Windows app comes back to what was chosen for this desktop last time.
+  const workspaceId = workspace?.id;
   useEffect(() => {
-    if (open) {
-      setMode('web');
-      setOpts({ multimon: true, clipboard: true, drives: true, printers: true });
-    }
-  }, [open]);
+    if (!open || !workspaceId) return;
+    const last = nativeCapable ? rememberedChoice(workspaceId) : null;
+    setMode(last?.mode ?? 'web');
+    setOpts({ multimon: true, clipboard: true, drives: true, printers: true });
+    setNativeOpts(last?.options ?? DEFAULT_NATIVE_OPTIONS);
+  }, [open, workspaceId, nativeCapable]);
 
   if (!workspace) return null;
 
@@ -78,12 +95,38 @@ export function LaunchDialog({
     }
   };
 
+  const onLaunch = () => {
+    if (mode === 'native') return onNative(workspace, nativeOpts);
+    if (nativeCapable) rememberChoice(workspace.id, { mode: 'web', options: nativeOpts });
+    onWebNative(workspace);
+  };
+
   const toggles: Array<{ key: keyof RdpFileOptions; label: string; hint: string }> = [
     { key: 'multimon', label: t('multimon'), hint: t('multimonHint') },
     { key: 'clipboard', label: t('clipboard'), hint: t('clipboardHint') },
     { key: 'drives', label: t('drives'), hint: t('drivesHint') },
     { key: 'printers', label: t('printers'), hint: t('printersHint') },
   ];
+  const nativeToggles: Array<{ key: keyof NativeOptions; label: string; hint: string }> = [
+    ...toggles,
+    { key: 'microphone', label: t('microphone'), hint: t('microphoneHint') },
+    { key: 'smartcards', label: t('smartcards'), hint: t('smartcardsHint') },
+  ];
+
+  // Tabs mean nothing in the app: every desktop has a window of its own there.
+  const modes: Array<{ value: Mode; label: string; hint: string; icon: typeof Globe }> = [
+    app
+      ? { value: 'web', label: t('appWindow'), hint: t('appWindowHint'), icon: AppWindow }
+      : { value: 'web', label: t('webNative'), hint: t('webNativeHint'), icon: Globe },
+    ...(app ? [] : [{ value: 'web-tab' as const, label: t('webNewTab'), hint: t('webNewTabHint'), icon: ExternalLink }]),
+    ...(nativeCapable
+      ? [{ value: 'native' as const, label: t('native'), hint: t('nativeHint'), icon: MonitorUp }]
+      : rdpCapable
+        ? [{ value: 'rdp' as const, label: t('rdpClient'), hint: t('rdpClientHint'), icon: Monitor }]
+        : []),
+  ];
+  const current = modes.find((m) => m.value === mode) ?? modes[0]!;
+  const ModeIcon = current.icon;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -119,21 +162,15 @@ export function LaunchDialog({
               value={mode}
               onChange={(e) => setMode(e.target.value as Mode)}
             >
-              <option value="web">{t('webNative')}</option>
-              <option value="web-tab">{t('webNewTab')}</option>
-              {rdpCapable && <option value="rdp">{t('rdpClient')}</option>}
+              {modes.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
             </select>
             <p className="mt-1.5 flex items-start gap-1.5 text-[12px] text-muted-foreground">
-              {mode === 'web' ? (
-                <Globe className="mt-0.5 size-3.5 shrink-0" />
-              ) : mode === 'web-tab' ? (
-                <ExternalLink className="mt-0.5 size-3.5 shrink-0" />
-              ) : (
-                <Monitor className="mt-0.5 size-3.5 shrink-0" />
-              )}
-              <span>
-                {mode === 'web' ? t('webNativeHint') : mode === 'web-tab' ? t('webNewTabHint') : t('rdpClientHint')}
-              </span>
+              <ModeIcon className="mt-0.5 size-3.5 shrink-0" />
+              <span>{current.hint}</span>
             </p>
           </div>
 
@@ -142,20 +179,30 @@ export function LaunchDialog({
             <div className="space-y-2 rounded-lg border border-border-subtle bg-anthracite-950/30 p-3">
               <p className="text-xs font-medium text-foreground">{t('options')}</p>
               {toggles.map(({ key, label, hint }) => (
-                <label key={key} className="flex items-start gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={opts[key]}
-                    onChange={(e) => setOpts((o) => ({ ...o, [key]: e.target.checked }))}
-                    className="mt-0.5 size-4 shrink-0 accent-gold-500"
-                  />
-                  <span>
-                    <span className="block font-medium">{label}</span>
-                    <span className="block text-[11px] text-muted-foreground">{hint}</span>
-                  </span>
-                </label>
+                <OptionToggle
+                  key={key}
+                  label={label}
+                  hint={hint}
+                  checked={opts[key]}
+                  onChange={(on) => setOpts((o) => ({ ...o, [key]: on }))}
+                />
               ))}
               <p className="pt-1 text-[11px] text-muted-foreground">{t('rdpReachabilityHint')}</p>
+            </div>
+          )}
+
+          {mode === 'native' && (
+            <div className="space-y-2 rounded-lg border border-border-subtle bg-anthracite-950/30 p-3">
+              <p className="text-xs font-medium text-foreground">{t('options')}</p>
+              {nativeToggles.map(({ key, label, hint }) => (
+                <OptionToggle
+                  key={key}
+                  label={label}
+                  hint={hint}
+                  checked={nativeOpts[key]}
+                  onChange={(on) => setNativeOpts((o) => ({ ...o, [key]: on }))}
+                />
+              ))}
             </div>
           )}
         </div>
@@ -183,7 +230,7 @@ export function LaunchDialog({
               {t('launch')}
             </Button>
           ) : (
-            <Button type="button" size="sm" disabled={launching} onClick={() => onWebNative(workspace)}>
+            <Button type="button" size="sm" disabled={launching} onClick={onLaunch}>
               {launching ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
               {t('launch')}
             </Button>
@@ -191,5 +238,32 @@ export function LaunchDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function OptionToggle({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label className="flex items-start gap-2.5 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 size-4 shrink-0 accent-gold-500"
+      />
+      <span>
+        <span className="block font-medium">{label}</span>
+        <span className="block text-[11px] text-muted-foreground">{hint}</span>
+      </span>
+    </label>
   );
 }

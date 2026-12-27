@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { ApiGroup, MonitoringFilter, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
+import type { ApiGroup, ApiNativeTicket, MonitoringFilter, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
 import { buildMockMonitoring } from '@/lib/mock/monitoring';
 import { store } from '@/lib/mock/store';
 import { MOCK_THUMBNAILS } from '@/lib/mock/thumbnails';
@@ -420,6 +420,16 @@ export function useDownloadRdp() {
   return useCallback(async (workspace: Workspace, opts: RdpFileOptions = {}) => {
     const host = workspace.serverName ?? workspace.name;
     downloadRdpFile(`${host}.rdp`, buildMockRdpFile(host, 'Administrator', opts));
+  }, []);
+}
+
+export function useNativeClient(wanted = true): boolean {
+  return wanted;
+}
+
+export function useNativeTicket() {
+  return useCallback(async (_sessionId: string): Promise<ApiNativeTicket> => {
+    throw new Error('The demo has no desktops behind it');
   }, []);
 }
 
