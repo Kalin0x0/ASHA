@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-27',
+    title: {
+      en: 'ASHA for Windows',
+      de: 'ASHA als Windows-App',
+      fa: 'آشا برای ویندوز',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'ASHA is now also an app for Windows. Every desktop opens in a window of its own, and you start your desktops from the taskbar or the notification area. The install button in the portal has the download.',
+          de: 'ASHA gibt es jetzt auch als App für Windows. Jeder Desktop öffnet sich in einem eigenen Fenster, und du startest deine Desktops aus der Taskleiste oder dem Infobereich. Den Download findest du im Portal über den Installieren-Knopf.',
+          fa: 'آشا حالا برنامهٔ ویندوز هم دارد. هر دسکتاپ در پنجرهٔ جداگانهٔ خود باز می‌شود و می‌توانید دسکتاپ‌ها را از نوار وظیفه یا ناحیهٔ اعلان اجرا کنید. دکمهٔ نصب در پورتال، لینک دانلود را دارد.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: "In the app, Windows desktops can also open in Windows' own Remote Desktop client, with your drives, printers, smart cards and all monitors. An admin has to allow it first under Settings → General.",
+          de: 'In der App lassen sich Windows-Desktops auch mit der Remotedesktopverbindung von Windows öffnen: mit deinen Laufwerken, Druckern, Smartcards und allen Bildschirmen. Vorher muss die Administration das unter Einstellungen → Allgemein erlauben.',
+          fa: 'در این برنامه، دسکتاپ‌های ویندوز با ریموت دسکتاپ خود ویندوز هم باز می‌شوند: همراه با درایوها، چاپگرها، کارت‌های هوشمند و همهٔ نمایشگرهای شما. مدیر سیستم باید پیش از آن، این امکان را در تنظیمات ← عمومی فعال کند.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.3.36',
     date: '2026-12-25',
     title: {de:'Sitzungen, Navigation und mobile Verwaltung',en:'Sessions, navigation and mobile administration',fa:'نشست‌ها، ناوبری و مدیریت در موبایل'},
