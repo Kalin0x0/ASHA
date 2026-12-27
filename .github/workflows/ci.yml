@@ -54,3 +54,38 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  windows-app:
+    name: windows app
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build the installer
+        run: npm run dist
+
+      # What a release needs: the installer, and the files installed apps update from.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asha-setup
+          path: |
+            desktop/out/ASHA-Setup.exe
+            desktop/out/ASHA-Setup.exe.blockmap
+            desktop/out/latest.yml
+          if-no-files-found: error
