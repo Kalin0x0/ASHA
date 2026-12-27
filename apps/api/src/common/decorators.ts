@@ -26,6 +26,8 @@ export interface AuthUser {
   orgId: string;
   email: string;
   isSystemAdmin: boolean;
+  /** The sign-in this token belongs to. Absent on tokens that cannot be renewed. */
+  sid?: string;
 }
 
 export const CurrentUser = createParamDecorator(
