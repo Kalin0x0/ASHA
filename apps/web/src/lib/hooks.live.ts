@@ -7,7 +7,8 @@ import { useCallback, useMemo } from 'react';
 import * as api from '@/lib/api/endpoints';
 import type { ApiGroup, MonitoringFilter, MonitoringRange, MonitoringState, RdpFileOptions } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
-import { getAuth, setUser } from '@/lib/api/auth-store';
+import { useAuth } from '@/lib/api/auth-context';
+import { getAuth, holdsPermission, setUser } from '@/lib/api/auth-store';
 import { deriveDashboard, mapAgent, mapSession, mapUser, mapWorkspace, toMap } from '@/lib/api/map';
 import type { ObservationSample } from '@/lib/observation';
 import { downloadRdpFile } from '@/lib/rdp';
@@ -25,20 +26,33 @@ const USERS_KEY = ['users'] as const;
 
 // ── Base queries (shared + cached; joins compose them) ───────────────────────
 
+/**
+ * The viewers and the portal share these joins with the admin pages. Asked for
+ * regardless, the org-wide lists were polled by every open desktop around the
+ * clock and refused each time: a third of all requests on a small installation.
+ */
+function useMayRead(permission: string): boolean {
+  return holdsPermission(useAuth().user, permission);
+}
+
 function useSessionsQuery() {
-  return useQuery({ queryKey: SESSIONS_KEY, queryFn: api.getSessions, refetchInterval: 8_000 });
+  const enabled = useMayRead('SESSION_VIEW_ANY');
+  return useQuery({ queryKey: SESSIONS_KEY, queryFn: api.getSessions, refetchInterval: 8_000, enabled });
 }
 function useWorkspacesQuery() {
   return useQuery({ queryKey: WORKSPACES_KEY, queryFn: api.getWorkspaces });
 }
 function useAgentsQuery() {
-  return useQuery({ queryKey: AGENTS_KEY, queryFn: api.getAgents, refetchInterval: 12_000 });
+  const enabled = useMayRead('AGENT_VIEW');
+  return useQuery({ queryKey: AGENTS_KEY, queryFn: api.getAgents, refetchInterval: 12_000, enabled });
 }
 function useZonesQuery() {
-  return useQuery({ queryKey: ZONES_KEY, queryFn: api.getZones });
+  const enabled = useMayRead('ZONE_MANAGE');
+  return useQuery({ queryKey: ZONES_KEY, queryFn: api.getZones, enabled });
 }
 function useUsersQuery() {
-  return useQuery({ queryKey: USERS_KEY, queryFn: api.getUsers });
+  const enabled = useMayRead('USER_VIEW');
+  return useQuery({ queryKey: USERS_KEY, queryFn: api.getUsers, enabled });
 }
 
 // ── Public hooks (match the mock signatures) ─────────────────────────────────

@@ -108,6 +108,12 @@ export function getRefreshToken(): string | null {
   return getAuth().tokens?.refreshToken ?? null;
 }
 
+/** May this account read what `permission` guards? One whose rights have not arrived yet asks and is told. */
+export function holdsPermission(user: AuthUser | null, permission: string): boolean {
+  if (!user) return false;
+  return user.isSystemAdmin || !user.permissions || user.permissions.includes(permission);
+}
+
 export function setAuth(tokens: AuthTokens, user: AuthUser): void {
   hydrate();
   state = { tokens, user };

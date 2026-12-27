@@ -13,6 +13,7 @@ import { DesktopAppHost } from '@/components/desktop/desktop-app-host';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { localeDir } from '@/i18n/locales';
 import { AuthProvider } from '@/lib/api/auth-context';
+import { worthRetrying } from '@/lib/api/client';
 import { isLive } from '@/lib/api/mode';
 import { store } from '@/lib/mock/store';
 import { PwaProvider } from '@/lib/pwa/pwa-context';
@@ -23,7 +24,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 },
+          queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: worthRetrying },
         },
       }),
   );

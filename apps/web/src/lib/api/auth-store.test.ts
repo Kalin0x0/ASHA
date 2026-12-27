@@ -109,3 +109,30 @@ describe('the sign-in across tabs', () => {
     expect(b.items.has(KEY)).toBe(false);
   });
 });
+
+describe('holdsPermission', () => {
+  let store: typeof import('./auth-store');
+
+  beforeEach(async () => {
+    store = await import('./auth-store');
+  });
+
+  it('keeps an ordinary account off the org-wide lists', () => {
+    const member = { ...user('u1'), permissions: ['SESSION_VIEW', 'WORKSPACE_VIEW'] };
+    expect(store.holdsPermission(member, 'SESSION_VIEW')).toBe(true);
+    expect(store.holdsPermission(member, 'SESSION_VIEW_ANY')).toBe(false);
+    expect(store.holdsPermission({ ...member, permissions: [] }, 'AGENT_VIEW')).toBe(false);
+  });
+
+  it('lets a system admin read everything, listed or not', () => {
+    expect(store.holdsPermission({ ...user('u1'), isSystemAdmin: true, permissions: [] }, 'AGENT_VIEW')).toBe(true);
+  });
+
+  it('leaves it to the server while the rights are not known yet', () => {
+    expect(store.holdsPermission(user('u1'), 'SESSION_VIEW_ANY')).toBe(true);
+  });
+
+  it('asks for nothing when nobody is signed in', () => {
+    expect(store.holdsPermission(null, 'SESSION_VIEW')).toBe(false);
+  });
+});
