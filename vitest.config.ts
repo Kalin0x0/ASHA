@@ -44,6 +44,9 @@ export default defineConfig({
       // provisioning path — GPU wiring, device passthrough, sidecar teardown —
       // would silently never run.
       'apps/agent/src/**/*.test.ts',
+      // The Windows app is no workspace package; only its parts without Electron
+      // are tested here.
+      'desktop/src/**/*.test.ts',
     ],
     environment: 'node',
     passWithNoTests: false,

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'" />
+    <title>ASHA</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main hidden>
+      <img class="logo" src="logo.png" alt="ASHA" width="176" height="60" />
+
+      <section id="setup" hidden>
+        <h1 data-text="setupTitle"></h1>
+        <p class="lead" data-text="setupHint"></p>
+      </section>
+
+      <section id="offline" hidden>
+        <h1 data-text="offlineTitle"></h1>
+        <p class="lead" data-text="offlineHint"></p>
+        <div class="row">
+          <button type="button" class="primary" id="retry" data-text="retry"></button>
+          <button type="button" id="change" data-text="changeAddress"></button>
+        </div>
+      </section>
+
+      <form id="server" hidden novalidate>
+        <label for="address" data-text="address"></label>
+        <div class="field">
+          <input id="address" dir="ltr" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="asha.example.com" aria-describedby="note" />
+          <button type="submit" class="primary" id="connect" data-text="connect"></button>
+        </div>
+        <p id="note" role="status"></p>
+      </form>
+
+      <section id="settings" hidden>
+        <label class="switch">
+          <span><strong data-text="autostart"></strong><small data-text="autostartHint"></small></span>
+          <input type="checkbox" role="switch" data-setting="autostart" />
+        </label>
+        <label class="switch">
+          <span><strong data-text="keepInTray"></strong><small data-text="keepInTrayHint"></small></span>
+          <input type="checkbox" role="switch" data-setting="tray" />
+        </label>
+        <label class="switch">
+          <span><strong data-text="systemKeys"></strong><small data-text="systemKeysHint"></small></span>
+          <input type="checkbox" role="switch" data-setting="systemKeys" />
+        </label>
+        <footer>
+          <span><span data-text="version"></span> <bdi id="version"></bdi></span>
+          <span id="update" role="status"></span>
+          <button type="button" id="check" data-text="checkUpdates"></button>
+        </footer>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+appId: com.asha.desktop
+productName: ASHA
+copyright: MIT License
+directories:
+  output: out
+  buildResources: assets
+files:
+  - package.json
+  - dist/**
+  - '!dist/native'
+extraResources:
+  - from: dist/native/AshaDesktop.exe
+    to: native/AshaDesktop.exe
+electronLanguages: [en-US, de, fa]
+npmRebuild: false
+
+win:
+  icon: assets/icon.ico
+  target: nsis
+
+# Per user, without questions and without administrator rights, so that updates
+# need none either.
+nsis:
+  oneClick: true
+  perMachine: false
+  # The web client links to this name; see WINDOWS_APP_URL there.
+  artifactName: ASHA-Setup.${ext}
+  shortcutName: ASHA
+  include: assets/installer.nsh
+  # It holds the sign-in. An update keeps it.
+  deleteAppDataOnUninstall: true
+
+publish:
+  provider: github
+  owner: Kalin0x0
+  repo: ASHA
+
+# The app shows pages from a server, so nobody gets to turn its executable into
+# a plain Node.js, or to swap the code next to it.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
