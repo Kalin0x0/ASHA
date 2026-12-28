@@ -88,9 +88,17 @@ async function shot(name, part) {
   run('screencapture', '-x', path.join(shots, `${name}-screen.png`));
 }
 
+const failed = [];
+
 async function step(what, check) {
-  await check();
-  console.log(`ok  ${what}`);
+  try {
+    await check();
+    console.log(`ok      ${what}`);
+  } catch (e) {
+    failed.push(what);
+    console.log(`FAILED  ${what}: ${e.message}`);
+    run('screencapture', '-x', path.join(shots, `failed-${failed.length}.png`));
+  }
 }
 
 // ── The round ────────────────────────────────────────────────────────────────
@@ -167,10 +175,8 @@ try {
     }
     throw new Error('There is a key');
   });
-} catch (e) {
-  run('screencapture', '-x', path.join(shots, 'failed-screen.png'));
-  throw e;
 } finally {
   if (!over) run('osascript', '-e', 'quit app "ASHA"');
   server.close();
 }
+process.exit(failed.length ? 1 : 0);
