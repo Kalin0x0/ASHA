@@ -359,7 +359,8 @@ namespace Asha
             // the name that was dialled. Who is at the other end was settled by the
             // tunnel's own TLS connection to ASHA.
             a.AuthenticationLevel = 0;
-            // Without it Windows shows its own sign-in screen, for hosts set up that way.
+            // Without it, at this authentication level, the control offers no encryption
+            // at all: only for hosts that are set up for plain RDP.
             a.EnableCredSspSupport = settings.Nla;
             a.NegotiateSecurityLayer = true;
             a.RedirectClipboard = settings.Clipboard;

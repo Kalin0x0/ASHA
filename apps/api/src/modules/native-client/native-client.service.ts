@@ -261,8 +261,16 @@ export class NativeClientService {
     const { username, security } = (
       server?.credentialRef ? unsealConfig(server.credentialRef, this.env.SECRET_SEAL_KEY) : {}
     ) as { username?: string; security?: string };
-    // 'tls' and 'rdp' mean that Windows asks on its own sign-in screen.
-    return { ...(username ? { user: username } : {}), nla: security !== 'tls' && security !== 'rdp' };
+    return {
+      // A Remote Desktop client takes a bare name for an account of the host
+      // itself, and refuses the domain account that ASHA's viewer signs in with
+      // it. Then it is better to ask for the whole name.
+      ...(username && /[\\@]/.test(username) ? { user: username } : {}),
+      // Windows' own client offers TLS only along with NLA, and the host picks.
+      // Without it every host that insists on encryption hangs up at once, so
+      // 'tls' needs it too.
+      nla: security !== 'rdp',
+    };
   }
 
   /**

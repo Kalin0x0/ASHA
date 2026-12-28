@@ -47,6 +47,10 @@ and installs it when it is closed.
 | Sign-in to Windows | as set for the server | by the user, in the window |
 | Available for | every workspace | RDP servers, once an admin allows it |
 
+Windows Remote Desktop asks for the account before the desktop appears. The name is filled in when the
+server has one stored with its domain, `DOMAIN\name`. A bare name is left out: a Remote Desktop
+client would take it for an account of the host itself, and Windows would refuse it.
+
 The second way is **off** until an admin switches on *Settings → General → Remote
 Desktop through ASHA*. A desktop with a watermark or with a blocked
 clipboard, file transfer, printing or sound keeps opening in the ASHA window

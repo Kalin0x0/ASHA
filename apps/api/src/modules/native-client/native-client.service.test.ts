@@ -73,8 +73,29 @@ describe('NativeClientService', () => {
       credentialRef: sealConfig({ username: 'CORP\\ada', password: 'hunter2', security: 'tls' }, SEAL_KEY),
     });
     const connection = await svc.ticket(USER, 'sess1');
-    expect(connection).toMatchObject({ user: 'CORP\\ada', nla: false });
+    expect(connection).toMatchObject({ user: 'CORP\\ada' });
     expect(JSON.stringify(connection)).not.toContain('hunter2');
+  });
+
+  it.each([
+    [undefined, true],
+    ['any', true],
+    ['nla', true],
+    // Without NLA the client offers no encryption at all, which a TLS host refuses.
+    ['tls', true],
+    ['rdp', false],
+  ])('for a host set to %s asks with NLA: %s', async (security, nla) => {
+    prismaMock.server.findFirst.mockResolvedValue({ credentialRef: sealConfig({ security }, SEAL_KEY) });
+    expect(await svc.ticket(USER, 'sess1')).toMatchObject({ nla });
+  });
+
+  it.each([
+    ['CORP\\ada', 'CORP\\ada'],
+    ['ada@corp.example', 'ada@corp.example'],
+    ['ada', undefined],
+  ])('names the account %s only with its domain', async (username, user) => {
+    prismaMock.server.findFirst.mockResolvedValue({ credentialRef: sealConfig({ username }, SEAL_KEY) });
+    expect((await svc.ticket(USER, 'sess1')).user).toBe(user);
   });
 
   it.each([[null], [{ valueJson: false }], [{ valueJson: 'false' }]])('is off unless turned on (%j)', async (row) => {
