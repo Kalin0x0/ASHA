@@ -85,6 +85,13 @@ const DEFAULT_DPI = 96;
  */
 const SERVER_LAYOUT = process.env.GUAC_RDP_SERVER_LAYOUT ?? '';
 
+/** The stored account of a Windows host. guacd takes the domain of `DOMAIN\name` as a parameter of its own. */
+function windowsAccount(session: SessionRecord): { domain: string; name: string } {
+  const account = session.rdpUser ?? '';
+  const slash = session.protocol === 'RDP' ? account.indexOf('\\') : -1;
+  return slash > 0 ? { domain: account.slice(0, slash), name: account.slice(slash + 1) } : { domain: '', name: account };
+}
+
 /** Build the value for each parameter guacd asks for, from the session record. */
 export function resolveParam(name: string, session: SessionRecord, mode: StreamMode = 'control'): string {
   const protocol = session.protocol === 'RDP' ? 'rdp' : 'vnc';
@@ -97,7 +104,9 @@ export function resolveParam(name: string, session: SessionRecord, mode: StreamM
     case 'port':
       return port;
     case 'username':
-      return session.rdpUser ?? '';
+      return windowsAccount(session).name;
+    case 'domain':
+      return windowsAccount(session).domain;
     case 'password':
       return session.rdpPassword ?? '';
     case 'ignore-cert':

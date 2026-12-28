@@ -65,6 +65,7 @@
       "username": "Benutzername",
       "password": "Passwort",
       "usernameOptional": "Benutzername (optional)",
+      "usernameDomainHelp": "Bei einem Domänenkonto DOMÄNE\\Name eintragen. Remotedesktop-Clients brauchen die Domäne.",
       "passwordOptional": "Passwort (optional)",
       "keyboardLayout": "Tastaturbelegung dieses Hosts",
       "keyboardLayoutUnset": "Nicht gesetzt (Standard der Installation)",

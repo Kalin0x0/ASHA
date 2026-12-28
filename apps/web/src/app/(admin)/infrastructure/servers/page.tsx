@@ -333,6 +333,9 @@ export default function ServersPage() {
           <div>
             <Label>{t('form.username')}</Label>
             <Input placeholder="admin" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+            {connectionType === 'RDP' && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{t('form.usernameDomainHelp')}</p>
+            )}
           </div>
           <div>
             <Label>{t('form.password')}</Label>
@@ -431,6 +434,9 @@ export default function ServersPage() {
                 value={editForm.username}
                 onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))}
               />
+              {editForm.connectionType === 'RDP' && (
+                <p className="mt-1.5 text-xs text-muted-foreground">{t('form.usernameDomainHelp')}</p>
+              )}
             </div>
             <div>
               <Label>{t('form.passwordOptional')}</Label>
