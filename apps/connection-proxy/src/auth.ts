@@ -15,6 +15,9 @@ const WATCH_TOKEN_TYPE = 'watch';
 /** The ticket that opens one tunnel for the Windows app. Mirrored in the API's NativeClientService. */
 const NATIVE_TICKET_TYPE = 'native';
 
+/** What an `.rdp` file carries. The API trades it for such a ticket. Mirrored there as well. */
+const GATEWAY_TOKEN_TYPE = 'gateway';
+
 export interface TokenPayload {
   sub: string;
   orgId: string;
@@ -82,6 +85,19 @@ export function verifyNativeTicket(token: string): NativeTicket {
   if (typ !== NATIVE_TICKET_TYPE) throw new AuthError('Not a tunnel ticket');
   if (!sub || !orgId || !kasmId || typeof jti !== 'string' || !jti || !exp) throw new AuthError('Incomplete ticket');
   return { sub, orgId, kasmId, jti, sid };
+}
+
+/**
+ * Whether this is the token of one of our `.rdp` files. Only the API can say
+ * whether it still opens anything; this keeps made-up ones away from it.
+ */
+export function isGatewayToken(token: string): boolean {
+  try {
+    const { typ, sub, orgId } = jwt.verify(token, proxyEnv.jwtSecret) as TokenPayload;
+    return typ === GATEWAY_TOKEN_TYPE && Boolean(sub && orgId);
+  } catch {
+    return false;
+  }
 }
 
 /**

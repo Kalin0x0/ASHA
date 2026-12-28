@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import net from 'node:net';
 import { createLogger } from '@asha/logger';
-import type WebSocket from 'ws';
+import type { RawData, WebSocket } from 'ws';
 import { AuthError, verifyNativeTicket } from '../auth.js';
 import type { SessionRecord } from '../session-store.js';
 
@@ -61,41 +61,88 @@ export async function handleTunnel(
   const raw = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
   if (!raw) return refuse(4001, 'Missing ticket');
 
+  let admission: Admission;
+  try {
+    admission = await admit(raw, store, kasmId);
+  } catch (e) {
+    if (e instanceof Refusal) return refuse(e.code, e.message);
+    throw e;
+  }
+
+  // Whoever hung up in the meantime does not need a connection to the host.
+  if (ws.readyState !== ws.OPEN) return;
+  bridge(ws, admission, store);
+}
+
+/** A connection that may be made: which session, for which sign-in, to which host. */
+export interface Admission {
+  kasmId: string;
+  sid?: string;
+  target: { host: string; port: number };
+}
+
+/** Why a ticket opens nothing, with the code the WebSocket is closed with. */
+export class Refusal extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Use up a ticket and look up where it leads. `kasmId`: the session the client asked for, if it named one. */
+export async function admit(raw: string, store: TunnelStore, kasmId?: string): Promise<Admission> {
   let ticket;
   try {
     ticket = verifyNativeTicket(raw);
   } catch (e) {
     log.warn({ kasmId, err: (e as Error).message }, 'Tunnel ticket rejected');
-    return refuse(4003, e instanceof AuthError ? e.message : 'Auth error');
+    throw new Refusal(4003, e instanceof AuthError ? e.message : 'Auth error');
   }
-  if (ticket.kasmId !== kasmId) {
-    log.warn({ kasmId, userId: ticket.sub }, 'Tunnel ticket is for another session');
-    return refuse(4003, 'Unauthorized');
+  const seen = { kasmId: kasmId ?? ticket.kasmId, userId: ticket.sub };
+  if (ticket.kasmId !== seen.kasmId) {
+    log.warn(seen, 'Tunnel ticket is for another session');
+    throw new Refusal(4003, 'Unauthorized');
   }
   if (!(await store.takeTicket(ticket.jti))) {
-    log.warn({ kasmId, userId: ticket.sub }, 'Tunnel ticket already used');
-    return refuse(4003, 'Ticket already used');
+    log.warn(seen, 'Tunnel ticket already used');
+    throw new Refusal(4003, 'Ticket already used');
   }
 
-  const session = await store.get(kasmId);
-  if (!session) return refuse(4004, 'Session not found or not yet ready');
+  const session = await store.get(ticket.kasmId);
+  if (!session) throw new Refusal(4004, 'Session not found or not yet ready');
   if (session.orgId !== ticket.orgId || session.userId !== ticket.sub) {
-    log.warn({ kasmId, userId: ticket.sub }, 'Tunnel ticket does not belong to the session owner');
-    return refuse(4003, 'Unauthorized');
+    log.warn(seen, 'Tunnel ticket does not belong to the session owner');
+    throw new Refusal(4003, 'Unauthorized');
   }
-  if (session.protocol !== 'RDP' || !session.internalHost) return refuse(4000, 'Not a Windows desktop');
-
-  // Whoever hung up in the meantime does not need a connection to the host.
-  if (ws.readyState !== ws.OPEN) return;
-  bridge(ws, { host: session.internalHost, port: session.internalPort ?? 3389 }, kasmId, ticket.sid, store);
+  if (session.protocol !== 'RDP' || !session.internalHost) throw new Refusal(4000, 'Not a Windows desktop');
+  return {
+    kasmId: ticket.kasmId,
+    sid: ticket.sid,
+    target: { host: session.internalHost, port: session.internalPort ?? 3389 },
+  };
 }
 
-function bridge(
-  ws: WebSocket,
-  target: { host: string; port: number },
-  kasmId: string,
-  sid: string | undefined,
+/** The client's end of a bridge: the app's WebSocket as it is, or a gateway channel on top of one. */
+export interface TunnelClient {
+  readonly readyState: number;
+  readonly OPEN: number;
+  readonly bufferedAmount: number;
+  pause(): void;
+  resume(): void;
+  ping(): void;
+  send(data: Buffer, options: { binary: true }, sent: () => void): void;
+  close(code: number, reason: string): void;
+  on(event: 'message', listener: (data: RawData, isBinary: boolean) => void): unknown;
+  on(event: 'close' | 'error', listener: () => void): unknown;
+}
+
+export function bridge(
+  ws: TunnelClient,
+  { kasmId, sid, target }: Admission,
   store: Pick<TunnelStore, 'holdSession' | 'markStreamOpen'>,
+  onConnected?: () => void,
 ): void {
   const socket = net.connect({ host: target.host, port: target.port });
   socket.setNoDelay(true);
@@ -123,6 +170,7 @@ function bridge(
     socket.setTimeout(0);
     socket.setKeepAlive(true, 30_000);
     log.info({ kasmId }, 'Tunnel open');
+    onConnected?.();
     ws.resume();
     timers.push(
       setInterval(() => {

@@ -219,6 +219,8 @@ services:
       start_period: 10s
     environment:
       PROXY_PORT: "4100"
+      # Remote Desktop clients with a downloaded .rdp file (router `rdgw` below).
+      PROXY_GATEWAY_PORT: "4101"
       REDIS_URL: redis://redis:6379
       ASHA_API_URL: http://api:4000
       # Must equal the API's JWT_ACCESS_SECRET — the proxy verifies the user's
@@ -255,6 +257,7 @@ services:
       - traefik.http.routers.proxy.tls=true
       - traefik.http.middlewares.proxy-strip.stripprefix.prefixes=/proxy
       - traefik.http.routers.proxy.middlewares=proxy-strip
+      - traefik.http.routers.proxy.service=proxy
       - traefik.http.services.proxy.loadbalancer.server.port=4100
       # Traefik polls each replica's /health and routes only to the healthy ones,
       # so a crashed or restarting proxy is skipped instead of black-holing the
@@ -262,6 +265,17 @@ services:
       - traefik.http.services.proxy.loadbalancer.healthcheck.path=/health
       - traefik.http.services.proxy.loadbalancer.healthcheck.interval=10s
       - traefik.http.services.proxy.loadbalancer.healthcheck.timeout=5s
+      # The Remote Desktop gateway. Clients insist on this path, and speak a
+      # method that needs a port of its own (apps/connection-proxy/src/gateway-server.ts).
+      - traefik.http.routers.rdgw.rule=(Host(`${ASHA_BASE_DOMAIN:-asha.local}`) || Host(`${ASHA_BASE_DOMAIN_ALT:-chista.local}`)) && PathPrefix(`/remoteDesktopGateway`)
+      - traefik.http.routers.rdgw.entrypoints=websecure
+      - traefik.http.routers.rdgw.tls=true
+      - traefik.http.routers.rdgw.service=rdgw
+      - traefik.http.services.rdgw.loadbalancer.server.port=4101
+      - traefik.http.services.rdgw.loadbalancer.healthcheck.path=/health
+      - traefik.http.services.rdgw.loadbalancer.healthcheck.port=4100
+      - traefik.http.services.rdgw.loadbalancer.healthcheck.interval=10s
+      - traefik.http.services.rdgw.loadbalancer.healthcheck.timeout=5s
     depends_on: [api, redis, guacd, guacd2]
     networks: [asha-core, asha-edge]
 

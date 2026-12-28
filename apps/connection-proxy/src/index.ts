@@ -2,7 +2,9 @@ import http from 'node:http';
 import { createLogger } from '@asha/logger';
 import { WebSocketServer } from 'ws';
 import { assertProductionSecrets, proxyEnv } from './env.js';
+import { createGatewayServer } from './gateway-server.js';
 import { driveConfig, sweepDrives } from './handlers/file-transfer.js';
+import { handleRdGateway } from './handlers/rd-gateway.js';
 import { handleTunnel } from './handlers/tunnel.js';
 import { handleUpgrade } from './proxy.js';
 import { SessionStore } from './session-store.js';
@@ -89,7 +91,11 @@ async function main(): Promise<void> {
   });
 
   await new Promise<void>((resolve) => httpServer.listen(proxyEnv.port, resolve));
-  log.info({ port: proxyEnv.port }, 'Listening');
+
+  // Every other Remote Desktop client: mstsc, the Windows App, FreeRDP.
+  const gateway = createGatewayServer((ws) => void handleRdGateway(ws, store));
+  await new Promise<void>((resolve) => gateway.server.listen(proxyEnv.gatewayPort, resolve));
+  log.info({ port: proxyEnv.port, gatewayPort: proxyEnv.gatewayPort }, 'Listening');
 
   // ASHA drives nobody has used for a while go; a live connection keeps its own
   // fresh (see touchDrive), so this never takes files from someone still there.
@@ -111,7 +117,7 @@ async function main(): Promise<void> {
     // Tell every live viewer this is a RESTART (1012), not a crash, so the
     // browser distinguishes it and auto-reconnects once the proxy is back —
     // important for the maintenance "restart terminal server" action.
-    for (const client of [...wss.clients, ...tunnels.clients]) {
+    for (const client of [...wss.clients, ...tunnels.clients, ...gateway.wss.clients]) {
       try {
         client.close(1012, 'Service restarting');
       } catch {
@@ -120,8 +126,10 @@ async function main(): Promise<void> {
     }
     wss.close();
     tunnels.close();
+    gateway.wss.close();
     store.quit();
     httpServer.close();
+    gateway.server.close();
   };
 
   process.on('SIGTERM', () => void shutdown());
