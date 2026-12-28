@@ -65,6 +65,7 @@
       "username": "Username",
       "password": "Password",
       "usernameOptional": "Username (optional)",
+      "usernameDomainHelp": "For a domain account, enter DOMAIN\\name. Remote Desktop clients need the domain.",
       "passwordOptional": "Password (optional)",
       "keyboardLayout": "Keyboard layout of this host",
       "keyboardLayoutUnset": "Not set (installation default)",

@@ -65,6 +65,7 @@
       "username": "نام کاربری",
       "password": "گذرواژه",
       "usernameOptional": "نام کاربری (اختیاری)",
+      "usernameDomainHelp": "برای حساب دامنه، نام را به شکل ⁦DOMAIN\\name⁩ وارد کنید. کلاینت‌های ریموت دسکتاپ به نام دامنه نیاز دارند.",
       "passwordOptional": "گذرواژه (اختیاری)",
       "keyboardLayout": "چیدمان صفحه‌کلید این میزبان",
       "keyboardLayoutUnset": "تنظیم‌نشده (پیش‌فرض نصب)",

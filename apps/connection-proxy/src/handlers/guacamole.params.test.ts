@@ -56,6 +56,17 @@ describe('resolveParam — what guacd is told about an RDP desktop', () => {
     expect(resolveParam('server-layout', SESSION)).toBe('');
   });
 
+  it.each([
+    ['CORP\\ada', 'ada', 'CORP'],
+    ['ada', 'ada', ''],
+    ['ada@corp.example', 'ada@corp.example', ''],
+  ])('signs %s in as an account and its domain', async (rdpUser, name, domain) => {
+    const { resolveParam } = await load();
+    const session = { ...SESSION, rdpUser } as SessionRecord;
+    expect(resolveParam('username', session)).toBe(name);
+    expect(resolveParam('domain', session)).toBe(domain);
+  });
+
   it('still sends the credentials and the host', async () => {
     const { resolveParam } = await load();
     expect(resolveParam('hostname', SESSION)).toBe('10.0.0.5');
