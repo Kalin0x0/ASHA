@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleDashed } from 'lucide-react';
+import { CircleDashed, type LucideIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useId, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -20,6 +20,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { ApiMonitoringReport, MonitoringRange } from '@/lib/api/endpoints';
+import type { sessionCapacity } from '@/lib/session-capacity';
 import { cn } from '@/lib/utils';
 
 /* Series colours resolve through the theme's tone variables, so every chart
@@ -28,6 +29,7 @@ import { cn } from '@/lib/utils';
 export const SERIES = {
   brand: 'var(--tone-brand-bright)',
   info: 'var(--tone-info-bright)',
+  sky: 'var(--metric-sky)',
   warn: 'var(--tone-warn-bright)',
   error: 'var(--tone-error-bright)',
   success: 'var(--tone-success-bright)',
@@ -176,34 +178,31 @@ export function Sparkline({ values, tone = 'brand', className }: { values: Array
 }
 
 export function KpiTile({
-  label,
-  value,
-  suffix,
-  tone = 'brand',
-  valueTone,
-  series,
+  icon: Icon, label, value, suffix, tone='brand', series, detail, detailValue, alert, target,
 }: {
-  label: string;
-  value: string;
-  suffix?: string;
-  tone?: Tone;
-  /** Colours the number itself, e.g. red while failures are above zero. */
-  valueTone?: Tone;
-  series?: Array<number | null>;
+  icon: LucideIcon; label: string; value: string; suffix?: string;
+  tone?: Tone; series?: Array<number | null>; detail: string; detailValue?: string;
+  alert?: 'error'|'warn'; target: () => void;
 }) {
   return (
-    <div className="glass-card flex min-w-0 flex-col justify-between gap-2 rounded-2xl px-4 py-3.5 animate-fade-up">
-      <p className="truncate text-[13px] font-medium text-muted-foreground">{label}</p>
-      <div className="flex items-end gap-3">
-        <p className="shrink-0 font-display text-[28px] font-semibold leading-none tnum" style={valueTone ? { color: SERIES[valueTone] } : undefined}>
+    <button type="button" data-tone={tone} className="kpi-tile" onClick={target}
+      style={{'--metric': SERIES[tone]} as React.CSSProperties}>
+      <span className="kpi-caption">
+        <span className="kpi-symbol"><Icon size={17} aria-hidden /></span>
+        {label}
+      </span>
+      <span className="kpi-figure">
+        <span className="font-display tnum" style={{color:alert==='warn' ? SERIES.warn : undefined}}>
           <bdi>{value}</bdi>
-          {suffix && <span className="ms-1 text-base font-medium text-muted-foreground">{suffix}</span>}
-        </p>
-        <div className="min-w-0 flex-1 pb-0.5" dir="ltr">
-          {series && <Sparkline values={series} tone={tone} />}
-        </div>
-      </div>
-    </div>
+          {suffix && <small className="ms-1 font-medium text-muted-foreground">{suffix}</small>}
+        </span>
+        {series && <span className="min-w-0 flex-1" dir="ltr"><Sparkline values={series} tone={tone} /></span>}
+      </span>
+      <span className="kpi-detail">
+        {detail}
+        <strong className="tnum" style={{color:alert ? SERIES[alert] : undefined}}>{detailValue}</strong>
+      </span>
+    </button>
   );
 }
 
@@ -224,7 +223,7 @@ export function ActivityChart({ report, height = 232 }: { report: ApiMonitoringR
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 4, left: -8, bottom: 0 }} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-          <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length)} />
+          <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} minTickGap={18} interval="preserveStartEnd" />
           <YAxis
             tickFormatter={num}
             tick={TICK}
@@ -240,8 +239,8 @@ export function ActivityChart({ report, height = 232 }: { report: ApiMonitoringR
             labelFormatter={(v) => fmt.tip(String(v))}
             formatter={(v, name) => [num(Number(v)), name === 'ok' ? t('legend.succeeded') : t('legend.failed')]}
           />
-          <Bar dataKey="ok" stackId="a" fill={SERIES.brand} isAnimationActive={!still} animationDuration={500} />
-          <Bar dataKey="failed" stackId="a" fill={SERIES.error} radius={[3, 3, 0, 0]} isAnimationActive={!still} animationDuration={500} />
+          <Bar dataKey="ok" stackId="a" maxBarSize={24} radius={[4,4,0,0]} fill={SERIES.success} isAnimationActive={!still} animationDuration={500} />
+          <Bar dataKey="failed" stackId="a" maxBarSize={24} fill={SERIES.error} radius={[3, 3, 0, 0]} isAnimationActive={!still} animationDuration={500} />
         </BarChart>
       </ResponsiveContainer>
     </ChartFrame>
@@ -276,13 +275,13 @@ export function ResourceChart({ report, height = 232 }: { report: ApiMonitoringR
           <defs>
             {lines.map(([k, color]) => (
               <linearGradient key={k} id={`res-${k}-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity={0.14} />
+                <stop offset="0%" stopColor={color} stopOpacity={0.24} />
                 <stop offset="100%" stopColor={color} stopOpacity={0} />
               </linearGradient>
             ))}
           </defs>
           <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-          <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} interval={tickGap(data.length)} />
+          <XAxis dataKey="t" tickFormatter={fmt.axis} tick={TICK} axisLine={false} tickLine={false} minTickGap={18} interval="preserveStartEnd" />
           <YAxis domain={[0, 100]} ticks={[0, 20, 40, 60, 80, 100]} tickFormatter={pct} tick={TICK} axisLine={false} tickLine={false} width={42} />
           <Tooltip
             {...TOOLTIP}
@@ -538,7 +537,7 @@ export function FailureBars({ failures }: { failures: NonNullable<ApiMonitoringR
     <ul className="flex flex-col gap-3.5">
       {failures.slice(0, 6).map((f) => (
         <li key={f.reason} className="flex items-center gap-3 text-[13px]">
-          <span className="w-32 shrink-0 truncate text-foreground/90">
+          <span className="w-32 shrink-0 break-words text-foreground/90">
             {t.has(`failures.${f.reason}`) ? t(`failures.${f.reason}`) : f.reason}
           </span>
           <div className="h-3 flex-1 overflow-hidden rounded-sm bg-[var(--muted)]">
@@ -555,15 +554,9 @@ export function FailureBars({ failures }: { failures: NonNullable<ApiMonitoringR
 }
 
 // ── Free session slots: headroom for new sessions on each online agent ───────
-export function SlotBars({ agents }: { agents: ApiMonitoringReport['agents'] }) {
+export function SlotBars({rows, free, capacity}:ReturnType<typeof sessionCapacity>) {
   const t = useTranslations('dashboard.monitoring');
-  const rows = agents
-    .filter((a) => a.status === 'ONLINE' && a.capacity > 0)
-    .map((a) => ({ id: a.id, hostname: a.hostname, capacity: a.capacity, free: Math.max(0, a.capacity - a.used) }))
-    .sort((x, y) => y.free - x.free);
   if (rows.length === 0) return <ChartEmpty height={176}>{t('empty.slots')}</ChartEmpty>;
-  const free = rows.reduce((n, r) => n + r.free, 0);
-  const capacity = rows.reduce((n, r) => n + r.capacity, 0);
   return (
     <div className="flex flex-col gap-3.5">
       <p className="text-[13px] font-medium tnum text-foreground">{t('cards.slots.total', { free, capacity })}</p>
@@ -573,7 +566,7 @@ export function SlotBars({ agents }: { agents: ApiMonitoringReport['agents'] }) 
           const tight = r.free / r.capacity <= 0.2;
           return (
             <li key={r.id} className="flex items-center gap-3 text-[13px]">
-              <span className="w-32 shrink-0 truncate text-foreground/90" dir="ltr">
+              <span className="w-32 shrink-0 break-words text-foreground/90" dir="ltr">
                 {r.hostname}
               </span>
               <div
@@ -640,7 +633,7 @@ export function EndingBars({ endings }: { endings: ApiMonitoringReport['endings'
     <ul className="flex flex-col gap-3.5">
       {endings.slice(0, 6).map((e) => (
         <li key={e.reason} className="flex items-center gap-3 text-[13px]">
-          <span className="w-32 shrink-0 truncate text-foreground/90">{label(e.reason)}</span>
+          <span className="w-32 shrink-0 break-words text-foreground/90">{label(e.reason)}</span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--muted)]">
             <div
               className="h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"

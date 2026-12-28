@@ -11,7 +11,8 @@ import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/api/auth-context';
 import { useAppsDialog } from '@/lib/apps-store';
-import { adminToolGroups, canAccessAdmin } from '@/lib/nav';
+import { isLive } from '@/lib/api/mode';
+import { adminToolGroups, canAccessAdmin, landingPage } from '@/lib/nav';
 import { useProfileDialog } from '@/lib/profile-store';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
 import { useThumbnails } from '@/lib/thumbnail-store';
@@ -45,9 +46,9 @@ export function StartMenu({
   const tNav = useTranslations('shell.nav');
   const tApps = useTranslations('pwa.apps');
   const { user, logout } = useAuth();
-  const canAdmin = canAccessAdmin(user?.permissions, user?.isSystemAdmin ?? false);
+  const canAdmin = canAccessAdmin(user?.permissions, !isLive || !!user?.isSystemAdmin);
   const adminGroups = useMemo(
-    () => adminToolGroups(user?.permissions, user?.isSystemAdmin ?? false),
+    () => adminToolGroups(user?.permissions, !isLive || !!user?.isSystemAdmin),
     [user?.permissions, user?.isSystemAdmin],
   );
   const router = useRouter();
@@ -55,11 +56,13 @@ export function StartMenu({
   const openApps = useAppsDialog((s) => s.openApps);
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
+  const [toolsOnly, setToolsOnly] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
+    setToolsOnly(false);
     const id = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(id);
   }, [open]);
@@ -93,6 +96,17 @@ export function StartMenu({
     );
   }, [pinned, query]);
 
+  const needle = query.trim().toLowerCase();
+  const matches = adminGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        [tNav('items.' + item.key), tNav('groups.' + group.key)].some((label) =>
+          label.toLowerCase().includes(needle),
+        ),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
   const onTogglePin = (ws: Workspace) => {
     const wasFav = favorites.isFavorite(ws.id);
     favorites.toggle(ws.id);
@@ -135,8 +149,12 @@ export function StartMenu({
             onClick={(e) => e.stopPropagation()}
             className="absolute bottom-[4.5rem] left-1/2 w-[min(640px,92vw)] -translate-x-1/2"
           >
-            <LiquidGlass radius="rounded-2xl" tint="var(--glass-tint-strong)" className="border border-white/12">
-              <div className="flex max-h-[min(72vh,640px)] flex-col p-5">
+            <LiquidGlass
+              radius="rounded-2xl"
+              tint="color-mix(in srgb,var(--surface-1) 92%,transparent)"
+              className="border border-white/12"
+            >
+              <div className="desktop-start flex max-h-[min(78vh,700px)] flex-col p-5">
                 {/* Search */}
                 <div className="relative">
                   <Search
@@ -160,56 +178,94 @@ export function StartMenu({
                   />
                 </div>
 
-                <div className="mt-4 min-h-0 flex-1 overflow-y-auto pe-1 [scrollbar-width:thin]">
-                  {/* Pinned */}
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {t('desktop.start.pinned')}
-                    </h2>
+                {canAdmin && adminGroups.length > 0 && (
+                  <div className="start-switch">
+                    <button
+                      type="button"
+                      aria-pressed={!toolsOnly}
+                      onClick={() => setToolsOnly(false)}
+                    >
+                      {t('launcher.allWorkspaces')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={toolsOnly}
+                      onClick={() => setToolsOnly(true)}
+                    >
+                      <ShieldCheck size={15} />
+                      {t('adminTools.title')}
+                    </button>
                   </div>
-                  {filtered.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-muted-foreground">{t('launcher.noResults')}</p>
-                  ) : (
-                    <div className="grid grid-cols-4 gap-1 sm:grid-cols-6">
-                      {filtered.map((ws) => (
-                        <StartTile
-                          key={ws.id}
-                          workspace={ws}
-                          launching={launchingId === ws.id}
-                          favorite={favorites.ids.includes(ws.id)}
-                          onLaunch={() => onLaunch(ws.id)}
-                          onTogglePin={() => onTogglePin(ws)}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Recommended — the user's open sessions */}
-                  {!query && sessions.length > 0 && (
-                    <div className="mt-5">
-                      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        {t('desktop.start.recommended')}
-                      </h2>
-                      <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                        {sessions.slice(0, 6).map((s) => (
-                          <RecommendedItem key={s.id} session={s} workspaces={workspaces} onOpen={() => onOpenSession(s)} />
-                        ))}
+                )}
+                <div
+                  key={String(toolsOnly) + query}
+                  className="mt-4 min-h-0 flex-1 overflow-y-auto pe-1 [scrollbar-width:thin]"
+                >
+                  {!toolsOnly && (!needle || filtered.length > 0) && (
+                    <>
+                      {/* Pinned */}
+                      <div className="mb-2 flex items-center justify-between">
+                        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {t('launcher.allWorkspaces')} · {filtered.length}
+                        </h2>
                       </div>
-                    </div>
-                  )}
+                      {filtered.length === 0 ? (
+                        <p className="py-8 text-center text-sm text-muted-foreground">
+                          {t('launcher.noResults')}
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-4 gap-1 sm:grid-cols-6">
+                          {filtered.map((ws) => (
+                            <StartTile
+                              key={ws.id}
+                              workspace={ws}
+                              launching={launchingId === ws.id}
+                              favorite={favorites.ids.includes(ws.id)}
+                              onLaunch={() => onLaunch(ws.id)}
+                              onTogglePin={() => onTogglePin(ws)}
+                            />
+                          ))}
+                        </div>
+                      )}
 
+                      {/* Recommended — the user's open sessions */}
+                      {!query && sessions.length > 0 && (
+                        <div className="mt-5">
+                          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            {t('desktop.start.recommended')}
+                          </h2>
+                          <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                            {sessions.slice(0, 6).map((s) => (
+                              <RecommendedItem
+                                key={s.id}
+                                session={s}
+                                workspaces={workspaces}
+                                onOpen={() => onOpenSession(s)}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {((toolsOnly && !matches.length) ||
+                    (!toolsOnly && needle && !filtered.length && !matches.length)) && (
+                    <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+                      {t('launcher.noResults')}
+                    </p>
+                  )}
                   {/* Admin tools — the admin areas this role can open, in their
                       sidebar groups (the Windows shell has no sidebar to carry
                       the nav). Same grouped set as the launcher shelf. */}
-                  {!query && canAdmin && adminGroups.length > 0 && (
+                  {(toolsOnly || needle) && canAdmin && matches.length > 0 && (
                     <div className="mt-5">
                       <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         <ShieldCheck className="size-3.5 text-gold-300" aria-hidden />
                         {t('adminTools.title')}
                       </h2>
                       <div className="space-y-4">
-                        {adminGroups.map((group) => (
-                          <div key={group.key}>
+                        {matches.map((group) => (
+                          <div key={group.key} data-area={group.key}>
                             <h3 className="mb-1.5 ps-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                               {tNav(`groups.${group.key}`)}
                             </h3>
@@ -226,7 +282,7 @@ export function StartMenu({
                                     }}
                                     className="group flex flex-col items-center gap-1.5 rounded-xl p-2 outline-none transition-colors hover:bg-white/8 ring-gold-focus"
                                   >
-                                    <span className="grid size-12 place-items-center rounded-2xl border border-white/12 bg-white/8 text-gold-300 transition-colors group-hover:border-gold-500/40 group-hover:bg-gold-500/10">
+                                    <span className="start-symbol grid size-12 place-items-center rounded-2xl border border-white/12 bg-white/8 text-gold-300 transition-colors group-hover:border-gold-500/40 group-hover:bg-gold-500/10">
                                       <Icon className="size-5" aria-hidden />
                                     </span>
                                     <span className="line-clamp-2 w-full text-center text-[11px] font-medium leading-tight text-foreground/90">
@@ -275,7 +331,11 @@ export function StartMenu({
                     {canAdmin && (
                       <button
                         type="button"
-                        onClick={() => router.push('/dashboard')}
+                        onClick={() =>
+                          router.push(
+                            landingPage(user?.permissions, !isLive || !!user?.isSystemAdmin),
+                          )
+                        }
                         aria-label={t('header.admin')}
                         title={t('header.admin')}
                         className="flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-white/10 hover:text-foreground ring-gold-focus"
@@ -357,7 +417,13 @@ function StartTile({
           favorite ? 'opacity-100' : 'opacity-70',
         )}
       >
-        <Star className={cn('size-3', favorite ? 'fill-gold-400 text-gold-300' : 'text-muted-foreground')} aria-hidden />
+        <Star
+          className={cn(
+            'size-3',
+            favorite ? 'fill-gold-400 text-gold-300' : 'text-muted-foreground',
+          )}
+          aria-hidden
+        />
       </button>
     </div>
   );
@@ -395,7 +461,12 @@ function RecommendedItem({
       <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-anthracite-900">
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumb.dataUrl} alt="" aria-hidden className={cn('size-full object-cover', paused && 'grayscale')} />
+          <img
+            src={thumb.dataUrl}
+            alt=""
+            aria-hidden
+            className={cn('size-full object-cover', paused && 'grayscale')}
+          />
         ) : (
           <AppIcon
             name={s.workspaceName}
@@ -411,7 +482,10 @@ function RecommendedItem({
         <span className="block truncate text-[13px] font-medium">{s.workspaceName}</span>
         <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <span
-            className={cn('size-1.5 rounded-full', running ? 'bg-success' : paused ? 'bg-muted-foreground' : 'bg-warning')}
+            className={cn(
+              'size-1.5 rounded-full',
+              running ? 'bg-success' : paused ? 'bg-muted-foreground' : 'bg-warning',
+            )}
             aria-hidden
           />
           {label}

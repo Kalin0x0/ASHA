@@ -7,7 +7,7 @@ import { LanguageSwitcher } from '@/components/composite/language-switcher';
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative min-h-screen overflow-hidden">
+    <div className="auth-flow relative min-h-screen overflow-hidden">
       <div className="absolute end-4 top-4 z-30">
         <LanguageSwitcher />
       </div>

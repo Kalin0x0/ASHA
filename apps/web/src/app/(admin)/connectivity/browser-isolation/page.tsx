@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import {LoadNotice,type LoadState} from '@/components/audit-ui';
 import {useQuery} from '@tanstack/react-query';
 import {getEgressGateways} from '@/lib/api/endpoints';
@@ -121,6 +122,7 @@ export default function BrowserIsolationPage() {
         <StatCard label={tc('labels.enabled')} value={configs.filter((c) => c.enabled).length} icon={ShieldHalf} />
       </div>
 
+      <ManagementPanels labels={[t('browserIsolation.profilesTitle'), t('browserIsolation.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('browserIsolation.profilesTitle')}</h2>
@@ -155,7 +157,7 @@ export default function BrowserIsolationPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="risky-web" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="risky-web" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('browserIsolation.form.forwardProxy')}</Label>
@@ -167,6 +169,7 @@ export default function BrowserIsolationPage() {
           {t('browserIsolation.addButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

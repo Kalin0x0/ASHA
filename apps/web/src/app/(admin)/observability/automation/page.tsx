@@ -109,13 +109,14 @@ export default function AutomationPage() {
         ) : (
           <div tabIndex={0} className="overflow-x-auto">
             <table className="compact-rows compact-53 w-full text-sm">
+              <caption className="sr-only">{t('page.title')}</caption>
               <thead>
                 <tr className="table-head">
-                  <th className="px-5 py-3 text-start font-medium">{t('table.task')}</th>
-                  <th className="hidden px-5 py-3 text-start font-medium md:table-cell">{t('table.schedule')}</th>
-                  <th className="hidden px-5 py-3 text-start font-medium lg:table-cell">{t('table.lastRun')}</th>
-                  <th className="hidden px-5 py-3 text-start font-medium lg:table-cell">{t('table.nextRun')}</th>
-                  <th className="px-5 py-3 text-end font-medium">{t('table.actions')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.task')}</th>
+                  <th scope="col" className="hidden px-5 py-3 text-start font-medium md:table-cell">{t('table.schedule')}</th>
+                  <th scope="col" className="hidden px-5 py-3 text-start font-medium lg:table-cell">{t('table.lastRun')}</th>
+                  <th scope="col" className="hidden px-5 py-3 text-start font-medium lg:table-cell">{t('table.nextRun')}</th>
+                  <th scope="col" className="px-5 py-3 text-end font-medium">{t('table.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -216,7 +217,7 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
             />
             <span className="min-w-0">
               <span className="flex items-center gap-2">
-                <span className="truncate font-medium text-foreground">{task.name}</span>
+                <span className="[overflow-wrap:anywhere] font-medium text-foreground">{task.name}</span>
                 {!task.enabled && (
                   <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                     {t('status.disabled')}
@@ -227,7 +228,7 @@ function TaskRow({ task, onEdit }: { task: MaintenanceTaskRow; onEdit: () => voi
                 <Badge variant={isCleanup ? 'info' : 'warning'} className="px-1.5 py-0">
                   {t(`categories.${isCleanup ? 'CLEANUP' : 'RESTART'}`)}
                 </Badge>
-                <span className="truncate">{t(`types.${task.type}.label`)}</span>
+                <span className="[overflow-wrap:anywhere]">{t(`types.${task.type}.label`)}</span>
               </span>
             </span>
           </button>

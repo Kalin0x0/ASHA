@@ -1,5 +1,7 @@
 import { RouteTitle } from '@/components/route-title';
 import './globals.css';
+import './interface.css';
+import './horizon.css';
 import '@fontsource-variable/vazirmatn';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';

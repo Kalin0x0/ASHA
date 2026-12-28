@@ -73,7 +73,7 @@ export default function UpdatesPage() {
     })).filter((g) => g.items.length > 0);
 
     return (
-      <details key={release.version} open={isLatest} className="rounded-xl border border-border bg-card p-5">
+      <details key={release.version} open={isLatest} className="release-note rounded-xl border border-border bg-card p-5">
         <summary className="cursor-pointer">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Badge variant={isLatest ? 'gold' : 'outline'} className="text-sm">

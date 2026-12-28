@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dockWorkspaces } from './favorites-store';
+import { dockWorkspaces, reorderVisible } from './favorites-store';
 import type { Workspace } from './types';
 
 const KEY = 'asha-favorites';
 
-const ws = (id: string, friendlyName: string, enabled = true) => ({ id, friendlyName, enabled }) as Workspace;
+const ws = (id: string, friendlyName: string, enabled = true) =>
+  ({ id, friendlyName, enabled }) as Workspace;
 const all = [ws('z', 'Zed'), ws('b', 'Blender'), ws('f', 'Firefox'), ws('g', 'GIMP', false)];
 const shown = (ids: string[], chosen: boolean, running: string[] = []) =>
   dockWorkspaces(all, { ids, chosen }, new Set(running)).map((w) => w.id);
@@ -82,4 +83,8 @@ describe('favorites across tabs', () => {
     (await openTab()).getState().toggle('z');
     expect((await openTab()).getState()).toMatchObject({ ids: [], chosen: true });
   });
+});
+
+it('leaves favorites outside the current search in place', () => {
+  expect(reorderVisible(['a', 'b', 'c', 'd'], ['d', 'b'])).toEqual(['a', 'd', 'c', 'b']);
 });

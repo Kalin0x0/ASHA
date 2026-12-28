@@ -11,7 +11,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-4 py-16 text-center', className)}>
+    <div className={cn('asha-empty flex flex-col items-center justify-center gap-3 px-4 py-12 text-center', className)}>
       <div className="flex size-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-2)] shadow-[var(--shadow-close)]">
         <Icon className="size-7 text-muted-foreground" aria-hidden />
       </div>

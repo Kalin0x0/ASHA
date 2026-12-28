@@ -474,11 +474,11 @@ function RegistriesPanel({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1">
             <label className="text-xs text-muted-foreground">{tc('labels.name')}</label>
-            <Input placeholder={t('form.namePlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder={t('form.namePlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} />
           </div>
           <div className="flex-[2]">
             <label className="text-xs text-muted-foreground">{t('form.urlLabel')}</label>
-            <Input dir="ltr" placeholder="https://registry.example.com/index.json" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
+            <Input aria-label={t('form.urlLabel')} dir="ltr" placeholder="https://registry.example.com/index.json" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
           </div>
           <Button size="sm" onClick={onAdd} disabled={adding || !newName.trim() || !newUrl.trim()}>
             {adding ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}

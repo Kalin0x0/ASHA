@@ -22,7 +22,7 @@ export function AuthScreen({
           <AshaLockup className="h-9" />
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-[400px]">{children}</div>
+          <div className="auth-panel w-full max-w-[440px]">{children}</div>
         </div>
       </main>
     </div>

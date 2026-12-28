@@ -173,7 +173,7 @@ export default function TariffsPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="text-xs text-muted-foreground">{t('tariffs.fields.name')}</label>
-            <Input
+            <Input aria-label={t('tariffs.fields.name')}
               value={draft.name}
               placeholder={t('tariffs.fields.namePlaceholder')}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -330,7 +330,7 @@ function NumField({
   return (
     <div>
       <label className="text-xs text-muted-foreground">{label}</label>
-      <Input
+      <Input aria-label={label}
         type="number"
         min={1}
         value={value ?? ''}
@@ -410,7 +410,7 @@ function AssignPanel({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <div>
           <label className="text-xs text-muted-foreground">{t('tariffs.assign.plan')}</label>
-          <select
+          <select aria-label={t('tariffs.assign.plan')}
             className={selectClass}
             value={tariffId}
             disabled={disabled}
@@ -449,7 +449,7 @@ function AssignPanel({
         </div>
         <div>
           <label className="text-xs text-muted-foreground">{t(`tariffs.assign.${subjectType}`)}</label>
-          <select
+          <select aria-label={t(`tariffs.assign.${subjectType}`)}
             className={selectClass}
             value={subjectId}
             disabled={disabled}

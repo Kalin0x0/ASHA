@@ -39,7 +39,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <DirectionProvider dir={localeDir(locale)}>
-      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <PwaProvider>

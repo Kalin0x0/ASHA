@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cloud, Loader2, PlugZap, Plus, Server, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -244,6 +245,7 @@ export default function VMProvidersPage() {
         <StatCard label={t('vmProviders.stats.drivers')} value={IMPLEMENTED.length} icon={Server} />
       </div>
 
+      <ManagementPanels labels={[t('vmProviders.configuredProviders'), t('vmProviders.addProvider')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('vmProviders.configuredProviders')}</h2>
@@ -305,7 +307,7 @@ export default function VMProvidersPage() {
 
         <div>
           <Label>{t('vmProviders.form.displayName')}</Label>
-          <Input placeholder={t('vmProviders.form.namePlaceholder', { kind: t(`vmProviders.kinds.${kind}`) })} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label={t('vmProviders.form.displayName')} placeholder={t('vmProviders.form.namePlaceholder', { kind: t(`vmProviders.kinds.${kind}`) })} value={name} onChange={(e) => setName(e.target.value)} />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -345,6 +347,7 @@ export default function VMProvidersPage() {
           {t('vmProviders.addProvider')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

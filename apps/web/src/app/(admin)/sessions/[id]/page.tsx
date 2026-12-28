@@ -169,14 +169,14 @@ export default function SessionDetailPage() {
         <ArrowLeft className="size-4 rtl:rotate-180" /> {t('detail.breadcrumb')}
       </button>
 
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="session-heading flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center gap-3">
           <Monogram name={session.workspaceName} className="size-12" />
           <div>
             <h1 className="font-display text-2xl font-medium">{session.workspaceName}</h1>
-            <div className="mt-0.5 flex items-center gap-3">
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <SessionStatusPill status={session.status} />
-              <span className="font-mono text-xs text-muted-foreground">{session.kasmId}</span>
+              <span className="break-all font-mono text-xs text-muted-foreground" dir="ltr">{session.kasmId}</span>
             </div>
           </div>
         </div>

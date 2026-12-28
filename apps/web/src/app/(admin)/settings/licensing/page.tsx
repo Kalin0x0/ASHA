@@ -154,7 +154,7 @@ export default function LicensingPage() {
           </div>
         </div>
 
-        <p className="rounded border border-border p-3 text-sm">
+        <p className="code-preview text-sm tnum" role="status">
           {ux('preview')} · {t(`licensing.types.${type}`)}
           <br />
           {t('licensing.stats.concurrentInUse')} {usage?.usedConcurrent ?? '—'} / {concurrent} ·{' '}

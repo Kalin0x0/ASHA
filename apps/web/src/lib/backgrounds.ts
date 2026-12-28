@@ -22,9 +22,10 @@ export interface BackgroundPreset {
   grid: boolean;
 }
 
-export const DEFAULT_BACKGROUND_ID = 'woods';
+export const DEFAULT_BACKGROUND_ID = 'horizon';
 
 export const BACKGROUNDS: readonly BackgroundPreset[] = [
+  { id: 'horizon', src: '/backgrounds/horizon.webp', grid: false },
   // ── Nature photos (bundled) ────────────────────────────────────────────────
   { id: 'woods', src: '/backgrounds/nature-forest.jpg', grid: false },
   { id: 'lake', src: '/backgrounds/nature-lake.jpg', grid: false },

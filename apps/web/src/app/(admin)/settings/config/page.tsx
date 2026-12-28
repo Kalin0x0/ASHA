@@ -131,7 +131,7 @@ export default function ConfigPage() {
             <h2 className="font-display text-lg font-medium">{t('config.import')}</h2>
           </div>
           <p className="text-sm text-muted-foreground">{t('config.importHint')}</p>
-          {diff && <div role="status"><b>{diff.length?ux('fragments'):ux('noChanges')} · {diff.length}</b><pre dir="ltr" className="max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">{diff.join('\n')}</pre>
+          {diff && <div className="code-preview text-sm" role="status"><b>{diff.length?ux('fragments'):ux('noChanges')} · {diff.length}</b><pre dir="ltr" className="max-h-64 overflow-auto whitespace-pre-wrap break-all text-xs">{diff.join('\n')}</pre>
           <Button size="sm" variant="ghost" onClick={()=>setDiff(undefined)}>{ux('cancel')}</Button></div>}
           <input
             type="file"
@@ -154,7 +154,7 @@ export default function ConfigPage() {
           <FileJson className="size-5 text-gold-300" />
           <h2 className="font-display text-lg font-medium">{t('config.payload')}</h2>
         </div>
-        <textarea
+        <textarea dir="ltr" spellCheck={false}
           aria-label={t('config.payload')} disabled={importing} value={payload}
           onChange={(e) => setPayload(e.target.value)}
           rows={16}

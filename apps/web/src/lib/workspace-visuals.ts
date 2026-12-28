@@ -4,7 +4,7 @@ import {
   Code2,
   Globe,
   type LucideIcon,
-  Monitor,
+  MessagesSquare, Monitor, MonitorSmartphone,
   Palette,
   ShieldHalf,
 } from 'lucide-react';
@@ -25,12 +25,15 @@ export interface CategoryVisual {
 }
 
 const CATEGORY_VISUALS: Record<string, CategoryVisual> = {
-  Browsers: { Icon: Globe, accent: '#6a8fc4' },
-  Development: { Icon: Code2, accent: '#5fb88f' },
-  Security: { Icon: ShieldHalf, accent: '#d2685f' },
-  Creative: { Icon: Palette, accent: '#b07fc4' },
+  Browsers: { Icon: Globe, accent: '#45b6ff' },
+  Communication: { Icon: MessagesSquare, accent: '#f68fb2' },
+  Programming: { Icon: Code2, accent: '#38d6bb' },
+  'Remote Desktop': { Icon: MonitorSmartphone, accent: '#f5ad5f' },
+  Development: { Icon: Code2, accent: '#39d5ae' },
+  Security: { Icon: ShieldHalf, accent: '#ff9176' },
+  Creative: { Icon: Palette, accent: '#e28ffc' },
   Productivity: { Icon: Briefcase, accent: '#3dd6c6' },
-  Desktops: { Icon: Monitor, accent: '#7c83d4' },
+  Desktops: { Icon: Monitor, accent: '#977fff' },
 };
 
 const FALLBACK: CategoryVisual = { Icon: AppWindow, accent: '#9068ed' };

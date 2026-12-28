@@ -1,4 +1,5 @@
 'use client';
+import { Cast as LinkIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
@@ -32,7 +33,9 @@ export default function CastPage() {
       if (fresh.isError || !fresh.data?.available || !fresh.data.workspaceId) return;
       // Normal session creation performs the user's workspace and launch policy checks.
       const session = await createSession(fresh.data.workspaceId);
-      router.push(fresh.data.type === 'CONTAINER' ? '/session/' + session.id : '/connect/' + session.kasmId);
+      router.push(
+        fresh.data.type === 'CONTAINER' ? '/session/' + session.id : '/connect/' + session.kasmId,
+      );
     } catch (e) {
       toast.error(e instanceof ApiError && e.status === 403 ? ux('denied') : ux('saveFailed'));
     } finally {
@@ -40,34 +43,44 @@ export default function CastPage() {
     }
   }
   return (
-    <main className="mx-auto my-16 max-w-lg space-y-5 rounded-xl border border-border bg-card p-6">
-      {user && <ObservationDisclosureGate />}
-      <h1 className="break-words font-display text-2xl">{target.data?.name || 'ASHA · Casting'}</h1>
-      <p>{ux('castHint')}</p>
-      {target.isError ? (
-        <Notice retry={() => void target.refetch()}>
-          {target.error instanceof ApiError && target.error.status === 410
-            ? ux('castDisabled')
-            : target.error instanceof ApiError && target.error.status < 500
-              ? ux('denied')
-              : ux('failed')}
-        </Notice>
-      ) : !user ? (
-        <Link className="block underline" href={'/login?next=' + encodeURIComponent('/cast/' + key)}>
-          {ux('signIn')}
+    <main className="status-page">
+      <div className="public-panel space-y-4">
+        <span className="public-glyph">
+          <LinkIcon size={24} aria-hidden />
+        </span>
+        {user && <ObservationDisclosureGate />}
+        <h1 className="break-words font-display text-2xl">
+          {target.data?.name || 'ASHA · Casting'}
+        </h1>
+        <p>{ux('castHint')}</p>
+        {target.isError ? (
+          <Notice retry={() => void target.refetch()}>
+            {target.error instanceof ApiError && target.error.status === 410
+              ? ux('castDisabled')
+              : target.error instanceof ApiError && target.error.status < 500
+                ? ux('denied')
+                : ux('failed')}
+          </Notice>
+        ) : !user ? (
+          <Link
+            className="block underline"
+            href={'/login?next=' + encodeURIComponent('/cast/' + key)}
+          >
+            {ux('signIn')}
+          </Link>
+        ) : target.isPending ? (
+          <Notice>{ux('loading')}</Notice>
+        ) : !target.data.available ? (
+          <Notice retry={() => void target.refetch()}>{ux('full')}</Notice>
+        ) : (
+          <Button disabled={busy} onClick={() => void launch()}>
+            {busy ? ux('loading') : ux('launch')}
+          </Button>
+        )}
+        <Link className="block underline" href="/">
+          {ux('return')}
         </Link>
-      ) : target.isPending ? (
-        <Notice>{ux('loading')}</Notice>
-      ) : !target.data.available ? (
-        <Notice retry={() => void target.refetch()}>{ux('full')}</Notice>
-      ) : (
-        <Button disabled={busy} onClick={() => void launch()}>
-          {busy ? ux('loading') : ux('launch')}
-        </Button>
-      )}
-      <Link className="block underline" href="/">
-        {ux('return')}
-      </Link>
+      </div>
     </main>
   );
 }

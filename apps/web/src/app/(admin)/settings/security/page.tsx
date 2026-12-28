@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import {useAuth} from '@/lib/api/auth-context';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { startRegistration } from '@simplewebauthn/browser';
@@ -110,6 +111,7 @@ export default function SecurityPage() {
         <StatCard label={t('security.stats.method')} value={1} icon={KeyRound} format={() => 'WebAuthn'} />
       </div>
 
+      <ManagementPanels labels={[t('security.yourPasskeys'), t('security.addPasskey')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('security.yourPasskeys')}</h2>
@@ -143,7 +145,7 @@ export default function SecurityPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <Label>{t('security.fields.deviceName')}</Label>
-            <Input placeholder={t('security.placeholders.deviceName')} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
+            <Input aria-label={t('security.fields.deviceName')} placeholder={t('security.placeholders.deviceName')} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
           </div>
           <Button size="sm" onClick={() => void onEnroll()} disabled={!isLive || enrolling}>
             {enrolling ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
@@ -151,6 +153,7 @@ export default function SecurityPage() {
           </Button>
         </div>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

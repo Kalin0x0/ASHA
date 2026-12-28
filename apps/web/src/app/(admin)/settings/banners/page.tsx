@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import {useGroups,useWorkspaces,useUsers} from '@/lib/hooks';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Flag, Loader2, Plus, Trash2 } from 'lucide-react';
@@ -134,6 +135,7 @@ export default function BannersPage() {
         <StatCard label={t('banners.stats.withWatermark')} value={banners.filter((b) => b.watermarkText).length} icon={Flag} />
       </div>
 
+      <ManagementPanels labels={[t('banners.configured'), t('banners.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('banners.configured')}</h2>
@@ -173,7 +175,7 @@ export default function BannersPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('banners.fields.scope')}</Label>
-            <select
+            <select aria-label={t('banners.fields.scope')}
               value={scope}
               onChange={(e) => {setScope(e.target.value as (typeof SCOPES)[number]);setRefId('')}}
               className="native-select w-full"
@@ -191,22 +193,22 @@ export default function BannersPage() {
           </div>
           <div>
             <Label>{t('banners.fields.bannerText')}</Label>
-            <Input placeholder={t('banners.placeholders.bannerText')} value={bannerText} onChange={(e) => setBannerText(e.target.value)} />
+            <Input aria-label={t('banners.fields.bannerText')} placeholder={t('banners.placeholders.bannerText')} value={bannerText} onChange={(e) => setBannerText(e.target.value)} />
           </div>
           <div>
             <Label>{t('banners.fields.bannerColor')}</Label>
             <div className="flex items-center gap-2">
-              <input type="color" value={bannerColor} onChange={(e) => setBannerColor(e.target.value)} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
-              <Input value={bannerColor} onChange={(e) => setBannerColor(e.target.value)} />
+              <input aria-label={t('banners.fields.bannerColor')} type="color" value={bannerColor} onChange={(e) => setBannerColor(e.target.value)} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
+              <Input aria-label={t('banners.fields.bannerColor')} value={bannerColor} onChange={(e) => setBannerColor(e.target.value)} />
             </div>
           </div>
           <div>
             <Label>{t('banners.fields.watermarkText')}</Label>
-            <Input placeholder="{{user.email}}" value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
+            <Input aria-label={t('banners.fields.watermarkText')} placeholder="{{user.email}}" value={watermarkText} onChange={(e) => setWatermarkText(e.target.value)} />
           </div>
           <div>
             <Label>{t('banners.fields.watermarkOpacity', { percent: Math.round(opacity * 100) })}</Label>
-            <input
+            <input aria-label={t('banners.fields.watermarkOpacity', { percent: Math.round(opacity * 100) })}
               type="range"
               min={0}
               max={1}
@@ -226,6 +228,7 @@ export default function BannersPage() {
           {tCommon('actions.save')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

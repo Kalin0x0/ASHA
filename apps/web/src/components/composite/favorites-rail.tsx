@@ -1,10 +1,10 @@
 'use client';
 
 import { Reorder, useDragControls } from 'framer-motion';
-import { GripVertical } from 'lucide-react';
+import { ArrowLeft, ArrowRight, GripVertical } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { WorkspaceCard } from '@/components/composite/workspace-card';
-import { useFavorites } from '@/lib/favorites-store';
+import { reorderVisible, useFavorites } from '@/lib/favorites-store';
 import type { Workspace } from '@/lib/types';
 
 /**
@@ -30,13 +30,22 @@ export function FavoritesRail({
       as="div"
       axis="x"
       values={items}
-      onReorder={(next: Workspace[]) => reorder(next.map((w) => w.id))}
+      onReorder={(next: Workspace[]) =>
+        reorder(
+          reorderVisible(
+            useFavorites.getState().ids,
+            next.map((w) => w.id),
+          ),
+        )
+      }
       className="flex gap-5 overflow-x-auto pb-2 [scrollbar-width:thin]"
     >
-      {items.map((ws) => (
+      {items.map((ws, index) => (
         <FavoriteRailItem
           key={ws.id}
           workspace={ws}
+          position={index}
+          items={items}
           onLaunch={onLaunch}
           launching={launchingId === ws.id}
           onToggleFavorite={onToggleFavorite}
@@ -48,17 +57,28 @@ export function FavoritesRail({
 
 function FavoriteRailItem({
   workspace,
+  position,
+  items,
   onLaunch,
   launching,
   onToggleFavorite,
 }: {
   workspace: Workspace;
+  position: number;
+  items: Workspace[];
   onLaunch: (id: string) => void;
   launching: boolean;
   onToggleFavorite: (id: string) => void;
 }) {
-  const t = useTranslations('portal');
   const controls = useDragControls();
+  const ux = useTranslations('common.audit');
+  function move(amount: number) {
+    const ids = items.map((w) => w.id);
+    ids.splice(position, 1);
+    ids.splice(position + amount, 0, workspace.id);
+    const store = useFavorites.getState();
+    store.reorder(reorderVisible(store.ids, ids));
+  }
 
   return (
     <Reorder.Item
@@ -66,18 +86,36 @@ function FavoriteRailItem({
       value={workspace}
       dragListener={false}
       dragControls={controls}
-      className="group/rail relative w-[300px] shrink-0"
+      className="group/rail relative w-[min(100%,274px)] shrink-0"
       whileDrag={{ scale: 1.03, zIndex: 30, cursor: 'grabbing' }}
     >
-      {/* Drag handle — only this starts a drag, so launch/star clicks are safe */}
-      <button
-        type="button"
-        aria-label={t('favorites.dragToReorder')}
-        onPointerDown={(e) => controls.start(e)}
-        className="absolute left-1/2 top-1.5 z-20 flex h-5 w-8 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-[var(--surface-3)]/80 text-muted-foreground/60 opacity-0 backdrop-blur transition-opacity hover:text-gold-300 group-hover/rail:opacity-100 active:cursor-grabbing"
-      >
-        <GripVertical className="size-3.5 rotate-90" />
-      </button>
+      {items.length > 1 && (
+        <div className="shelf-sort">
+          <button
+            type="button"
+            disabled={position === 0}
+            aria-label={ux('moveBefore') + ' · ' + workspace.friendlyName}
+            onClick={() => move(-1)}
+          >
+            <ArrowLeft size={14} className="rtl:rotate-180" />
+          </button>
+          <span
+            aria-hidden
+            className="cursor-grab touch-none p-1"
+            onPointerDown={(e) => controls.start(e)}
+          >
+            <GripVertical size={14} />
+          </span>
+          <button
+            type="button"
+            disabled={position === items.length - 1}
+            aria-label={ux('moveAfter') + ' · ' + workspace.friendlyName}
+            onClick={() => move(1)}
+          >
+            <ArrowRight size={14} className="rtl:rotate-180" />
+          </button>
+        </div>
+      )}
 
       <WorkspaceCard
         workspace={workspace}

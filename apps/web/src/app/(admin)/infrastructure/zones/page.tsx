@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Globe, Loader2, Plus, Star, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -124,6 +125,7 @@ export default function ZonesPage() {
         <StatCard label={t('zones.stats.regions')} value={new Set(zones.map((z) => z.region).filter(Boolean)).size} icon={Globe} />
       </div>
 
+      <ManagementPanels labels={[t('zones.configuredZones'), t('zones.addZone')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('zones.configuredZones')}</h2>
@@ -163,15 +165,15 @@ export default function ZonesPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="eu-central" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="eu-central" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('zones.form.region')}</Label>
-            <Input placeholder={t('zones.form.regionPlaceholder')} value={region} onChange={(e) => setRegion(e.target.value)} />
+            <Input aria-label={t('zones.form.region')} placeholder={t('zones.form.regionPlaceholder')} value={region} onChange={(e) => setRegion(e.target.value)} />
           </div>
           <div>
             <Label>{t('zones.form.proxyBaseUrl')}</Label>
-            <Input placeholder="https://eu.asha.local" value={proxyBaseUrl} onChange={(e) => setProxyBaseUrl(e.target.value)} />
+            <Input aria-label={t('zones.form.proxyBaseUrl')} placeholder="https://eu.asha.local" value={proxyBaseUrl} onChange={(e) => setProxyBaseUrl(e.target.value)} />
           </div>
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !name || creating}>
@@ -179,6 +181,7 @@ export default function ZonesPage() {
           {t('zones.addZone')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

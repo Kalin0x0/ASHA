@@ -108,11 +108,11 @@ export default function ImagesPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('stats.images')} value={images.length} icon={Package} primary />
         <StatCard label={t('stats.workspaces')} value={totalWorkspaces} icon={Container} />
-        <StatCard label={t('stats.pinned')} value={images.filter((i) => i.digest).length} icon={MonitorCog} />
+        <StatCard label={t('stats.pinned')} value={images.filter((i) => i.digest).length} icon={MonitorCog} tone="success" />
       </div>
 
       <Input
-        placeholder={t('searchPlaceholder')}
+        type="search" aria-label={t('searchPlaceholder')} placeholder={t('searchPlaceholder')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         className="sm:max-w-sm"
@@ -127,8 +127,8 @@ export default function ImagesPage() {
               <div className="flex flex-wrap items-start gap-3">
                 <AppIcon name={img.friendlyName} dockerImage={img.dockerImage} rounded="rounded-xl" className="size-11 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-medium">{img.friendlyName}</h3>
-                  <p dir="ltr" className="truncate font-mono text-[11px] text-muted-foreground">{img.dockerImage}</p>
+                  <h3 className="[overflow-wrap:anywhere] font-medium">{img.friendlyName}</h3>
+                  <p dir="ltr" className="break-all font-mono text-xs text-muted-foreground">{img.dockerImage}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline" className="text-[10px]">{img.protocol}</Badge>
                     {img.digest && <Badge variant="success" className="text-[10px]">{t('pinned')}</Badge>}
@@ -173,7 +173,7 @@ export default function ImagesPage() {
                   <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t('resources')}</p>
                   {img.workspaces.map((ws) => (
                     <div key={ws.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-                      <span className="min-w-0 flex-1 truncate font-medium">{ws.friendlyName}</span>
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] font-medium">{ws.friendlyName}</span>
                       <ResChip icon={Cpu} value={ws.cores != null ? t('vcpu', { n: ws.cores }) : t('noLimit')} />
                       <ResChip icon={MemoryStick} value={ws.memMb != null ? `${(ws.memMb / 1024).toFixed(1)} GB` : t('noLimit')} />
                       <ResChip icon={MonitorCog} value={`${ws.gpu} GPU`} />

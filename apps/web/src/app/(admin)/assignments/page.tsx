@@ -148,7 +148,7 @@ function Assignments() {
             <div className="relative">
               <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                value={subjectQuery}
+                type="search" aria-label={t(mode === 'person' ? 'searchPeople' : 'searchWorkspaces')} value={subjectQuery}
                 onChange={(e) => setSubjectQuery(e.target.value)}
                 placeholder={t(mode === 'person' ? 'searchPeople' : 'searchWorkspaces')}
                 className="ps-8"
@@ -166,7 +166,7 @@ function Assignments() {
                   aria-pressed={selected?.id === s.id} onClick={() => setSubjectId(s.id)}
                   className={cn(
                     'flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start transition-colors ring-gold-focus',
-                    s.id === selected?.id ? 'bg-gold-500/10' : 'hover:bg-secondary/50',
+                    s.id === selected?.id ? 'bg-gold-500/10 ring-1 ring-inset ring-ring' : 'hover:bg-secondary/50',
                   )}
                 >
                   {s.ws ? (
@@ -182,8 +182,8 @@ function Assignments() {
                     <Monogram name={s.title} className="size-8" />
                   )}
                   <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate text-sm font-medium">{s.title}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground">{s.subtitle}</span>
+                    <span className="block [overflow-wrap:anywhere] text-sm font-medium">{s.title}</span>
+                    <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground">{s.subtitle}</span>
                   </span>
                 </button>
               ))
@@ -357,7 +357,7 @@ function PersonPane({
                 />
                 <div className="min-w-0 flex-1 leading-tight">
                   <p className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">{ws.friendlyName}</span>
+                    <span className="[overflow-wrap:anywhere] text-sm font-medium">{ws.friendlyName}</span>
                     {/* Desktop, service or container — the three words people use
                         for these, and previously indistinguishable in any list. */}
                     <Badge variant="outline">{t(`types.${ws.type}`)}</Badge>
@@ -527,7 +527,7 @@ function PaneHeader({
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(e) => onQuery(e.target.value)} placeholder={placeholder} className="ps-8" />
+        <Input type="search" aria-label={placeholder} value={query} onChange={(e) => onQuery(e.target.value)} placeholder={placeholder} className="ps-8" />
       </div>
       {children}
     </div>
@@ -565,7 +565,7 @@ function Row({
       {avatar}
       <div className="min-w-0 flex-1 leading-tight">
         <p className="flex items-center gap-2">
-          <span className="truncate text-sm font-medium">{title}</span>
+          <span className="[overflow-wrap:anywhere] text-sm font-medium">{title}</span>
           {checked && <Check className="size-3.5 shrink-0 text-success" />}
         </p>
         <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>

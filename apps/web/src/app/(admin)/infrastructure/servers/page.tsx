@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { HardDrive, Loader2, MonitorPlay, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -243,6 +244,7 @@ export default function ServersPage() {
         <StatCard label={t('stats.inUse')} value={servers.reduce((a, s) => a + (s.currentSessions ?? 0), 0)} icon={HardDrive} />
       </div>
 
+      <ManagementPanels labels={[t('registeredServers'), t('addServer')]} stacked>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('registeredServers')}</h2>
@@ -291,15 +293,15 @@ export default function ServersPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('form.hostname')}</Label>
-            <Input placeholder="win-rdp-01" value={hostname} onChange={(e) => setHostname(e.target.value)} />
+            <Input aria-label={t('form.hostname')} placeholder="win-rdp-01" value={hostname} onChange={(e) => setHostname(e.target.value)} />
           </div>
           <div>
             <Label>{t('form.address')}</Label>
-            <Input placeholder="10.0.0.21" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <Input aria-label={t('form.address')} placeholder="10.0.0.21" value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
           <div>
             <Label>{t('form.zone')}</Label>
-            <select
+            <select aria-label={t('form.zone')}
               value={zoneId}
               onChange={(e) => setZoneId(e.target.value)}
               className="native-select w-full"
@@ -314,7 +316,7 @@ export default function ServersPage() {
           </div>
           <div>
             <Label>{t('form.connectionType')}</Label>
-            <select
+            <select aria-label={t('form.connectionType')}
               value={connectionType}
               onChange={(e) => setConnectionType(e.target.value as (typeof CONNECTION_TYPES)[number])}
               className="native-select w-full"
@@ -328,18 +330,18 @@ export default function ServersPage() {
           </div>
           <div>
             <Label>{t('form.maxSessions')}</Label>
-            <Input type="number" min={1} value={maxSessions} onChange={(e) => setMaxSessions(Number(e.target.value))} />
+            <Input aria-label={t('form.maxSessions')} type="number" min={1} value={maxSessions} onChange={(e) => setMaxSessions(Number(e.target.value))} />
           </div>
           <div>
             <Label>{t('form.username')}</Label>
-            <Input placeholder="admin" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <Input aria-label={t('form.username')} placeholder="admin" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
             {connectionType === 'RDP' && (
               <p className="mt-1.5 text-xs text-muted-foreground">{t('form.usernameDomainHelp')}</p>
             )}
           </div>
           <div>
             <Label>{t('form.password')}</Label>
-            <Input
+            <Input aria-label={t('form.password')}
               type="password"
               placeholder="••••••••"
               autoComplete="new-password"
@@ -350,7 +352,7 @@ export default function ServersPage() {
           <details className="col-span-full space-y-3" hidden={connectionType !== 'RDP'}><summary className="cursor-pointer">RDP · {t('form.rdpSecurity')} / {t('form.keyboardLayout')}</summary>{connectionType === 'RDP' && (
             <div>
               <Label>{t('form.rdpSecurity')}</Label>
-              <select
+              <select aria-label={t('form.rdpSecurity')}
                 value={security}
                 onChange={(e) => setSecurity(e.target.value)}
                 className="native-select w-full"
@@ -384,6 +386,7 @@ export default function ServersPage() {
           {t('addServer')}
         </Button>
       </Card>
+      </ManagementPanels>
 
       {/* Edit server */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
@@ -399,7 +402,7 @@ export default function ServersPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>{t('form.address')}</Label>
-              <Input
+              <Input aria-label={t('form.address')}
                 dir="ltr"
                 value={editForm.address}
                 onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
@@ -407,7 +410,7 @@ export default function ServersPage() {
             </div>
             <div>
               <Label>{t('form.connectionType')}</Label>
-              <select
+              <select aria-label={t('form.connectionType')}
                 className={SELECT}
                 value={editForm.connectionType}
                 onChange={(e) => setEditForm((f) => ({ ...f, connectionType: e.target.value as (typeof CONNECTION_TYPES)[number] }))}
@@ -419,7 +422,7 @@ export default function ServersPage() {
             </div>
             <div>
               <Label>{t('form.maxSessions')}</Label>
-              <Input
+              <Input aria-label={t('form.maxSessions')}
                 type="number"
                 min={1}
                 value={editForm.maxSessions}
@@ -428,7 +431,7 @@ export default function ServersPage() {
             </div>
             <div>
               <Label>{t('form.usernameOptional')}</Label>
-              <Input
+              <Input aria-label={t('form.usernameOptional')}
                 autoComplete="off"
                 placeholder={ux('unchanged')}
                 value={editForm.username}
@@ -440,7 +443,7 @@ export default function ServersPage() {
             </div>
             <div>
               <Label>{t('form.passwordOptional')}</Label>
-              <Input
+              <Input aria-label={t('form.passwordOptional')}
                 type="password"
                 autoComplete="new-password"
                 placeholder={ux('unchanged')}
@@ -451,7 +454,7 @@ export default function ServersPage() {
             <details className="col-span-full space-y-3" hidden={editForm.connectionType !== 'RDP'}><summary className="cursor-pointer">RDP · {t('form.rdpSecurity')} / {t('form.keyboardLayout')}</summary>{editForm.connectionType === 'RDP' && (
               <div>
                 <Label>{t('form.rdpSecurity')}</Label>
-                <select
+                <select aria-label={t('form.rdpSecurity')}
                   className={SELECT}
                   value={editForm.security}
                   onChange={(e) => setEditForm((f) => ({ ...f, security: e.target.value }))}
@@ -594,7 +597,7 @@ function LayoutSelect({ value, onChange }: { value: string; onChange: (value: st
   const t = useTranslations('infrastructure.servers');
   const tc = useTranslations('common');
   return (
-    <select className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label={t('form.keyboardLayout')} className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value={LAYOUT_UNSET}>{t('form.keyboardLayoutUnset')}</option>
       {REMOTE_LAYOUTS.map((layout) => (
         <option key={layout} value={layout}>

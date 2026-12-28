@@ -1,10 +1,11 @@
 'use client';
 
-import {useAudit,useQueryNotice} from '@/components/audit-ui';
-import { Search, SearchX, Sparkles, Star } from 'lucide-react';
+import { useAudit, useQueryNotice } from '@/components/audit-ui';
+import { AppWindow, ArrowDownAZ, LayoutGrid, List, Search, SearchX, Star, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useWallpaper } from '@/components/decor/app-background';
 import { AdminToolsShelf } from '@/components/composite/admin-tools-shelf';
 import { CategoryRail } from '@/components/composite/category-rail';
 import { FavoritesRail } from '@/components/composite/favorites-rail';
@@ -14,7 +15,6 @@ import { WorkspaceCard } from '@/components/composite/workspace-card';
 import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { Input } from '@/components/ui/input';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
-import { cn } from '@/lib/utils';
 
 /**
  * The end-user workspace launcher (hero + search + category rail + favorites +
@@ -22,11 +22,14 @@ import { cn } from '@/lib/utils';
  * chrome) and the admin "Workstation" view (`/workstation`, inside the app
  * shell) so both render exactly the same launcher.
  */
-export function WorkstationLauncher() {
+export function WorkstationLauncher({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations('portal');
-  const tc = useTranslations('common');
-  const ux=useAudit();
-  const notice=useQueryNotice(['workspaces','launchable']);
+  const wallpaper = useWallpaper();
+  const [starred, setStarred] = useState(false);
+  const [list, setList] = useState(false);
+  const [alphabetical, setAlphabetical] = useState(false);
+  const ux = useAudit();
+  const notice = useQueryNotice(['workspaces', 'launchable']);
   const {
     workspaces,
     launchingId,
@@ -41,6 +44,7 @@ export function WorkstationLauncher() {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
+  const needle = query.trim().toLowerCase();
   const enabledAll = useMemo(() => workspaces.filter((w) => w.enabled), [workspaces]);
 
   // Category list + live counts for the rail and the mobile pills.
@@ -57,13 +61,14 @@ export function WorkstationLauncher() {
     () =>
       enabledAll.filter(
         (w) =>
+          (!starred || favorites.ids.includes(w.id)) &&
           (!activeCategory || w.category === activeCategory) &&
-          (!query ||
-            w.friendlyName.toLowerCase().includes(query.toLowerCase()) ||
-            w.category.toLowerCase().includes(query.toLowerCase()) ||
-            w.description.toLowerCase().includes(query.toLowerCase())),
+          (!needle ||
+            w.friendlyName.toLowerCase().includes(needle) ||
+            w.category.toLowerCase().includes(needle) ||
+            w.description.toLowerCase().includes(needle)),
       ),
-    [enabledAll, activeCategory, query],
+    [enabledAll, activeCategory, needle, starred, favorites.ids],
   );
 
   // Starred desktops float to the top in the user's chosen (drag-sorted) order.
@@ -71,10 +76,14 @@ export function WorkstationLauncher() {
     () => orderByFavorites(filtered, favorites.ids),
     [filtered, favorites.ids],
   );
-  const others = useMemo(
-    () => filtered.filter((w) => !favorites.ids.includes(w.id)),
-    [filtered, favorites.ids],
-  );
+  const others = useMemo(() => {
+    const rows = filtered.filter((w) => !favorites.ids.includes(w.id));
+    return alphabetical
+      ? rows.sort((a, b) =>
+          a.friendlyName.localeCompare(b.friendlyName, undefined, { numeric: true }),
+        )
+      : rows;
+  }, [filtered, favorites.ids, alphabetical]);
 
   const onToggleFavorite = (id: string) => {
     const wasFav = favorites.isFavorite(id);
@@ -86,8 +95,14 @@ export function WorkstationLauncher() {
     );
   };
 
-  const renderCard = (ws: (typeof filtered)[number], i: number) => (
-    <div key={ws.id} className="animate-fade-up" style={{ animationDelay: `${Math.min(i * 40, 280)}ms` }}>
+  const clearFilters = () => {
+    setQuery('');
+    setActiveCategory(null);
+    setStarred(false);
+  };
+
+  const renderCard = (ws: (typeof filtered)[number]) => (
+    <div key={ws.id} className="min-w-0">
       <WorkspaceCard
         workspace={ws}
         onLaunch={onLaunch}
@@ -99,166 +114,161 @@ export function WorkstationLauncher() {
   );
 
   return (
-    <div>
-      {/* ── Hero band ──────────────────────────────────────────────── */}
-      {/* Premium-minimal command surface: transparent so the wallpaper shows
-          through; one gold bloom + a start-side scrim keep the headline legible
-          while the search bar is the prominent hero action. */}
-      <div className="gold-hairline relative overflow-hidden border-b border-border-subtle">
-        {/* Single restrained gold bloom, anchored top-end, behind everything —
-            the one accent. No second hue, no competing orb. */}
-        <div
-          className="pointer-events-none absolute -end-24 -top-28 size-80 rounded-full bg-gold-500/10 blur-[90px] animate-float"
-          aria-hidden
-        />
-        {/* Legibility scrim — a soft column behind the text only, fading out
-            toward the empty side so the wallpaper stays photo-forward there. */}
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-background/70 via-background/30 to-transparent"
-          aria-hidden
-        />
-
-        <div className="relative px-4 pb-6 pt-7 lg:px-8 lg:pt-8">
-          {/* Identity + search share one tight baseline: headline on the start,
-              the search command surface on the end — search IS the hero action. */}
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
-            <div className="animate-fade-up min-w-0">
-              <div className="mb-2 inline-flex items-center gap-1.5">
-                <Sparkles className="size-3 text-gold-300" aria-hidden />
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold-300">
-                  {t('launcher.eyebrow')}
-                </span>
-              </div>
-              <h1 className="font-display text-[1.9rem] font-semibold leading-[1.06] tracking-tight text-balance sm:text-[2.1rem]">
-                {t.rich('launcher.title', {
-                  gradient: (chunks) => <span className="text-gradient-gold">{chunks}</span>,
-                })}
-              </h1>
-              <p className="mt-1.5 max-w-md text-[13.5px] leading-snug text-muted-foreground">
-                {t('launcher.subtitle')}
-              </p>
-            </div>
-
-            {/* Search — the prominent, beautifully-styled hero action. Glass
-                command surface, gold focus glow, a quiet ⌘K affordance. */}
-            <div className="animate-fade-up delay-100 relative w-full shrink-0 lg:w-[clamp(20rem,34vw,30rem)]">
-              <Search
-                className="pointer-events-none absolute start-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                placeholder={t('launcher.searchPlaceholder')}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label={t('launcher.searchPlaceholder')}
-                className="h-12 rounded-xl border-border-subtle bg-surface-1/60 ps-11 pe-4 text-[15px] backdrop-blur-md shadow-[var(--shadow-ambient)] transition-[box-shadow,border-color] duration-200 hover:border-border focus-visible:border-gold-500/40 focus-visible:shadow-[var(--gold-glow)]"
-              />
-            </div>
+    <div className="workstation" data-embedded={embedded}>
+      <header
+        className="launch-banner"
+        data-horizon={wallpaper.isHorizon}
+        style={{ '--scenery': wallpaper.image } as CSSProperties}
+      >
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium text-violet-200">
+            <AppWindow size={18} aria-hidden />
+            {ux('workstation')}
           </div>
-
-          {/* Category pills — mobile / tablet only (the rail handles desktop) */}
-          <div className="mt-4 flex flex-wrap gap-2 animate-fade-up delay-200 lg:hidden">
-            <CategoryPill label={tc('labels.all')} active={activeCategory === null} onClick={() => setActiveCategory(null)} />
-            {categories.map((cat) => (
-              <CategoryPill
-                key={cat.name}
-                label={cat.name}
-                active={activeCategory === cat.name}
-                onClick={() => setActiveCategory(cat.name)}
-              />
-            ))}
-          </div>
+          <h1 className="mt-1 font-display text-[clamp(1.55rem,2.4vw,2.1rem)] font-semibold tracking-tight">
+            {t.rich('launcher.title', { gradient: (chunks) => <span>{chunks}</span> })}
+          </h1>
+        </div>
+        <div className="workspace-search">
+          <Search size={18} aria-hidden />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={t('launcher.searchPlaceholder')}
+            placeholder={t('launcher.searchPlaceholder')}
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label={ux('clear')}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      </header>
+      {!needle && <OpenSessions orientation="horizontal" className="continue-strip" />}
+      {!embedded && <AdminToolsShelf />}
+      <div className="catalog-tools">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h2 className="font-display text-xl font-semibold">{ux('apps')}</h2>
+          <span role="status" className="text-sm text-muted-foreground tnum">
+            {ux('results', { shown: filtered.length, all: enabledAll.length })}
+          </span>
+        </div>
+        <div className="display-options">
+          {(activeCategory || query || starred) && (
+            <button
+              type="button"
+              title={t('launcher.clearFilters')}
+              aria-label={t('launcher.clearFilters')}
+              onClick={clearFilters}
+            >
+              <X size={17} />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={ux('nameOrder')}
+            title={ux('nameOrder')}
+            aria-pressed={alphabetical}
+            onClick={() => setAlphabetical(!alphabetical)}
+          >
+            <ArrowDownAZ size={18} />
+          </button>
+          <button
+            type="button"
+            aria-pressed={starred}
+            aria-label={ux('favoritesOnly')}
+            title={ux('favoritesOnly')}
+            onClick={() => setStarred(!starred)}
+          >
+            <Star size={17} fill={starred ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            aria-label={ux('grid')}
+            title={ux('grid')}
+            aria-pressed={!list}
+            onClick={() => setList(false)}
+          >
+            <LayoutGrid size={17} />
+          </button>
+          <button
+            type="button"
+            aria-label={ux('list')}
+            title={ux('list')}
+            aria-pressed={list}
+            onClick={() => setList(true)}
+          >
+            <List size={18} />
+          </button>
         </div>
       </div>
-
-      {/* ── Body: open-sessions rail + category rail + content ─────────── */}
-      <div className="px-4 py-8 lg:px-8">
-        <div className="flex gap-8">
-          {/* Kasm-style left rail: the user's OPEN desktops (live preview +
-              resume / stop / remove) sit at the top, the category navigator
-              below them. */}
-          <aside className="hidden w-[300px] shrink-0 lg:block">
-            <div className="sticky top-[calc(var(--spacing-topbar)+1.5rem)] flex max-h-[calc(100vh-var(--spacing-topbar)-3rem)] flex-col gap-7 overflow-y-auto pe-1">
-              <OpenSessions orientation="vertical" />
-              <CategoryRail
-                categories={categories}
-                total={enabledAll.length}
-                active={activeCategory}
-                onSelect={setActiveCategory}
-              />
-            </div>
-          </aside>
-
-          <div className="min-w-0 flex-1 space-y-10">
-            {/* Admin quick-launch: the admin areas this user's role may open, as
-                icon tiles. Renders nothing for a non-admin, so a regular
-                launcher is unchanged. Above the catalog and outside the
-                no-results branch so it is always reachable. */}
-            <AdminToolsShelf />
-
-            {/* Narrow viewports have no left rail → open sessions as a top strip. */}
-            <OpenSessions orientation="horizontal" className="lg:hidden" />
-
-            {notice ?? (!enabledAll.length ? <p role="status" className="rounded-xl bg-card p-6">{ux('noAssigned')}</p> : filtered.length === 0 ? (
-              <div className="flex flex-col items-center gap-4 py-24 text-center animate-fade-up">
-                <span className="flex size-14 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-1)] text-muted-foreground">
-                  <SearchX className="size-6" aria-hidden />
-                </span>
-                <p className="text-muted-foreground">{t('launcher.noResults')}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setActiveCategory(null);
-                  }}
-                  className="text-sm font-medium text-gold-300 hover:text-gold-200 ring-gold-focus rounded-md"
-                >
-                  {t('launcher.clearFilters')}
-                </button>
-              </div>
-            ) : (
-              <>
-                {/* Favorites shelf — drag the grip to reorder; order persists */}
+      <CategoryRail
+        categories={categories}
+        total={enabledAll.length}
+        active={activeCategory}
+        onSelect={setActiveCategory}
+      />
+      {notice ??
+        (!enabledAll.length ? (
+          <p role="status" className="rounded-xl bg-card p-6">
+            {ux('noAssigned')}
+          </p>
+        ) : filtered.length === 0 ? (
+          <div className="asha-empty flex flex-col items-center gap-3 rounded-2xl bg-card px-4 py-12 text-center">
+            <SearchX size={24} aria-hidden />
+            <p role="status">
+              {starred && !favorites.ids.length
+                ? t('favorites.title') + ' · ' + ux('empty')
+                : t('launcher.noResults')}
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="rounded-lg bg-secondary px-4 py-2 text-sm ring-gold-focus"
+            >
+              {t('launcher.clearFilters')}
+            </button>
+          </div>
+        ) : (
+          <>
+            {favoriteList.length > 0 && (
+              <section>
+                <h2 className="mb-3 flex flex-wrap items-center gap-2 font-display font-semibold">
+                  <Star size={16} className="fill-current text-warning" aria-hidden />
+                  {t('favorites.title')} ({favoriteList.length})
+                  {favoriteList.length > 1 && (
+                    <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
+                      {t('favorites.reorderHint')}
+                    </span>
+                  )}
+                </h2>
+                {list ? (
+                  <div className="workspace-grid is-list">{favoriteList.map(renderCard)}</div>
+                ) : (
+                  <FavoritesRail
+                    items={favoriteList}
+                    onLaunch={onLaunch}
+                    launchingId={launchingId}
+                    onToggleFavorite={onToggleFavorite}
+                  />
+                )}
+              </section>
+            )}
+            {others.length > 0 && (
+              <section>
                 {favoriteList.length > 0 && (
-                  <section>
-                    <div className="mb-4 flex items-center gap-2">
-                      <Star className="size-[18px] fill-gold-400 text-gold-300" />
-                      <h2 className="font-display text-xl font-semibold tracking-tight">{t('favorites.title')}</h2>
-                      <span className="text-xs text-muted-foreground">({favoriteList.length})</span>
-                      {favoriteList.length > 1 && (
-                        <span className="ms-1 hidden text-[11px] text-muted-foreground/50 sm:inline">
-                          · {t('favorites.reorderHint')}
-                        </span>
-                      )}
-                    </div>
-                    <FavoritesRail
-                      items={favoriteList}
-                      onLaunch={onLaunch}
-                      launchingId={launchingId}
-                      onToggleFavorite={onToggleFavorite}
-                    />
-                  </section>
+                  <h2 className="mb-3 font-display font-semibold">
+                    {activeCategory ?? t('launcher.allWorkspaces')}
+                  </h2>
                 )}
-
-                {/* Catalog grid */}
-                {others.length > 0 && (
-                  <section>
-                    {favoriteList.length > 0 && (
-                      <h2 className="mb-4 font-display text-xl font-semibold tracking-tight">
-                        {activeCategory ?? t('launcher.allWorkspacesHeading')}
-                      </h2>
-                    )}
-                    <div className="grid-fill gap-5 [--grid-min:16rem]">
-                      {others.map(renderCard)}
-                    </div>
-                  </section>
-                )}
-              </>
-            ))}
-          </div>
-        </div>
-      </div>
-
+                <div className={list ? 'workspace-grid is-list' : 'workspace-grid'}>
+                  {others.map(renderCard)}
+                </div>
+              </section>
+            )}
+          </>
+        ))}
       <LaunchDialog
         workspace={launchTarget}
         open={launchTarget !== null}
@@ -269,30 +279,5 @@ export function WorkstationLauncher() {
         launching={launchingId !== null}
       />
     </div>
-  );
-}
-
-function CategoryPill({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ring-gold-focus',
-        active
-          ? 'bg-gold-500/15 text-gold-300 ring-1 ring-gold-500/30'
-          : 'text-muted-foreground hover:text-foreground',
-      )}
-    >
-      {label}
-    </button>
   );
 }

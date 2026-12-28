@@ -194,10 +194,11 @@ export default function GeneralSettingsPage() {
         </Card>
       )}
 
+      <div className="settings-switches">
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-5 text-gold-300" />
-          <p className="mb-1 text-xs text-primary">{ux('immediate')}</p><h2 id="require-mfa-title"  className="font-display text-lg font-medium">
+          <p className="instant-setting">{ux('immediate')}</p><h2 id="require-mfa-title"  className="font-display text-lg font-medium">
             {t('twoFactorPolicy.title')}
           </h2>
           {(loading || mfaSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
@@ -223,7 +224,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <MonitorUp className="size-5 text-gold-300" />
-          <p className="mb-1 text-xs text-primary">{ux('immediate')}</p><h2 id="native-client-title" className="font-display text-lg font-medium">
+          <p className="instant-setting">{ux('immediate')}</p><h2 id="native-client-title" className="font-display text-lg font-medium">
             {t('nativeClient.title')}
           </h2>
           {(loading || nativeSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
@@ -249,7 +250,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <Eye className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('observation.title')}</h2><p className="text-xs text-primary">{ux('immediate')}</p>
+          <h2 className="font-display text-lg font-medium">{t('observation.title')}</h2><p className="instant-setting">{ux('immediate')}</p>
           {(loading || noticeSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <p className="text-sm text-muted-foreground">{t('observation.description')}</p>
@@ -273,7 +274,7 @@ export default function GeneralSettingsPage() {
       <Card elevation={1} className="space-y-3 p-5">
         <div className="flex items-center gap-2">
           <MousePointer2 className="size-5 text-gold-300" />
-          <h2 className="font-display text-lg font-medium">{t('assist.title')}</h2><p className="text-xs text-primary">{ux('immediate')}</p>
+          <h2 className="font-display text-lg font-medium">{t('assist.title')}</h2><p className="instant-setting">{ux('immediate')}</p>
           {(loading || consentSaving) && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <p className="text-sm text-muted-foreground">{t('assist.description')}</p>
@@ -294,8 +295,9 @@ export default function GeneralSettingsPage() {
         </p>
       </Card>
 
+      </div>
       <Card elevation={1} className="space-y-3 p-5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Settings2 className="size-5 text-gold-300" />
           <h2 className="font-display text-lg font-medium">{t('general.sectionTitle')}</h2><p className="text-sm">{ux('locked')}</p>
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}

@@ -35,7 +35,7 @@ export default function ApiDocsPage() {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card elevation={1} className="space-y-3 p-5">
+        <Card elevation={1} className="flex flex-col items-start gap-3 p-5 [&>p]:flex-1">
           <BookOpen className="size-6 text-gold-300" />
           <h2 className="font-display text-lg font-medium">{t('apiDocs.interactiveExplorer')}</h2>
           <p className="text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ export default function ApiDocsPage() {
           </Button>
         </Card>
 
-        <Card elevation={1} className="space-y-3 p-5">
+        <Card elevation={1} className="flex flex-col items-start gap-3 p-5 [&>p]:flex-1">
           <FileJson className="size-6 text-gold-300" />
           <h2 className="font-display text-lg font-medium">{t('apiDocs.openapiSpec')}</h2>
           <p className="text-sm text-muted-foreground">
@@ -62,8 +62,8 @@ export default function ApiDocsPage() {
           </Button>
         </Card>
 
-        <Card elevation={1} className="space-y-3 p-5">
-          <Terminal className="size-6 text-gold-300" />
+        <Card elevation={1} className="flex flex-col items-start gap-3 p-5 [&>p]:flex-1">
+          <Terminal className="size-6 text-success" />
           <h2 className="font-display text-lg font-medium">{t('apiDocs.authentication')}</h2>
           <p className="text-sm text-muted-foreground">
             {t('apiDocs.authDescriptionBeforeCode')}{' '}
@@ -82,7 +82,7 @@ export default function ApiDocsPage() {
         <div className="border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('apiDocs.embeddedExplorer')}</h2>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <code dir="ltr" className="break-all">{API_BASE_URL}</code>
+            <code dir="ltr" className="select-all rounded-lg bg-secondary px-3 py-2 break-all">{API_BASE_URL}</code>
             <button className="underline" onClick={()=>void copy(API_BASE_URL,true)}>{ux('copy')}</button>
             <a className="underline" target="_blank" rel="noreferrer" href={docsUrl}>{ux('open')} ↗</a>
           </div>

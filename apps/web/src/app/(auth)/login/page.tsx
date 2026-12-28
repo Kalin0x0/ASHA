@@ -451,7 +451,7 @@ export default function LoginPage() {
           <AshaLockup className="h-9" />
         </div>
 
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
+        <div className="auth-panel mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
           {step === 'credentials' && (
             <div key="credentials" className="animate-fade-up">
               <h1 className="font-display text-3xl font-semibold tracking-tight">

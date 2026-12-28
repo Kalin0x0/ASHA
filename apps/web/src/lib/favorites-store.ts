@@ -51,6 +51,13 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// Reordering a filtered shelf must leave every hidden favorite in its original slot.
+export function reorderVisible(ids: string[], visible: string[]): string[] {
+  const next = new Set(visible);
+  let i = 0;
+  return ids.map((id) => (next.has(id) ? visible[i++]! : id));
+}
+
 /** Resolve favorite IDs to items, preserving the stored (user) order. */
 export function orderByFavorites<T extends { id: string }>(items: T[], ids: string[]): T[] {
   const byId = new Map(items.map((i) => [i.id, i]));

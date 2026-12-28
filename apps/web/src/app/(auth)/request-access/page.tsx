@@ -111,7 +111,7 @@ export default function RequestAccessPage() {
         <div className="flex items-center lg:hidden">
           <AshaLockup className="h-9" />
         </div>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 animate-fade-up flex-col justify-center py-10">
+        <div className="auth-panel mx-auto flex w-full max-w-[440px] flex-1 animate-fade-up flex-col justify-center py-10">
           {done ? (
             /* Submitted — nothing exists yet, an admin must approve. */
             <div className="text-center">

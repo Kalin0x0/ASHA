@@ -58,7 +58,7 @@ export function Dock({
         radius="rounded-[1.7rem]"
         distort
         clip={false}
-        tint="var(--glass-tint-strong)"
+        tint="color-mix(in srgb,var(--surface-1) 82%,transparent)"
         className="pointer-events-auto max-w-[calc(100vw-1.5rem)] border border-white/12"
       >
         <motion.div

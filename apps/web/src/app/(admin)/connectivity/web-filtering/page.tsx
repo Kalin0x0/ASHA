@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Filter, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -127,6 +128,7 @@ export default function WebFilteringPage() {
         <StatCard label={tc('labels.enabled')} value={filters.filter((f) => f.enabled).length} icon={Filter} />
       </div>
 
+      <ManagementPanels labels={[t('webFiltering.policiesTitle'), t('webFiltering.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('webFiltering.policiesTitle')}</h2>
@@ -160,7 +162,7 @@ export default function WebFilteringPage() {
         <h2 className="font-display text-lg font-medium">{t('webFiltering.addTitle')}</h2>
         <div>
           <Label>{tc('labels.name')}</Label>
-          <Input placeholder="default-filter" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input aria-label={tc('labels.name')} placeholder="default-filter" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
           <Label className="mb-1.5">{t('webFiltering.form.blockedCategories')}</Label>
@@ -186,6 +188,7 @@ export default function WebFilteringPage() {
           {t('webFiltering.addButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

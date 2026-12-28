@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cable, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -122,6 +123,7 @@ export default function ConnectionProxiesPage() {
         <StatCard label={tc('labels.enabled')} value={proxies.filter((p) => p.enabled).length} icon={Cable} />
       </div>
 
+      <ManagementPanels labels={[t('proxies.registeredTitle'), t('proxies.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('proxies.registeredTitle')}</h2>
@@ -159,7 +161,7 @@ export default function ConnectionProxiesPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="guacd-eu" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="guacd-eu" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('proxies.form.host')}</Label>
@@ -167,7 +169,7 @@ export default function ConnectionProxiesPage() {
           </div>
           <div>
             <Label>{t('proxies.form.port')}</Label>
-            <Input type="number" min={1} value={port} onChange={(e) => setPort(Number(e.target.value))} />
+            <Input aria-label={t('proxies.form.port')} type="number" min={1} value={port} onChange={(e) => setPort(Number(e.target.value))} />
           </div>
         </div>
         <p role="status">{ux('address')} · {valid?<bdi dir="ltr">{host}:{port}</bdi>:ux('invalid')}</p>
@@ -176,6 +178,7 @@ export default function ConnectionProxiesPage() {
           {t('proxies.addButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

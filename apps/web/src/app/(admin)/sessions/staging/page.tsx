@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { AlertTriangle, Layers, Loader2, Minus, Plus, Trash2, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -208,6 +209,7 @@ export default function StagingPage() {
         <StatCard label={t('staging.stats.target')} value={staging.reduce((a, s) => a + s.desiredSessions, 0)} icon={Layers} />
       </div>
 
+      <ManagementPanels labels={[t('staging.poolsTitle'), t('staging.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('staging.poolsTitle')}</h2>
@@ -267,7 +269,7 @@ export default function StagingPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <Label>{t('staging.workspace')}</Label>
-            <select
+            <select aria-label={t('staging.workspace')}
               value={workspaceId}
               onChange={(e) => setWorkspaceId(e.target.value)}
               className="native-select w-full"
@@ -282,7 +284,7 @@ export default function StagingPage() {
           </div>
           <div>
             <Label>{t('staging.zone')}</Label>
-            <select
+            <select aria-label={t('staging.zone')}
               value={zoneId}
               onChange={(e) => setZoneId(e.target.value)}
               className="native-select w-full"
@@ -297,7 +299,7 @@ export default function StagingPage() {
           </div>
           <div>
             <Label>{t('staging.desiredSessions')}</Label>
-            <Input type="number" min={0} value={desired} onChange={(e) => setDesired(Number(e.target.value))} />
+            <Input aria-label={t('staging.desiredSessions')} type="number" min={0} value={desired} onChange={(e) => setDesired(Number(e.target.value))} />
           </div>
         </div>
         <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !workspaceId || !zoneId || creating}>
@@ -305,6 +307,7 @@ export default function StagingPage() {
           {t('staging.addPool')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

@@ -34,7 +34,7 @@ export default function AdminError({
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
-      <Card elevation={1} className="max-w-md space-y-5 p-8 text-center">
+      <Card role="alert" elevation={1} className="public-panel max-w-md space-y-5 p-8 text-center">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-[rgba(210,104,95,0.3)] bg-[rgba(210,104,95,0.1)]">
           <AlertTriangle className="size-7 text-destructive" />
         </div>

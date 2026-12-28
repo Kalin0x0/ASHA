@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Cast, Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -137,6 +138,7 @@ export default function CastingPage() {
         <StatCard label={ux('publicViews')} value={casts.filter((c) => c.enabled && c.allowAnonymous && !c.requireAuth && !c.groupId).length} icon={Cast} />
       </div>
 
+      <ManagementPanels labels={[t('casting.linksTitle'), t('casting.createTitle')]} stacked>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('casting.linksTitle')}</h2>
@@ -182,7 +184,7 @@ export default function CastingPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <Label>{t('casting.workspace')}</Label>
-            <select
+            <select aria-label={t('casting.workspace')}
               value={workspaceId}
               onChange={(e) => setWorkspaceId(e.target.value)}
               className="native-select w-full"
@@ -197,7 +199,7 @@ export default function CastingPage() {
           </div>
           <div>
             <Label>{t('casting.maxConcurrent')}</Label>
-            <Input
+            <Input aria-label={t('casting.maxConcurrent')}
               type="number"
               min={1}
               placeholder={t('casting.unlimitedPlaceholder')}
@@ -217,6 +219,7 @@ export default function CastingPage() {
           {t('casting.createButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

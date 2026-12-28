@@ -47,21 +47,22 @@ export default function RecordingsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('recordings.stats.recordings')} value={recordings.length} icon={Film} primary />
         <StatCard label={t('recordings.stats.totalStored')} value={Math.round(totalMb / 1024)} icon={HardDrive} />
-        <StatCard label={t('recordings.stats.avgDuration')} value={Math.round(avgDuration / 60)} icon={Clock} />
+        <StatCard label={t('recordings.stats.avgDuration')} value={Math.round(avgDuration / 60)} icon={Clock} tone="success" />
       </div>
 
       {recordings.length > 0 ? (
         <Card elevation={1} className="overflow-hidden">
           <div tabIndex={0} className="overflow-x-auto">
             <table className="compact-rows compact-19 w-full text-sm">
+              <caption className="sr-only">{t('recordings.title')}</caption>
               <thead>
                 <tr className="table-head">
-                  <th className="px-5 py-3 font-medium">{t('recordings.columns.workspace')}</th>
-                  <th className="px-5 py-3 font-medium">{t('recordings.columns.user')}</th>
-                  <th className="px-5 py-3 font-medium">{t('recordings.columns.protocol')}</th>
-                  <th className="px-5 py-3 font-medium">{t('recordings.columns.duration')}</th>
-                  <th className="px-5 py-3 font-medium">{t('recordings.columns.size')}</th>
-                  <th className="px-5 py-3 font-medium">{tc('labels.status')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{t('recordings.columns.workspace')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{t('recordings.columns.user')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{t('recordings.columns.protocol')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{t('recordings.columns.duration')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{t('recordings.columns.size')}</th>
+                  <th scope="col" className="px-5 py-3 font-medium">{tc('labels.status')}</th>
                 </tr>
               </thead>
               <tbody>
