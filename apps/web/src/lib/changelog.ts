@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.5.1',
+    date: '2026-12-28',
+    title: {
+      en: 'Both apps on every device',
+      de: 'Beide Apps auf jedem Gerät',
+      fa: 'هر دو برنامه روی همهٔ دستگاه‌ها',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'The new entry “Download apps” offers the Windows app and the Mac app side by side, whatever device you are on. You can also copy the link and open it on the other computer. You find it in the Start menu, in the ASHA menu, and in the account menu of the administration.',
+          de: 'Der neue Punkt „Apps herunterladen“ bietet die Windows-App und die Mac-App nebeneinander an, egal an welchem Gerät du sitzt. Du kannst auch den Link kopieren und am anderen Computer öffnen. Du findest ihn im Startmenü, im ASHA-Menü und im Kontomenü der Verwaltung.',
+          fa: 'گزینهٔ تازهٔ «دانلود برنامه‌ها» برنامهٔ ویندوز و برنامهٔ مک را کنار هم نشان می‌دهد، با هر دستگاهی که وارد شده باشید. می‌توانید لینک را کپی کنید و روی رایانهٔ دیگر باز کنید. این گزینه در منوی شروع، منوی آشا و منوی حساب در بخش مدیریت است.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Next to each download stands what the app needs and what to choose when Windows or macOS warns on the first start.',
+          de: 'Neben jedem Download steht, was die App braucht und was du wählst, wenn Windows oder macOS beim ersten Start warnt.',
+          fa: 'کنار هر دانلود نوشته شده که برنامه به چه چیزی نیاز دارد و اگر ویندوز یا مک در اولین اجرا هشدار داد، کدام گزینه را انتخاب کنید.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.5.0',
     date: '2026-12-28',
     title: {

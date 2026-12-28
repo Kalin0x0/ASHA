@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.5.1** — *Download apps* in the menus offers the Windows and the Mac app on every device, with a link to copy and what to choose on the first start.
 - **1.5.0** — ASHA for macOS: the app with every desktop in a window of its own, now also for Macs with Apple silicon or Intel.
 - **1.4.1** — After a break a desktop connects on the first attempt: an expired sign-in is renewed before the stream is dialled. Open desktops stop polling administration lists their user may not read.
 - **1.4.0** — ASHA for Windows: an installable app with every desktop in a window of its own, on request in Windows' own Remote Desktop client with local drives, printers, smart cards and several monitors.
