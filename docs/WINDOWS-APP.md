@@ -8,8 +8,8 @@ Windows 10 and 11 (x64). There is also [ASHA for macOS](MAC-APP.md).
 ## Install
 
 Download `ASHA-Setup.exe` from the [latest release](https://github.com/Kalin0x0/ASHA/releases/latest)
-or from the install button in the portal. It installs for the signed-in user and
-needs no administrator rights. On the first start it asks for the address of the
+or in the portal: the install button on a Windows PC, *Download apps* in the menus on
+any device. It installs for the signed-in user and needs no administrator rights. On the first start it asks for the address of the
 server.
 
 The installer is not code-signed yet, so SmartScreen warns about an unknown
