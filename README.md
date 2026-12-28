@@ -89,7 +89,7 @@ Built from scratch or on open-source tooling — **nothing derived from any prop
 | | Feature |
 | --- | --- |
 | 🔑 | **Passkeys / WebAuthn** — passwordless, phishing-resistant sign-in on `@simplewebauthn/server`, with clone detection. |
-| 🪪 | **SSO** — OIDC (Auth Code + PKCE, JWKS ID-token verification, nonce-binding, RP-logout), SAML 2.0 (SP-initiated + Single Logout), LDAP bind + live-test, with JIT provisioning & attribute→group mapping. |
+| 🪪 | **SSO** — OIDC (Auth Code + PKCE, JWKS ID-token verification, nonce-binding, RP-logout), SAML 2.0 (SP-initiated + Single Logout), LDAP bind + live-test and accounts for everyone in a directory group, with JIT provisioning & attribute→group mapping. |
 | 🔄 | **SCIM 2.0** — automated user + group provisioning (RFC 7643/7644) for Okta, Azure AD, OneLogin. |
 | 🛡 | **Multi-tenancy & RBAC** — 79 Prisma models, permission matrix, and app-layer org scoping enforced by a Prisma client extension (with a drift test that fails if a tenant-owned model is ever left unscoped). |
 | 👤 | **Self-service profile** — photo, name, e-mail, password & TOTP two-factor, plus a live plan-&-usage view. |
@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.7.0** — Accounts from Active Directory: whoever joins the access group gets an ASHA account within a minute, existing accounts can be linked to their person in the directory and keep their password, groups and desktops, and identity providers can be edited.
 - **1.6.1** — Remote Desktop clients sign in to every desktop: the Windows app offers encryption to hosts set to TLS, and a stored user name is handed over only together with its domain.
 - **1.6.0** — A downloaded `.rdp` file works from anywhere: Remote Desktop clients reach their desktop through ASHA as a gateway instead of dialling its local address. Off until an admin allows it.
 - **1.5.1** — *Download apps* in the menus offers the Windows and the Mac app on every device, with a link to copy and what to choose on the first start.
