@@ -38,6 +38,41 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.6.1',
+    date: '2026-12-28',
+    title: {
+      en: 'Signing in with Remote Desktop',
+      de: 'Anmelden mit Remotedesktop',
+      fa: 'ورود با ریموت دسکتاپ',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'In the Windows app, some desktops refused the direct Remote Desktop connection with “authentication is not enabled”. They open now: Windows asks for your user name and password first.',
+          de: 'In der Windows-App lehnten manche Desktops die direkte Remotedesktop-Verbindung ab, mit der Meldung „Authentifizierung nicht aktiviert“. Sie öffnen sich jetzt: Windows fragt vorher nach Benutzername und Passwort.',
+          fa: 'در برنامهٔ ویندوز، بعضی دسکتاپ‌ها اتصال مستقیم ریموت دسکتاپ را با پیام «احراز هویت فعال نیست» رد می‌کردند. حالا باز می‌شوند: ویندوز اول نام کاربری و رمز عبور شما را می‌پرسد.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'Remote Desktop clients turned down the right password because ASHA filled in the user name without its domain. ASHA now fills it in only together with the domain. Otherwise enter it as DOMAIN\\name.',
+          de: 'Remotedesktop-Clients wiesen das richtige Passwort ab, weil ASHA den Benutzernamen ohne Domäne eingetragen hat. ASHA trägt ihn jetzt nur noch mit Domäne ein. Fehlt er, gib ihn als DOMÄNE\\Name ein.',
+          fa: 'کلاینت‌های ریموت دسکتاپ رمز درست را هم رد می‌کردند، چون آشا نام کاربری را بدون دامنه پر می‌کرد. حالا آشا نام را فقط همراه دامنه پر می‌کند. اگر خالی بود، آن را به شکل ⁦DOMAIN\\name⁩ وارد کنید.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'For administrators: the user name of a server can be stored as DOMAIN\\name. The viewer and Remote Desktop clients both sign in with it.',
+          de: 'Für Administratoren: Der Benutzername eines Servers kann als DOMÄNE\\Name hinterlegt werden. Viewer und Remotedesktop-Clients melden sich beide damit an.',
+          fa: 'برای مدیران: نام کاربری سرور را می‌توانید به شکل ⁦DOMAIN\\name⁩ ذخیره کنید. هم نمایشگر و هم کلاینت‌های ریموت دسکتاپ با آن وارد می‌شوند.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.6.0',
     date: '2026-12-28',
     title: {
