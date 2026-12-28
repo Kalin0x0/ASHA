@@ -17,6 +17,9 @@ const DEBUG_PORT = 9333;
 const run = (cmd, ...args) => execFileSync(cmd, args, { encoding: 'utf8' }).trim();
 const press = (key, modifier = 'command') =>
   run('osascript', '-e', `tell application "System Events" to keystroke "${key}" using ${modifier} down`);
+// Asked of macOS: the pages count as visible all the time, so that they keep running.
+const windows = () =>
+  Number(run('osascript', '-e', 'tell application "System Events" to count windows of process "ASHA"'));
 
 // ── The server ───────────────────────────────────────────────────────────────
 
@@ -134,10 +137,11 @@ try {
   });
 
   await step('closing the main window hides it, and the Dock brings it back', async () => {
+    await until('it alone', () => windows() === 1);
     press('w');
-    await until('it to hide', async () => (await read(`${origin}/`, 'document.visibilityState')) === 'hidden');
+    await until('it to hide', () => windows() === 0);
     run('open', bundle);
-    await until('it to return', async () => (await read(`${origin}/`, 'document.visibilityState')) === 'visible');
+    await until('it to return', () => windows() === 1);
   });
 
   await step('a link opens its desktop', async () => {
