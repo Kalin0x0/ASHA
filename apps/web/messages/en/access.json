@@ -235,20 +235,54 @@
         "bindDN": "Bind DN",
         "bindPassword": "Bind Password",
         "baseDN": "Base DN",
+        "groupDN": "Access group (DN)",
         "userFilter": "User Filter",
         "caCert": "CA Certificate (PEM)"
       }
+    },
+    "configHints": {
+      "groupDN": "Everyone in this group gets an Asha account within a minute, and only they can sign in. Nested groups count."
     },
     "identityProviders": {
       "title": "Identity providers",
       "empty": "No external providers configured yet.",
       "testLdap": "Test LDAP bind"
     },
+    "directory": {
+      "title": "People from the directory",
+      "count": "{count, plural, one {# person in the group} other {# people in the group}}",
+      "syncNow": "Sync now",
+      "synced": "{count, plural, =0 {Everyone has an account already} one {# account created} other {# accounts created}}",
+      "noGroup": "Name an access group first. Its members then get an account by themselves.",
+      "setGroup": "Set the group",
+      "hintOn": "New people in the group get an account within a minute. If somebody already has one here, link it: it keeps its password, groups and desktops, and the directory password works too.",
+      "hintOff": "This provider is disabled, so no accounts are created yet. Link the accounts that already exist first, then enable it.",
+      "empty": "Nobody is in this group yet.",
+      "state": {
+        "linked": "Linked",
+        "existing": "Account with this name exists",
+        "new": "No account yet",
+        "disabled": "Disabled in the directory"
+      },
+      "systemAdmin": "System administrator",
+      "choose": "Choose an existing account…",
+      "chooseFor": "Existing account for {name}",
+      "link": "Link",
+      "linkedToast": "{name} is linked",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink {account}?",
+      "unlinkDescription": "The account stays and opens with its own password only. If {name} is still in the group, they get a new account.",
+      "unlinkedToast": "Link removed",
+      "actionFailed": "That did not work"
+    },
     "addProvider": {
       "title": "Add provider",
       "displayName": "Display name",
       "displayNamePlaceholder": "{type} login",
       "createdDisabledNote": "Created disabled — enable after a successful test"
+    },
+    "edit": {
+      "secretKept": "Unchanged"
     },
     "scim": {
       "title": "SCIM 2.0 provisioning",
@@ -269,6 +303,7 @@
       "providerAddedDescription": "Disabled by default — enable after testing.",
       "createFailed": "Could not create provider",
       "updateFailed": "Could not update provider",
+      "providerSaved": "Provider saved",
       "providerRemoved": "Provider removed",
       "removeFailed": "Could not remove provider",
       "ldapTestSucceeded": "LDAP bind succeeded",
