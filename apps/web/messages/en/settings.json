@@ -6,10 +6,10 @@
     "helpOff": "Two-step verification is optional. People can turn it on in their profile; once it is on, only an administrator can reset it."
   },
   "nativeClient": {
-    "title": "Windows app: direct Remote Desktop",
-    "description": "Let ASHA for Windows open desktops with Windows' own Remote Desktop client: local drives, printers, smart cards and several monitors.",
-    "helpOn": "This connection is encrypted from the PC to the Windows host. ASHA carries it but cannot look inside, so it cannot be observed or recorded. Desktops with a watermark or with blocked clipboard, files, printing or sound keep opening in the viewer.",
-    "helpOff": "The Windows app opens every desktop in the viewer. All protections apply there."
+    "title": "Remote Desktop through ASHA",
+    "description": "Let users open desktops with a real Remote Desktop client from anywhere: directly in the Windows app, or with a downloaded .rdp file in any other client. With local drives, printers and several monitors.",
+    "helpOn": "This connection is encrypted from the user's device to the Windows host. ASHA carries it but cannot look inside, so it cannot be observed or recorded. Desktops with a watermark or with blocked clipboard, files, printing or sound keep opening in the viewer.",
+    "helpOff": "Every desktop opens in the viewer, where all protections apply. A downloaded .rdp file leads straight to the Windows host and only works in its network."
   },
   "assist": {
     "title": "Support control",

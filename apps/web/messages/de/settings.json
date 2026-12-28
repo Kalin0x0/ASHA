@@ -6,10 +6,10 @@
     "helpOff": "Die Bestätigung in zwei Schritten ist freiwillig. Nutzer können sie im Profil einschalten; danach kann nur ein Administrator sie zurücksetzen."
   },
   "nativeClient": {
-    "title": "Windows-App: direkter Remotedesktop",
-    "description": "ASHA für Windows darf Desktops mit dem Remotedesktop-Programm von Windows öffnen: mit lokalen Laufwerken, Druckern, Smartcards und mehreren Monitoren.",
-    "helpOn": "Diese Verbindung ist vom PC bis zum Windows-Rechner verschlüsselt. ASHA leitet sie weiter, kann aber nicht hineinsehen. Beobachten und Aufzeichnen sind dort nicht möglich. Desktops mit Wasserzeichen oder mit gesperrter Zwischenablage, gesperrten Dateien, Druckern oder Ton öffnen sich weiterhin im Viewer.",
-    "helpOff": "Die Windows-App öffnet jeden Desktop im Viewer. Dort gelten alle Schutzregeln."
+    "title": "Remotedesktop über ASHA",
+    "description": "Nutzer dürfen Desktops von überall mit einem echten Remotedesktop-Client öffnen: direkt in der Windows-App oder mit einer heruntergeladenen .rdp-Datei in jedem anderen Client. Mit lokalen Laufwerken, Druckern und mehreren Monitoren.",
+    "helpOn": "Diese Verbindung ist vom Gerät des Nutzers bis zum Windows-Rechner verschlüsselt. ASHA leitet sie weiter, kann aber nicht hineinsehen. Beobachten und Aufzeichnen sind dort nicht möglich. Desktops mit Wasserzeichen oder mit gesperrter Zwischenablage, gesperrten Dateien, Druckern oder Ton öffnen sich weiterhin im Viewer.",
+    "helpOff": "Jeder Desktop öffnet sich im Viewer, dort gelten alle Schutzregeln. Eine heruntergeladene .rdp-Datei führt direkt zum Windows-Rechner und funktioniert nur in dessen Netzwerk."
   },
   "assist": {
     "title": "Fernsteuerung (Support)",

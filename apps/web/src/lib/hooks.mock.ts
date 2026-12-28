@@ -417,9 +417,10 @@ export function useDeleteWorkspace() {
 }
 
 export function useDownloadRdp() {
-  return useCallback(async (workspace: Workspace, opts: RdpFileOptions = {}) => {
+  return useCallback(async (workspace: Workspace, opts: RdpFileOptions = {}, _throughAsha = false): Promise<boolean> => {
     const host = workspace.serverName ?? workspace.name;
     downloadRdpFile(`${host}.rdp`, buildMockRdpFile(host, 'Administrator', opts));
+    return true;
   }, []);
 }
 
