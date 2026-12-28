@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { assertProductionSecrets, type ProxyEnv } from './env.js';
 
-const base = { port: 4100, redisUrl: '', apiUrl: '', sessionCacheTtl: 0 };
+const base = { port: 4100, gatewayPort: 4101, redisUrl: '', apiUrl: '', sessionCacheTtl: 0 };
 const original = process.env.NODE_ENV;
 afterEach(() => {
   process.env.NODE_ENV = original;

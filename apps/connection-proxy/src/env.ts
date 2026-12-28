@@ -8,6 +8,8 @@ const DEV_JWT_SECRETS = ['dev-jwt-secret-change-me', 'dev-access-secret-change-m
 
 export const proxyEnv = {
   port: Number(process.env.PROXY_PORT ?? 4100),
+  /** Where Remote Desktop clients knock, see gateway-server.ts. */
+  gatewayPort: Number(process.env.PROXY_GATEWAY_PORT ?? 4101),
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   /** Same secret used by the API to sign access tokens. */
   jwtSecret: process.env.JWT_SECRET ?? DEV_JWT_SECRETS[0]!,
