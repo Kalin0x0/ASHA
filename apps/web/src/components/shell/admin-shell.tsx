@@ -7,6 +7,7 @@ import { ProfileDialog } from '@/components/desktop/profile-dialog';
 import { landingPage } from '@/lib/nav';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AppsDialog } from '@/components/composite/apps-dialog';
 import { FeedbackWidget } from '@/components/composite/feedback-widget';
 import { AppBackground } from '@/components/decor/app-background';
 import { CommandPalette } from '@/components/shell/command-palette';
@@ -70,6 +71,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </Dialog.Portal>
       </Dialog.Root>}
       <ProfileDialog />
+      <AppsDialog />
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <Topbar />

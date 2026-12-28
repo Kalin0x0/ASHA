@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AppsDialog } from '@/components/composite/apps-dialog';
 import { ClassicDesktop } from '@/components/desktop/classic-desktop';
 import { Desktop } from '@/components/desktop/desktop';
 import { MacDesktop } from '@/components/desktop/mac-desktop';
@@ -31,6 +32,7 @@ export function DesktopShell() {
       {active === 'macos' ? <MacDesktop /> : active === 'classic' ? <ClassicDesktop /> : <Desktop />}
       {/* One profile dialog for every shell; opened from the top bar / Start menu. */}
       <ProfileDialog />
+      <AppsDialog />
     </>
   );
 }

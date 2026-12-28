@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutDashboard, LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { Download, LayoutDashboard, LogOut, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAuth } from '@/lib/api/auth-context';
+import { useAppsDialog } from '@/lib/apps-store';
 import { adminToolGroups, canAccessAdmin } from '@/lib/nav';
 import { useProfileDialog } from '@/lib/profile-store';
 
@@ -32,6 +33,7 @@ import { useProfileDialog } from '@/lib/profile-store';
 export function MenuBar() {
   const t = useTranslations('portal');
   const tNav = useTranslations('shell.nav');
+  const tApps = useTranslations('pwa.apps');
   const { user, logout } = useAuth();
   const canAdmin = canAccessAdmin(user?.permissions, user?.isSystemAdmin ?? false);
   const adminGroups = useMemo(
@@ -40,6 +42,7 @@ export function MenuBar() {
   );
   const router = useRouter();
   const openProfile = useProfileDialog((s) => s.openProfile);
+  const openApps = useAppsDialog((s) => s.openApps);
 
   const displayName = user?.displayName || user?.username || user?.email || 'Asha';
   const initials =
@@ -75,6 +78,9 @@ export function MenuBar() {
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => openProfile()}>
             <UserCircle2 className="size-4" /> {t('account.menuItem')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={openApps}>
+            <Download className="size-4" /> {tApps('menu')}
           </DropdownMenuItem>
           {canAdmin && (
             <DropdownMenuItem onSelect={() => router.push('/dashboard')}>
