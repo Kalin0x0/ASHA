@@ -67,6 +67,41 @@ describe('sign-in through a directory', () => {
     expect(directory).toHaveBeenCalledOnce();
   });
 
+  describe('for an account linked to its directory entry', () => {
+    const linked = { ...localUser, federatedFrom: 'p1', externalId: 'ldap:g1' };
+
+    beforeEach(() => {
+      db.user.findMany.mockResolvedValue([linked]);
+      db.user.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({ ...linked, id: where.id }));
+    });
+
+    it('takes the local password without asking the directory', async () => {
+      password.mockResolvedValue(true);
+      await expect(svc().login({ email: 'a', password: 'local' })).resolves.toBeDefined();
+      expect(directory).not.toHaveBeenCalled();
+    });
+
+    it('takes the directory password as well', async () => {
+      password.mockResolvedValue(false);
+      directory.mockResolvedValue({ id: 'u' });
+      await expect(svc().login({ email: 'a', password: 'windows' })).resolves.toBeDefined();
+      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ metadata: { method: 'ldap' } }));
+    });
+
+    it('refuses the password of a namesake', async () => {
+      password.mockResolvedValue(false);
+      directory.mockResolvedValue({ id: 'somebody-else' });
+      await expect(svc().login({ email: 'a', password: 'theirs' })).rejects.toThrow('Invalid credentials');
+      expect(db.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a password neither knows', async () => {
+      password.mockResolvedValue(false);
+      directory.mockResolvedValue(null);
+      await expect(svc().login({ email: 'a', password: 'wrong' })).rejects.toThrow('Invalid credentials');
+    });
+  });
+
   it('turns the name away when the directory says no', async () => {
     db.user.findMany.mockResolvedValue([]);
     directory.mockResolvedValue(null);

@@ -6,6 +6,7 @@ const { prismaMock } = vi.hoisted(() => ({
     user: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     userCredential: { deleteMany: vi.fn() },
     ssoMapping: { findMany: vi.fn() },
+    group: { findFirst: vi.fn() },
     userGroup: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
   },
 }));
@@ -131,6 +132,74 @@ describe('FederationService.provision', () => {
       expect.objectContaining({ where: { id: 'u5' }, data: { federatedFrom: 'ac1' } }),
     );
     expect(user.federatedFrom).toBe('ac1');
+  });
+});
+
+describe('FederationService.provision for a directory entry', () => {
+  const svc = new FederationService();
+  const jane = { email: 'jane@corp.test', username: 'jane', externalId: 'ldap:g1', entitled: true };
+  const row = { id: 'u1', orgId: 'org1', email: 'jane@corp.test', status: 'ACTIVE', federatedFrom: 'ac1', externalId: 'ldap:g1' };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    prismaMock.ssoMapping.findMany.mockResolvedValue([]);
+    prismaMock.userCredential.deleteMany.mockResolvedValue({ count: 0 });
+  });
+
+  it('opens the linked account even though name and address differ', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce({ ...row, id: 'old', email: 'j.doe@old.test', isSystemAdmin: true });
+    const user = await svc.provision('org1', 'ac1', jane);
+    expect(user.id).toBe('old');
+    expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
+      where: { orgId: 'org1', federatedFrom: 'ac1', externalId: 'ldap:g1' },
+    });
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.userCredential.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('starts a new account in the default group', async () => {
+    prismaMock.user.findFirst.mockResolvedValue(null);
+    prismaMock.group.findFirst.mockResolvedValue({ id: 'everyone' });
+    prismaMock.user.create.mockResolvedValue(row);
+    await svc.provision('org1', 'ac1', jane);
+    expect(prismaMock.group.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { orgId: 'org1', isDefault: true } }));
+    expect(prismaMock.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        username: 'jane',
+        externalId: 'ldap:g1',
+        federatedFrom: 'ac1',
+        groups: { create: [{ orgId: 'org1', groupId: 'everyone' }] },
+      }),
+    });
+  });
+
+  it('gives no group to somebody the provider merely knows', async () => {
+    prismaMock.user.findFirst.mockResolvedValue(null);
+    prismaMock.user.create.mockResolvedValue(row);
+    await svc.provision('org1', 'ac1', { email: 'jane@corp.test' });
+    expect(prismaMock.group.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.user.create.mock.calls[0]![0].data).not.toHaveProperty('groups');
+  });
+
+  it('refuses another entry that carries the linked person’s address', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...row, externalId: 'ldap:somebody', isSystemAdmin: true });
+    await expect(svc.provision('org1', 'ac1', jane)).rejects.toThrow(/different directory entry/);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('remembers the id of an account made before ids were kept', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...row, externalId: null });
+    prismaMock.user.update.mockResolvedValue(row);
+    await svc.provision('org1', 'ac1', jane);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { externalId: 'ldap:g1' } });
+    expect(prismaMock.userCredential.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('leaves the id SCIM gave an account', async () => {
+    prismaMock.user.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...row, externalId: 'okta-1' });
+    await expect(svc.provision('org1', 'ac1', jane)).resolves.toMatchObject({ externalId: 'okta-1' });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });
 

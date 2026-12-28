@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prismaMock, directory, clients } = vi.hoisted(() => ({
+const { prismaMock, directory, clients, searches } = vi.hoisted(() => ({
   prismaMock: { authConfig: { findFirst: vi.fn(), findMany: vi.fn() } },
   // Per-URL behaviour of the fake directory.
   directory: new Map<string, { bind: (dn: string, pw: string) => void; entries: Record<string, unknown>[] }>(),
   clients: [] as Array<{ url: string; tlsOptions?: Record<string, unknown> }>,
+  searches: [] as Array<{ base: string; filter: string }>,
 }));
 
 vi.mock('@asha/db', () => ({ prisma: prismaMock }));
@@ -17,7 +18,9 @@ vi.mock('ldapts', () => ({
     async bind(dn: string, pw: string) {
       directory.get(this.opts.url)!.bind(dn, pw);
     }
-    async search() {
+    async search(base: string, opts: { scope: string; filter: string }) {
+      searches.push({ base, filter: opts.filter });
+      if (opts.scope === 'base') throw new Error('No such object');
       return { searchEntries: directory.get(this.opts.url)!.entries };
     }
     async unbind() {}
@@ -80,6 +83,7 @@ describe('LdapService', () => {
     vi.clearAllMocks();
     directory.clear();
     clients.length = 0;
+    searches.length = 0;
   });
 
   it('signs in with the name the directory keeps and falls back to the UPN for mail', async () => {
@@ -129,5 +133,56 @@ describe('LdapService', () => {
     prismaMock.authConfig.findMany.mockResolvedValue([{ id: 'p2', name: 'up' }]);
     prismaMock.authConfig.findFirst.mockResolvedValue(provider('p2', 'ldaps://up'));
     await expect(svc.signInAny('o', 'jane', 'wrong')).resolves.toBeNull();
+  });
+
+  describe('with an access group', () => {
+    const groupDN = 'CN=Asha (all),CN=Users,DC=corp,DC=test';
+    const guid = Buffer.from('33221100554477668899aabbccddeeff', 'hex');
+    const member = '(memberOf=CN=Asha \\28all\\29,CN=Users,DC=corp,DC=test)';
+    const setup = (entries: Record<string, unknown>[], extra: Record<string, unknown> = {}) => {
+      directory.set('ldaps://dc.corp.test', { bind: acceptsJane, entries });
+      prismaMock.authConfig.findFirst.mockResolvedValue(provider('p1', 'ldaps://dc.corp.test', { groupDN, ...extra }));
+    };
+
+    it('only finds members at sign-in, whatever the user filter says', async () => {
+      setup([{ ...jane, objectGUID: guid }], { userFilter: 'sAMAccountName={username}' });
+      const { profile } = await svc.authenticate('o', 'p1', 'jane', 'right');
+      expect(searches[0]!.filter.startsWith(`(&(sAMAccountName=jane)(|${member}(memberOf:1.2.840.113556.1.4.1941:=`)).toBe(true);
+      expect(profile).toMatchObject({ externalId: 'ldap:00112233-4455-6677-8899-aabbccddeeff', entitled: true });
+    });
+
+    it('lists people, leaves computers out and marks who is switched off', async () => {
+      setup([
+        { ...jane, objectGUID: guid, objectClass: ['top', 'person', 'user'], userAccountControl: '512' },
+        { dn: 'CN=Joe', sAMAccountName: 'joe', objectClass: ['user'], userAccountControl: '514', entryUUID: 'ABC-1' },
+        { dn: 'CN=PC', sAMAccountName: 'PC$', objectClass: ['user', 'computer'] },
+      ]);
+      const people = await svc.people('o', 'p1');
+      expect(people.map((p) => [p.profile.username, p.disabled, p.profile.externalId])).toEqual([
+        ['jane', false, 'ldap:00112233-4455-6677-8899-aabbccddeeff'],
+        ['joe', true, 'ldap:abc-1'],
+      ]);
+      expect(people[1]!.profile.email).toBe('joe@o');
+      expect(searches[0]!.filter).toContain(member);
+    });
+
+    it('reports a group that does not exist instead of an empty one', async () => {
+      setup([]);
+      await expect(svc.people('o', 'p1')).rejects.toThrow(/group CN=Asha \(all\).* not found/);
+    });
+
+    it('works while the provider is still switched off', async () => {
+      setup([jane]);
+      prismaMock.authConfig.findFirst.mockResolvedValue({ ...provider('p1', 'ldaps://dc.corp.test', { groupDN }), enabled: false });
+      await expect(svc.people('o', 'p1')).resolves.toHaveLength(1);
+      await expect(svc.authenticate('o', 'p1', 'jane', 'right')).rejects.toThrow(/disabled/);
+    });
+  });
+
+  it('falls back to its own filter when the field was cleared', async () => {
+    directory.set('ldaps://dc.corp.test', { bind: acceptsJane, entries: [jane] });
+    prismaMock.authConfig.findFirst.mockResolvedValue(provider('p1', 'ldaps://dc.corp.test', { userFilter: '' }));
+    await svc.authenticate('o', 'p1', 'jane', 'right');
+    expect(searches[0]!.filter).toContain('(sAMAccountName=jane)');
   });
 });

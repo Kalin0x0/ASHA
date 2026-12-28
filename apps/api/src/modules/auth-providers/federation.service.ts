@@ -8,6 +8,25 @@ export interface FederatedProfile {
   displayName?: string;
   /** Raw IdP attributes used to evaluate group mappings (string or string[]). */
   attributes?: Record<string, string | string[] | undefined>;
+  /** The person's own id at the provider. Unlike the address it survives a rename. */
+  externalId?: string;
+  /**
+   * The provider names the people who may use Asha (a directory group), and
+   * this is one of them: a new account starts in the org's default group.
+   * Without it a new account has no rights until somebody grants them.
+   */
+  entitled?: boolean;
+}
+
+/** Marks a User.externalId as a directory entry, not an id SCIM handed over. */
+const DIRECTORY_ID_PREFIX = 'ldap:';
+
+export function directoryId(id: string): string {
+  return DIRECTORY_ID_PREFIX + id;
+}
+
+export function isDirectoryId(externalId: string | null | undefined): boolean {
+  return !!externalId?.startsWith(DIRECTORY_ID_PREFIX);
 }
 
 /**
@@ -28,11 +47,19 @@ export class FederationService {
     const email = profile.email.toLowerCase();
     const username = profile.username ?? email;
 
-    let user = await prisma.user.findFirst({ where: { orgId, email } });
+    // The account tied to this very entry comes first: addresses change, and an
+    // account that was here before the directory never had the directory's.
+    let user = profile.externalId
+      ? await prisma.user.findFirst({ where: { orgId, federatedFrom: authConfigId, externalId: profile.externalId } })
+      : null;
+    user ??= await prisma.user.findFirst({ where: { orgId, email } });
     if (!user) {
       // The IdP's short name can belong to a different local account ("jane"
       // here, "jane" in the directory); the address is unique, so fall back to it.
       const taken = await prisma.user.findFirst({ where: { orgId, username }, select: { id: true } });
+      const group = profile.entitled
+        ? await prisma.group.findFirst({ where: { orgId, isDefault: true }, select: { id: true } })
+        : null;
       user = await prisma.user.create({
         data: {
           orgId,
@@ -42,6 +69,8 @@ export class FederationService {
           status: 'ACTIVE',
           // Bind the identity to the provider that created it.
           federatedFrom: authConfigId,
+          ...(profile.externalId ? { externalId: profile.externalId } : {}),
+          ...(group ? { groups: { create: [{ orgId, groupId: group.id }] } } : {}),
         },
       });
       this.logger.log(`JIT-provisioned SSO user ${email} in org ${orgId}`);
@@ -56,14 +85,29 @@ export class FederationService {
       if (user.federatedFrom && user.federatedFrom !== authConfigId) {
         throw new Error('Account belongs to a different identity provider');
       }
+      // Same address, different entry: whoever can write an address into the
+      // directory must not get the account of the person it is linked to.
+      if (profile.externalId && isDirectoryId(user.externalId) && user.externalId !== profile.externalId) {
+        throw new Error('Account is linked to a different directory entry');
+      }
       // Adoption retires the local password (below). Whoever can set an address
       // in the directory must not be able to take a system administrator's
       // account that way, nor lock its owner out.
       if (!user.federatedFrom && user.isSystemAdmin) {
         throw new Error('A system administrator account cannot be adopted by an identity provider');
       }
-      if (!user.federatedFrom) {
-        user = await prisma.user.update({ where: { id: user.id }, data: { federatedFrom: authConfigId } });
+      const adopted = !user.federatedFrom;
+      const learnsId = !!profile.externalId && !user.externalId;
+      if (adopted || learnsId) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            ...(adopted ? { federatedFrom: authConfigId } : {}),
+            ...(learnsId ? { externalId: profile.externalId } : {}),
+          },
+        });
+      }
+      if (adopted) {
         // Adoption also retires any local password on the account. Whoever set
         // that password did so before the address was proven to belong to this
         // IdP identity — leaving it live would let them keep signing in as the
