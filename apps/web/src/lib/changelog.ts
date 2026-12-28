@@ -38,6 +38,41 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.6.0',
+    date: '2026-12-28',
+    title: {
+      en: 'Remote Desktop from anywhere',
+      de: 'Remotedesktop von überall',
+      fa: 'ریموت دسکتاپ از هر جا',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'A file downloaded with “RDP Client” now also works outside the network of the desktop. Your Remote Desktop client connects through ASHA instead of dialling a local address, without a VPN. Your administrator has to allow it once.',
+          de: 'Eine über „RDP-Client“ heruntergeladene Datei funktioniert jetzt auch außerhalb des Netzwerks, in dem der Desktop steht. Dein Remotedesktop-Client verbindet sich über ASHA statt mit einer lokalen Adresse, ganz ohne VPN. Dein Administrator muss das einmal erlauben.',
+          fa: 'فایلی که با «کلاینت RDP» دانلود می‌کنید، حالا بیرون از شبکهٔ دسکتاپ هم کار می‌کند. کلاینت ریموت دسکتاپ شما به‌جای نشانی محلی، از مسیر آشا و بدون VPN متصل می‌شود. مدیر شما باید یک بار آن را مجاز کند.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'The file belongs to the session it was downloaded for. Once that session has ended or you have signed out, download a new one.',
+          de: 'Die Datei gehört zu der Sitzung, für die du sie heruntergeladen hast. Ist die Sitzung beendet oder hast du dich abgemeldet, lade eine neue herunter.',
+          fa: 'هر فایل مال همان نشستی است که برایش دانلود شده. وقتی نشست تمام شد یا از حساب خود خارج شدید، فایل تازه‌ای دانلود کنید.',
+        },
+      },
+      {
+        type: 'changed',
+        text: {
+          en: 'For administrators: the setting “Windows app: direct Remote Desktop” is now called “Remote Desktop through ASHA” and covers downloaded files too. ASHA cannot observe, record or restrict these connections.',
+          de: 'Für Administratoren: Die Einstellung „Windows-App: direkter Remotedesktop“ heißt jetzt „Remotedesktop über ASHA“ und gilt auch für heruntergeladene Dateien. Solche Verbindungen kann ASHA nicht beobachten, aufzeichnen oder einschränken.',
+          fa: 'برای مدیران: تنظیم «برنامهٔ ویندوز: ریموت دسکتاپ مستقیم» حالا «ریموت دسکتاپ از مسیر آشا» نام دارد و فایل‌های دانلودشده را هم در بر می‌گیرد. آشا نمی‌تواند این اتصال‌ها را مشاهده، ضبط یا محدود کند.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.5.1',
     date: '2026-12-28',
     title: {
