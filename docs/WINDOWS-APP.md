@@ -47,8 +47,8 @@ and installs it when it is closed.
 | Sign-in to Windows | as set for the server | by the user, in the window |
 | Available for | every workspace | RDP servers, once an admin allows it |
 
-The second way is **off** until an admin switches on *Settings → General → Windows
-app: direct Remote Desktop*. A desktop with a watermark or with a blocked
+The second way is **off** until an admin switches on *Settings → General → Remote
+Desktop through ASHA*. A desktop with a watermark or with a blocked
 clipboard, file transfer, printing or sound keeps opening in the ASHA window
 either way. What this trades away is written down in
 [HARDENING.md](HARDENING.md#windows-app-round-2026-12-27).
@@ -56,6 +56,25 @@ either way. What this trades away is written down in
 No port has to be opened for it. The Remote Desktop connection travels through
 the HTTPS address of the server, and every connection needs a single-use ticket
 that is valid for one minute.
+
+## Any other Remote Desktop client
+
+The same setting lets a user take a desktop along without the app: *RDP Client* in
+the launch dialog starts the session and downloads a `.rdp` file for it. The file
+names ASHA as its Remote Desktop gateway, so it works from any network, and the
+address of the host is not what the client dials.
+
+- It works with Remote Desktop Connection on Windows (`mstsc`) and with Microsoft's
+  *Windows App* on macOS, iOS and Android. A client that cannot use WebSockets for
+  its gateway is refused.
+- The file belongs to the session and to the sign-in it was downloaded with. Once
+  the session has ended or the user has signed out, download a new one.
+- The server needs a certificate the device trusts, and the reverse proxy in front
+  of ASHA has to pass WebSockets on `/remoteDesktopGateway/`, as it does for the
+  viewer.
+
+With the setting off, the downloaded file leads straight to the host and works only
+in its network or over a VPN.
 
 ## Links
 

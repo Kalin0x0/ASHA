@@ -156,6 +156,24 @@ on GitHub's account security and TLS alone.
 - An administrator fixes the server address through managed preferences, which a
   user cannot change.
 
+## Remote Desktop gateway round (2026-12-28)
+
+- `rdp.nativeClient` now also covers downloaded `.rdp` files, which reach their host
+  through `/remoteDesktopGateway/` on the connection-proxy. It stays off unless an
+  admin sets it. What it trades away is the same as for the Windows app: the proxy
+  carries an encrypted connection it cannot observe, record or restrict.
+- The file holds a token (`typ: gateway`, 12 hours) for one session of one user. It
+  opens nothing by itself. For every connection the proxy trades it at the API for
+  the single-use ticket of the Windows app, and the API checks again that the
+  account is active, may launch sessions and is still signed in with the sign-in the
+  file came from, that the session runs and that the setting is on.
+- Whoever holds the file can therefore reach the sign-in of that one Windows host
+  until the session ends or its owner signs out. Windows still asks for a password.
+- The gateway ignores the host a client asks for: the target comes from the session
+  record. It offers no UDP and no older two-request transport.
+- Files and connections are audited as `session.rdp_file` and
+  `session.native_connect`, the latter with `via: gateway`.
+
 Still open from this round: without an Apple developer certificate the app is
 neither notarized nor hardened, users have to allow it by hand, and it cannot
 update itself. Its cookies are not encrypted on disk, since macOS would ask for

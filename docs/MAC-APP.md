@@ -60,7 +60,9 @@ desktop. These stay with the Mac:
 
 Desktops always open in the ASHA window. Windows' own Remote Desktop client, and
 with it local drives, printers, smart cards and several monitors, is part of the
-Windows app only.
+Windows app only. For those on a Mac, open the `.rdp` file from the launch dialog
+with Microsoft's *Windows App*; an admin has to allow
+[Remote Desktop through ASHA](WINDOWS-APP.md#any-other-remote-desktop-client).
 
 ## Links
 
