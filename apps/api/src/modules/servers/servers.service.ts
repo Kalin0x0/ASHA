@@ -320,6 +320,9 @@ export class ServersService {
    * the server's RDP host, so multi-monitor, clipboard and local-drive access
    * all work through the real client. Returns `{ filename, content }` — the web
    * turns it into a download. No session/Redis record is created (no proxy).
+   *
+   * Only of use where the host can be reached from the user's machine. The file
+   * that goes through ASHA is NativeClientService.rdpFile.
    */
   async rdpFile(
     orgId: string,

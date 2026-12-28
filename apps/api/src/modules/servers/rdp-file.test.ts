@@ -24,6 +24,15 @@ describe('buildRdpFile', () => {
     expect(buildRdpFile({ address: 'host:53389' })).toContain('full address:s:host:53389');
   });
 
+  it('leads straight to the host, or through a gateway that asks for nothing', () => {
+    expect(buildRdpFile({ address: 'h' })).toContain('gatewayusagemethod:i:0');
+    const rdp = buildRdpFile({ address: 'h', gateway: { host: 'asha.example.org', token: 'a.b.c' } });
+    expect(rdp).toContain('gatewayhostname:s:asha.example.org\r\n');
+    expect(rdp).toContain('gatewayusagemethod:i:1\r\n');
+    expect(rdp).toContain('gatewayaccesstoken:s:a.b.c\r\n');
+    expect(rdp).not.toContain('gatewayusagemethod:i:0');
+  });
+
   it('disables redirection when flags are off', () => {
     const rdp = buildRdpFile({ address: 'h', multimon: false, clipboard: false, drives: false, printers: false });
     expect(rdp).toContain('use multimon:i:0');
