@@ -45,9 +45,21 @@ declare global {
   }
 }
 
+export type Platform = 'windows' | 'mac';
+
 /** Where the installers of the current version live. */
-export const WINDOWS_APP_URL = 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA-Setup.exe';
-export const MAC_APP_URL = 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA.dmg';
+export const INSTALLERS: Record<Platform, string> = {
+  windows: 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA-Setup.exe',
+  mac: 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA.dmg',
+};
+
+/** The kind of computer behind a browser, or null where no app exists. */
+export function platformOf(userAgent: string, touchPoints: number): Platform | null {
+  if (/Windows NT/.test(userAgent)) return 'windows';
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  if (/Macintosh/.test(userAgent) && touchPoints === 0) return 'mac';
+  return null;
+}
 
 export function desktopApp(): DesktopBridge | null {
   return typeof window === 'undefined' ? null : (window.ashaDesktop ?? null);
@@ -58,6 +70,15 @@ const never = () => () => undefined;
 /** The app around this page, or null in a browser and while rendering on the server. */
 export function useDesktopApp(): DesktopBridge | null {
   return useSyncExternalStore(never, desktopApp, () => null);
+}
+
+/** The computer this page runs on, or null elsewhere and while rendering on the server. */
+export function usePlatform(): Platform | null {
+  return useSyncExternalStore(
+    never,
+    () => platformOf(navigator.userAgent, navigator.maxTouchPoints),
+    () => null,
+  );
 }
 
 /** Open a viewer page: in a window of its own inside the app, in place elsewhere. */

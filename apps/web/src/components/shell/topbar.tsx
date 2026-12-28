@@ -4,7 +4,7 @@ import { useProfileDialog } from '@/lib/profile-store';
 import { canAccessRoute } from '@/lib/nav';
 import { isLive } from '@/lib/api/mode';
 import { useEffect, useState } from 'react';
-import { AppWindow, Bell, ChevronRight, LogOut, Menu, Search, Settings, User } from 'lucide-react';
+import { AppWindow, Bell, ChevronRight, Download, LogOut, Menu, Search, Settings, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { usePathname } from 'next/navigation';
@@ -17,6 +17,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/api/auth-context';
+import { useAppsDialog } from '@/lib/apps-store';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +32,7 @@ import { useUIStore } from '@/lib/ui-store';
 export function Topbar() {
   const pathname = usePathname();
   const openProfile = useProfileDialog(s => s.openProfile);
+  const openApps = useAppsDialog((s) => s.openApps);
   const [mac, setMac] = useState(false);
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   const router = useRouter();
@@ -39,6 +41,7 @@ export function Topbar() {
   const match = findNavItem(pathname);
   const t = useTranslations('shell.topbar');
   const tNav = useTranslations('shell.nav');
+  const tApps = useTranslations('pwa.apps');
 
   // Real signed-in identity (was hardcoded "Administrator / Asha Admin / AD").
   const displayName = user?.displayName?.trim() || user?.username || user?.email || 'User';
@@ -148,6 +151,9 @@ export function Topbar() {
           </DropdownMenuItem>}
           <DropdownMenuItem onSelect={openProfile}>
             <User className="size-4" /> {t('profile')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={openApps}>
+            <Download className="size-4" /> {tApps('menu')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem destructive onSelect={signOut}>

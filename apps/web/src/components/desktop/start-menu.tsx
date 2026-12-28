@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { LayoutDashboard, Loader2, Power, Search, ShieldCheck, Star } from 'lucide-react';
+import { Download, LayoutDashboard, Loader2, Power, Search, ShieldCheck, Star } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { AppIcon } from '@/components/composite/app-icon';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/lib/api/auth-context';
+import { useAppsDialog } from '@/lib/apps-store';
 import { adminToolGroups, canAccessAdmin } from '@/lib/nav';
 import { useProfileDialog } from '@/lib/profile-store';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
@@ -42,6 +43,7 @@ export function StartMenu({
 }) {
   const t = useTranslations('portal');
   const tNav = useTranslations('shell.nav');
+  const tApps = useTranslations('pwa.apps');
   const { user, logout } = useAuth();
   const canAdmin = canAccessAdmin(user?.permissions, user?.isSystemAdmin ?? false);
   const adminGroups = useMemo(
@@ -50,6 +52,7 @@ export function StartMenu({
   );
   const router = useRouter();
   const openProfile = useProfileDialog((s) => s.openProfile);
+  const openApps = useAppsDialog((s) => s.openApps);
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -257,7 +260,18 @@ export function StartMenu({
                     </Avatar>
                     <span className="truncate text-sm font-medium">{displayName}</span>
                   </button>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        openApps();
+                      }}
+                      className="flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-white/10 hover:text-foreground ring-gold-focus"
+                    >
+                      <Download className="size-4" aria-hidden />
+                      {tApps('menu')}
+                    </button>
                     {canAdmin && (
                       <button
                         type="button"

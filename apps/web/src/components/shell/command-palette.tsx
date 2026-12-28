@@ -2,12 +2,13 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Command } from 'cmdk';
-import { CornerDownLeft, MonitorPlay, Moon, Play, Search, Star, Sun } from 'lucide-react';
+import { CornerDownLeft, Download, MonitorPlay, Moon, Play, Search, Star, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useAppsDialog } from '@/lib/apps-store';
 import { useOpenDesktop } from '@/lib/desktop-app';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
 import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
@@ -27,6 +28,8 @@ export function CommandPalette() {
   const launch = useLaunchSession();
   const t = useTranslations('shell.palette');
   const tNav = useTranslations('shell.nav');
+  const tApps = useTranslations('pwa.apps');
+  const openApps = useAppsDialog((s) => s.openApps);
 
   const favWorkspaces = useMemo(
     () => orderByFavorites(workspaces.filter((w) => w.enabled), favorites.ids),
@@ -101,6 +104,9 @@ export function CommandPalette() {
                 </Item>
                 <Item onSelect={() => run(() => router.push('/sessions/monitor'))} icon={<MonitorPlay className="size-4" />}>
                   {t('viewLiveSessions')}
+                </Item>
+                <Item onSelect={() => run(openApps)} icon={<Download className="size-4" />}>
+                  {tApps('menu')}
                 </Item>
                 <Item
                   onSelect={() => run(() => setTheme(resolvedTheme === 'light' ? 'dark' : 'light'))}
