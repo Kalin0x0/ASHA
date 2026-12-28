@@ -56,8 +56,8 @@ export function LaunchDialog({
   const downloadRdp = useDownloadRdp();
   const rdpCapable = workspace?.protocol === 'RDP';
   const app = useDesktopApp();
-  const nativeClient = useNativeClient(app !== null);
-  const nativeCapable = nativeClient && rdpCapable && Boolean(app?.features.includes('native-rdp'));
+  const throughAsha = useNativeClient(rdpCapable) && rdpCapable;
+  const nativeCapable = throughAsha && Boolean(app?.features.includes('native-rdp'));
 
   const [mode, setMode] = useState<Mode>('web');
   const [opts, setOpts] = useState<Required<RdpFileOptions>>({
@@ -85,7 +85,10 @@ export function LaunchDialog({
   const onDownload = async () => {
     setDownloading(true);
     try {
-      await downloadRdp(workspace, opts);
+      if (!(await downloadRdp(workspace, opts, throughAsha))) {
+        toast.error(t('downloadError'));
+        return;
+      }
       toast.success(t('downloaded'), { description: t('downloadedHint') });
       onOpenChange(false);
     } catch (err) {
@@ -176,7 +179,7 @@ export function LaunchDialog({
 
           {/* RDP client options */}
           {mode === 'rdp' && (
-            <div className="space-y-2 rounded-lg border border-border-subtle bg-anthracite-950/30 p-3">
+            <div className="space-y-2 rounded-lg border border-border-subtle bg-muted p-3 dark:bg-anthracite-950/30">
               <p className="text-xs font-medium text-foreground">{t('options')}</p>
               {toggles.map(({ key, label, hint }) => (
                 <OptionToggle
@@ -187,12 +190,12 @@ export function LaunchDialog({
                   onChange={(on) => setOpts((o) => ({ ...o, [key]: on }))}
                 />
               ))}
-              <p className="pt-1 text-[11px] text-muted-foreground">{t('rdpReachabilityHint')}</p>
+              <p className="pt-1 text-[11px] text-muted-foreground">{t(throughAsha ? 'rdpGatewayHint' : 'rdpReachabilityHint')}</p>
             </div>
           )}
 
           {mode === 'native' && (
-            <div className="space-y-2 rounded-lg border border-border-subtle bg-anthracite-950/30 p-3">
+            <div className="space-y-2 rounded-lg border border-border-subtle bg-muted p-3 dark:bg-anthracite-950/30">
               <p className="text-xs font-medium text-foreground">{t('options')}</p>
               {nativeToggles.map(({ key, label, hint }) => (
                 <OptionToggle

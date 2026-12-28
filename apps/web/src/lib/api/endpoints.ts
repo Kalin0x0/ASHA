@@ -996,7 +996,7 @@ export interface RdpFileOptions {
   drives?: boolean;
   printers?: boolean;
 }
-export const getServerRdpFile = (id: string, o: RdpFileOptions = {}) => {
+const rdpFileQuery = (o: RdpFileOptions) => {
   const q = new URLSearchParams();
   const set = (k: string, v: boolean | undefined) => {
     if (v !== undefined) q.set(k, v ? '1' : '0');
@@ -1006,10 +1006,16 @@ export const getServerRdpFile = (id: string, o: RdpFileOptions = {}) => {
   set('drives', o.drives);
   set('printers', o.printers);
   const qs = q.toString();
-  return apiFetch<ApiRdpFile>(`/servers/${id}/rdp-file${qs ? `?${qs}` : ''}`);
+  return qs ? `?${qs}` : '';
 };
+/** Leads straight to the host, so it only works where the host can be reached. */
+export const getServerRdpFile = (id: string, o: RdpFileOptions = {}) =>
+  apiFetch<ApiRdpFile>(`/servers/${id}/rdp-file${rdpFileQuery(o)}`);
+/** Leads through ASHA into one session, from anywhere. */
+export const createSessionRdpFile = (sessionId: string, o: RdpFileOptions = {}) =>
+  apiFetch<ApiRdpFile>(`/native-client/sessions/${sessionId}/rdp-file${rdpFileQuery(o)}`, { method: 'POST' });
 
-/** Whether the Windows app may use Windows' own Remote Desktop client. */
+/** Whether Remote Desktop clients may connect through ASHA. */
 export const getNativeClient = () => apiFetch<{ enabled: boolean }>('/native-client');
 
 /** One connection of that client to one session. Each reconnect needs a new one. */

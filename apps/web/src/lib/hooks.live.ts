@@ -402,15 +402,28 @@ export function useDeleteWorkspace() {
   );
 }
 
+/** `throughAsha`: the file opens a session of its own and works from anywhere. False if that did not start. */
 export function useDownloadRdp() {
-  return useCallback(async (workspace: Workspace, opts: RdpFileOptions = {}) => {
-    if (!workspace.serverId) throw new Error('This workspace has no bound RDP server');
-    const file = await api.getServerRdpFile(workspace.serverId, opts);
-    downloadRdpFile(file.filename, file.content);
-  }, []);
+  const launch = useLaunchSession();
+  return useCallback(
+    async (workspace: Workspace, opts: RdpFileOptions = {}, throughAsha = false): Promise<boolean> => {
+      if (!workspace.serverId) throw new Error('This workspace has no bound RDP server');
+      let file: api.ApiRdpFile;
+      if (throughAsha) {
+        const session = await launch(workspace.id);
+        if (!session) return false;
+        file = await api.createSessionRdpFile(session.id, opts);
+      } else {
+        file = await api.getServerRdpFile(workspace.serverId, opts);
+      }
+      downloadRdpFile(file.filename, file.content);
+      return true;
+    },
+    [launch],
+  );
 }
 
-/** Off until an administrator turns it on. Only the Windows app has a reason to ask. */
+/** Off until an administrator turns it on. */
 export function useNativeClient(wanted = true): boolean {
   const { data } = useQuery({ queryKey: ['native-client'], queryFn: api.getNativeClient, enabled: wanted });
   return data?.enabled ?? false;
