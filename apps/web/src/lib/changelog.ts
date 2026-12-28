@@ -38,6 +38,41 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.7.0',
+    date: '2026-12-28',
+    title: {
+      en: 'Accounts from Active Directory',
+      de: 'Konten aus Active Directory',
+      fa: 'حساب از روی اکتیو دایرکتوری',
+    },
+    changes: [
+      {
+        type: 'added',
+        text: {
+          en: 'For administrators: name an access group in the directory under Access › Authentication. Whoever joins that group gets an ASHA account within a minute, and only its members can sign in through the directory.',
+          de: 'Für Administratoren: Trag unter Zugriff › Authentifizierung eine Zugangsgruppe aus dem Verzeichnis ein. Wer in diese Gruppe kommt, hat innerhalb einer Minute ein ASHA-Konto, und nur ihre Mitglieder können sich über das Verzeichnis anmelden.',
+          fa: 'برای مدیران: در بخش دسترسی › احراز هویت یک گروه دسترسی از دایرکتوری وارد کنید. هر کس عضو آن گروه شود ظرف یک دقیقه حساب آشا می‌گیرد و فقط اعضای آن می‌توانند از طریق دایرکتوری وارد شوند.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Accounts that already exist can be linked to their person in the directory. They keep their password, groups and desktops, and open with the Windows password as well.',
+          de: 'Konten, die es schon gibt, lassen sich mit ihrer Person im Verzeichnis verknüpfen. Passwort, Gruppen und Desktops bleiben, und das Windows-Passwort funktioniert zusätzlich.',
+          fa: 'حساب‌های موجود را می‌توانید به شخص خودشان در دایرکتوری پیوند دهید. رمز، گروه‌ها و دسکتاپ‌ها می‌مانند و رمز ویندوز هم کار می‌کند.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'The settings of an identity provider can be edited. Until now it had to be deleted and added again.',
+          de: 'Die Einstellungen eines Identitätsproviders lassen sich bearbeiten. Bisher musste man ihn löschen und neu anlegen.',
+          fa: 'تنظیمات ارائه‌دهندهٔ هویت را می‌توانید ویرایش کنید. تا حالا باید آن را حذف و دوباره اضافه می‌کردید.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.6.1',
     date: '2026-12-28',
     title: {
