@@ -9,7 +9,7 @@ macOS 13 or later.
 ## Install
 
 1. Download `ASHA.dmg` from the [latest release](https://github.com/Kalin0x0/ASHA/releases/latest)
-   or from the install button in the portal.
+   or in the portal: the install button on a Mac, *Download apps* in the menus on any device.
 2. Open it and drag ASHA into *Applications*.
 3. Open ASHA. macOS says that it could not check the app: choose **Done**.
 4. Go to *System Settings → Privacy & Security*, scroll down and choose **Open Anyway**.
