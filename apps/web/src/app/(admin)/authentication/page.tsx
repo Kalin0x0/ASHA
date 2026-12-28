@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import {
   Check,
@@ -212,6 +213,7 @@ export default function AuthenticationPage() {
         <a href="#providers">{t('authentication.identityProviders.title')}</a>
         <a href="#provisioning">{t('authentication.scim.title')}</a>
       </nav>
+      <ManagementPanels labels={[t('authentication.identityProviders.title'), t('authentication.addProvider.title')]} stacked>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 id="providers" className="scroll-mt-24 font-display text-lg font-medium">{t('authentication.identityProviders.title')}</h2>
@@ -288,7 +290,7 @@ export default function AuthenticationPage() {
 
         <div>
           <Label>{t('authentication.addProvider.displayName')}</Label>
-          <Input
+          <Input aria-label={t('authentication.addProvider.displayName')}
             placeholder={t('authentication.addProvider.displayNamePlaceholder', { type: t(`authentication.providerType.${newType}`) })}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -331,6 +333,7 @@ export default function AuthenticationPage() {
           <Badge variant="info">{t('authentication.addProvider.createdDisabledNote')}</Badge>
         </div>
       </Card>
+      </ManagementPanels>
 
       {/* SCIM provisioning */}
       <Card elevation={1} className="space-y-4 p-5">
@@ -461,15 +464,15 @@ function MappingPanel({ providerId, groups }: { providerId: string; groups: ApiG
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-[8rem]">
           <Label className="text-xs">{t('authentication.mappings.attribute')}</Label>
-          <Input value={attribute} onChange={(e) => setAttribute(e.target.value)} placeholder="groups" />
+          <Input aria-label={t('authentication.mappings.attribute')} value={attribute} onChange={(e) => setAttribute(e.target.value)} placeholder="groups" />
         </div>
         <div className="min-w-[8rem]">
           <Label className="text-xs">{t('authentication.mappings.value')}</Label>
-          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="admins" />
+          <Input aria-label={t('authentication.mappings.value')} value={value} onChange={(e) => setValue(e.target.value)} placeholder="admins" />
         </div>
         <div className="min-w-[10rem]">
           <Label className="text-xs">{t('authentication.mappings.ashaGroup')}</Label>
-          <select
+          <select aria-label={t('authentication.mappings.ashaGroup')}
             value={groupId}
             onChange={(e) => setGroupId(e.target.value)}
             className="native-select w-full"

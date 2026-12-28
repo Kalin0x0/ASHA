@@ -1907,7 +1907,7 @@ export default function ConnectPage() {
     <div
       ref={containerRef}
       style={touchChromeStyle(chrome)}
-      className="pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground"
+      className="asha-viewer on-dark pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground"
     >
       {resMenuOpen && <div className="fixed inset-0 z-40" onClick={() => setResMenuOpen(false)} aria-hidden />}
       <header
@@ -2606,7 +2606,7 @@ function Overlay({
   if (recovering) {
     return (
       <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
-        <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
+        <div role="status" className="connection-state flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
           <span className="flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">
             {offline ? <Wifi className="size-6" /> : <Loader2 className="size-6 animate-spin" />}
           </span>
@@ -2635,7 +2635,7 @@ function Overlay({
   }
   return (
     <div className="absolute inset-0 grid place-items-center bg-anthracite-950/80 backdrop-blur-sm">
-      <div className="flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
+      <div role="status" className="connection-state flex max-w-sm flex-col items-center gap-4 px-6 text-center [zoom:var(--viewer-zoom)]">
         {state === 'connecting' && (
           <>
             <span className="flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/10 text-gold-300">

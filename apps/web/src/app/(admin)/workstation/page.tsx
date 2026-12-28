@@ -6,5 +6,5 @@ import { WorkstationLauncher } from '@/components/composite/workstation-launcher
  * launcher-in-shell; the standalone end-user portal (`/`) stays chrome-free.
  */
 export default function WorkstationPage() {
-  return <WorkstationLauncher />;
+  return <WorkstationLauncher embedded />;
 }

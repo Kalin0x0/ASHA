@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, useCopy, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -145,6 +146,7 @@ export default function ApiKeysPage() {
         <StatCard label={t('apiKeys.totalIssued')} value={keys.length} icon={KeyRound} />
       </div>
 
+      <ManagementPanels labels={[t('apiKeys.keysHeading'), t('apiKeys.createKey')]} stacked>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('apiKeys.keysHeading')}</h2>
@@ -187,11 +189,11 @@ export default function ApiKeysPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tCommon('labels.name')}</Label>
-            <Input placeholder="ci-deploy-bot" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tCommon('labels.name')} placeholder="ci-deploy-bot" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('apiKeys.expiresInDays')}</Label>
-            <Input
+            <Input aria-label={t('apiKeys.expiresInDays')}
               type="number"
               min={1}
               placeholder={t('apiKeys.neverPlaceholder')}
@@ -223,6 +225,7 @@ export default function ApiKeysPage() {
           {t('apiKeys.createKey')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

@@ -388,14 +388,14 @@ export default function UsersPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 max-sm:[&>:last-child:nth-child(odd)]:col-span-2">
         <StatCard label={t('users.stats.totalUsers')} value={users.length} icon={UsersIcon} primary />
-        <StatCard label={tc('labels.active')} value={active} icon={UserCheck} />
+        <StatCard label={tc('labels.active')} value={active} icon={UserCheck} tone="success" />
         <StatCard label={t('users.stats.withTwoFactor')} value={withMfa} icon={Shield} />
       </div>
 
       <div className="relative max-w-md">
         <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder={t('users.searchPlaceholder')}
+          type="search" aria-label={t('users.searchPlaceholder')} placeholder={t('users.searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="h-10 ps-9"
@@ -407,15 +407,16 @@ export default function UsersPage() {
         {query && !filtered.length && <Button onClick={()=>setQuery('')} variant="secondary">{ux('reset')}</Button>}
         <div tabIndex={0} className="overflow-x-auto">
           <table className="compact-rows compact-24 w-full text-sm">
+            <caption className="sr-only">{t('users.title')}</caption>
             <thead>
               <tr className="table-head">
-                <th className="px-5 py-3 font-medium">{t('users.table.user')}</th>
-                <th className="px-5 py-3 font-medium">{tc('labels.status')}</th>
-                <th className="px-5 py-3 font-medium">{t('users.table.license')}</th>
-                <th className="px-5 py-3 font-medium">{t('users.table.groups')}</th>
-                <th className="px-5 py-3 font-medium">{t('users.table.twoFactor')}</th>
-                <th className="px-5 py-3 font-medium">{t('users.table.lastLogin')}</th>
-                <th className="px-5 py-3 font-medium">
+                <th scope="col" className="px-5 py-3 font-medium">{t('users.table.user')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">{tc('labels.status')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">{t('users.table.license')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">{t('users.table.groups')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">{t('users.table.twoFactor')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">{t('users.table.lastLogin')}</th>
+                <th scope="col" className="px-5 py-3 font-medium">
                   <span className="sr-only">{tc('labels.actions')}</span>
                 </th>
               </tr>
@@ -430,8 +431,8 @@ export default function UsersPage() {
                     <div className="flex items-center gap-3">
                       <Monogram name={u.name} className="size-9" />
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{u.name}</p>
-                        <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+                        <p className="[overflow-wrap:anywhere] font-medium">{u.name}</p>
+                        <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">{u.email}</p>
                       </div>
                     </div>
                   </td>

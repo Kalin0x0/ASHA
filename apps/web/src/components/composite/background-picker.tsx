@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BACKGROUNDS } from '@/lib/backgrounds';
+import { BACKGROUNDS, DEFAULT_BACKGROUND_ID } from '@/lib/backgrounds';
 import { useBackground } from '@/lib/background-store';
 import { type ShellMode, useShell } from '@/lib/shell-store';
 import { useIsHandheld } from '@/lib/use-handheld';
@@ -45,9 +45,9 @@ export function BackgroundPicker() {
   useEffect(() => setMounted(true), []);
   const [url, setUrl] = useState('');
 
-  const activeId = mounted ? presetId : 'aurora';
+  const activeId = mounted ? presetId : DEFAULT_BACKGROUND_ID;
   const hasCustom = mounted && !!customImageUrl;
-  const isDefault = !hasCustom && activeId === 'aurora';
+  const isDefault = !hasCustom && activeId === DEFAULT_BACKGROUND_ID;
   const activeShell = mounted ? shellMode : 'windows';
   const isDark = mounted ? resolvedTheme !== 'light' : true;
 
@@ -80,7 +80,7 @@ export function BackgroundPicker() {
           <Wallpaper className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-72">
+      <PopoverContent className="max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-72 overflow-y-auto">
         <div className="mb-3 flex items-start justify-between gap-2">
           <div>
             <p className="text-sm font-medium">{t('appearance.title')}</p>

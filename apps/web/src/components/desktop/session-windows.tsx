@@ -180,11 +180,7 @@ function SessionWindow({
   const tc = useTranslations('common');
   const running = s.status === 'RUNNING' || s.status === 'DEGRADED';
   const paused = s.status === 'PAUSED';
-  const statusLabel = running
-    ? tc('sessionStatus.RUNNING')
-    : paused
-      ? tc('sessionStatus.PAUSED')
-      : t('mySessions.starting');
+  const statusLabel = tc(`sessionStatus.${s.status}`);
 
   const minimizeLabel = t('desktop.windows.minimizeAria', { name: s.workspaceName });
   const zoomLabel = t('desktop.windows.zoomAria', { name: s.workspaceName });
@@ -194,7 +190,7 @@ function SessionWindow({
     <LiquidGlass
       radius="rounded-xl"
       sheen={false}
-      tint="var(--glass-tint-strong)"
+      tint="color-mix(in srgb,var(--surface-1) 82%,transparent)"
       className="group w-[320px] border border-white/12 transition-colors duration-200 hover:border-gold-500/40 sm:w-[360px]"
     >
       {chrome === 'mac' ? (
@@ -202,8 +198,8 @@ function SessionWindow({
         <div dir="ltr" className="relative flex h-9 items-center gap-2 border-b border-white/10 px-3">
           <div className="flex items-center gap-1.5">
             <TrafficLight color="close" label={closeLabel} busy={busy === 'delete'} disabled={Boolean(busy)} onClick={() => void onClose(s)} />
-            <TrafficLight color="minimize" label={minimizeLabel} busy={busy === 'stop'} disabled={!running || Boolean(busy)} onClick={() => onPause(s)} />
-            <TrafficLight color="zoom" label={zoomLabel} disabled={busy === 'delete'} onClick={() => onOpen(s)} />
+            <TrafficLight color="minimize" label={minimizeLabel} busy={busy === 'stop'} disabled={!running || !!s.serverBacked || Boolean(busy)} onClick={() => onPause(s)} />
+            <TrafficLight color="zoom" label={zoomLabel} disabled={Boolean(busy) || s.status === 'ERROR'} onClick={() => onOpen(s)} />
           </div>
           <span className="pointer-events-none absolute inset-x-16 truncate text-center text-xs font-medium text-foreground/90">
             {s.workspaceName}
@@ -232,8 +228,8 @@ function SessionWindow({
             )}
           </div>
           <div className="ms-auto flex h-full items-stretch">
-            <WinControl kind="minimize" label={minimizeLabel} busy={busy === 'stop'} disabled={!running || Boolean(busy)} onClick={() => onPause(s)} />
-            <WinControl kind="maximize" label={zoomLabel} disabled={busy === 'delete'} onClick={() => onOpen(s)} />
+            <WinControl kind="minimize" label={minimizeLabel} busy={busy === 'stop'} disabled={!running || !!s.serverBacked || Boolean(busy)} onClick={() => onPause(s)} />
+            <WinControl kind="maximize" label={zoomLabel} disabled={Boolean(busy) || s.status === 'ERROR'} onClick={() => onOpen(s)} />
             <WinControl kind="close" label={closeLabel} busy={busy === 'delete'} disabled={Boolean(busy)} onClick={() => void onClose(s)} />
           </div>
         </div>
@@ -243,7 +239,7 @@ function SessionWindow({
       <button
         type="button"
         onClick={() => onOpen(s)}
-        disabled={busy === 'delete'}
+        disabled={Boolean(busy) || s.status === 'ERROR'}
         aria-label={t('mySessions.resumeAria', { name: s.workspaceName })}
         className="relative block h-44 w-full overflow-hidden bg-anthracite-900 outline-none ring-gold-focus disabled:opacity-60"
       >
@@ -276,14 +272,14 @@ function SessionWindow({
           <span
             className={cn(
               'size-1.5 rounded-full',
-              running ? 'bg-success animate-pulse-ring' : paused ? 'bg-muted-foreground' : 'bg-warning',
+              s.status==='ERROR' ? 'bg-destructive' : s.status==='DEGRADED' ? 'bg-warning' : running ? 'bg-success animate-pulse-ring' : paused ? 'bg-muted-foreground' : 'bg-warning',
             )}
           />
           {statusLabel}
         </span>
 
         {/* Hover hint */}
-        <span className="absolute inset-0 flex items-center justify-center bg-anthracite-950/40 opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
+        <span className="absolute inset-0 flex items-center justify-center desktop-resume transition-colors">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-primary-foreground">
             <Play className="size-3.5 fill-current" aria-hidden /> {t('mySessions.resume')}
           </span>

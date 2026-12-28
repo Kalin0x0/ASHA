@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2, Webhook, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -152,6 +153,7 @@ export default function WebhooksPage() {
         <StatCard label={tCommon('labels.enabled')} value={webhooks.filter((w) => w.enabled).length} icon={Webhook} />
       </div>
 
+      <ManagementPanels labels={[t('webhooks.endpoints'), t('webhooks.addWebhook')]} stacked>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('webhooks.endpoints')}</h2>
@@ -190,15 +192,15 @@ export default function WebhooksPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tCommon('labels.name')}</Label>
-            <Input placeholder="ops-notifier" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tCommon('labels.name')} placeholder="ops-notifier" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('webhooks.payloadUrl')}</Label>
-            <Input placeholder="https://hooks.example.com/asha" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <Input aria-label={t('webhooks.payloadUrl')} placeholder="https://hooks.example.com/asha" value={url} onChange={(e) => setUrl(e.target.value)} />
           </div>
           <div className="sm:col-span-2">
             <Label>{t('webhooks.signingSecret')}</Label>
-            <Input type="password" placeholder={t('webhooks.secretPlaceholder')} value={secret} onChange={(e) => setSecret(e.target.value)} />
+            <Input aria-label={t('webhooks.signingSecret')} type="password" placeholder={t('webhooks.secretPlaceholder')} value={secret} onChange={(e) => setSecret(e.target.value)} />
           </div>
         </div>
         <div>
@@ -226,6 +228,7 @@ export default function WebhooksPage() {
           {t('webhooks.addWebhook')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

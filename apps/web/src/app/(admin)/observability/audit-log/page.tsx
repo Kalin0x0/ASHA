@@ -92,7 +92,7 @@ export default function AuditLogPage() {
         <div className="flex items-center gap-2 border-b border-border-subtle p-4">
           <Search className="size-4 text-muted-foreground" />
           <Input
-            placeholder={t('auditLog.filterPlaceholder')}
+            type="search" placeholder={t('auditLog.filterPlaceholder')}
             value={filter}
             aria-label={t('auditLog.filterPlaceholder')}
             onChange={(e) => {
@@ -134,14 +134,14 @@ export default function AuditLogPage() {
                     </bdi>
                   </p>
                   {(e.targetId || e.targetType) && (
-                    <details className="text-xs text-muted-foreground">
+                    <details className="mt-1 px-2 py-1 text-xs text-muted-foreground">
                       <summary className="cursor-pointer">{e.targetType || ux('details')}</summary>
                       <code dir="ltr">{e.targetId || '—'}</code>
                     </details>
                   )}
                 </div>
                 {e.ip && (
-                  <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{e.ip}</span>
+                  <span className="break-all font-mono text-xs text-muted-foreground">{e.ip}</span>
                 )}
                 <span className="shrink-0 text-xs text-muted-foreground tnum">
                   {new Date(e.createdAt).toLocaleString(locale)}

@@ -42,12 +42,12 @@ export default function GlobalError({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#160f24',
+          background: 'linear-gradient(145deg,#241a44,#0d1020 50%)',
           color: '#faf6ef',
           fontFamily: 'ui-sans-serif, system-ui, sans-serif',
         }}
       >
-        <div style={{ maxWidth: 420, padding: 32, textAlign: 'center' }}>
+        <div style={{ maxWidth: 440, padding: 32, border: '1px solid #343953',borderRadius: 20,background:'#191e32', textAlign: 'center' }}>
           <div
             style={{
               width: 56,

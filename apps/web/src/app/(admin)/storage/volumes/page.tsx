@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, useCopy, useQueryNotice } from '@/components/audit-ui';
 import { Database, HardDrive, Loader2, Lock, Package, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -78,6 +79,7 @@ export default function VolumeMappingsPage() {
         <StatCard label={t('volumes.stats.readWrite')} value={volumes.filter((v) => !v.readOnly).length} icon={HardDrive} />
       </div>
 
+      <ManagementPanels labels={[t('volumes.configuredTitle'), t('volumes.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('volumes.configuredTitle')}</h2>
@@ -129,15 +131,15 @@ export default function VolumeMappingsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="shared-datasets" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="shared-datasets" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('volumes.form.hostPath')}</Label>
-            <Input dir="ltr" placeholder="/srv/asha/datasets" value={hostPath} onChange={(e) => setHostPath(e.target.value)} />
+            <Input aria-label={t('volumes.form.hostPath')} dir="ltr" placeholder="/srv/asha/datasets" value={hostPath} onChange={(e) => setHostPath(e.target.value)} />
           </div>
           <div>
             <Label>{t('volumes.form.destPath')}</Label>
-            <Input dir="ltr" placeholder="/data/datasets" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
+            <Input aria-label={t('volumes.form.destPath')} dir="ltr" placeholder="/data/datasets" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
           </div>
           <div className="flex items-end">
             <label className="flex items-center gap-2 text-sm">
@@ -163,6 +165,7 @@ export default function VolumeMappingsPage() {
           <Package className="size-3.5" /> {t('volumes.footnote')}
         </p>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

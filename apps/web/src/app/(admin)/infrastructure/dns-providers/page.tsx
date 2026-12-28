@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Route, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -159,6 +160,7 @@ export default function DNSProvidersPage() {
         <StatCard label={tc('labels.enabled')} value={providers.filter((p) => p.enabled).length} icon={Route} />
       </div>
 
+      <ManagementPanels labels={[t('dnsProviders.configuredProviders'), t('dnsProviders.addProvider')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('dnsProviders.configuredProviders')}</h2>
@@ -214,16 +216,16 @@ export default function DNSProvidersPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('dnsProviders.form.displayName')}</Label>
-            <Input placeholder={t('dnsProviders.form.namePlaceholder', { kind: t(`dnsProviders.kinds.${kind}`) })} value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={t('dnsProviders.form.displayName')} placeholder={t('dnsProviders.form.namePlaceholder', { kind: t(`dnsProviders.kinds.${kind}`) })} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('dnsProviders.form.zoneName')}</Label>
-            <Input placeholder="example.com" value={zoneName} onChange={(e) => setZoneName(e.target.value)} />
+            <Input aria-label={t('dnsProviders.form.zoneName')} placeholder="example.com" value={zoneName} onChange={(e) => setZoneName(e.target.value)} />
           </div>
           {CONFIG_FIELDS[kind].map((f) => (
             <div key={f.key}>
               <Label>{t(`dnsProviders.fields.${kind}.${f.key}`)}{required.includes(f.key)?' *':''}</Label>
-              <Input
+              <Input aria-label={t(`dnsProviders.fields.${kind}.${f.key}`)} aria-required={required.includes(f.key)}
                 type={f.secret ? 'password' : 'text'}
                 placeholder={f.placeholder}
                 value={config[f.key] ?? ''}
@@ -240,6 +242,7 @@ export default function DNSProvidersPage() {
           {activate?ux('enableSave'):ux('saveDraft')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

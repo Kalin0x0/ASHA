@@ -108,6 +108,7 @@
     "appliedToast": "Hintergrund auf {name} gesetzt",
     "customAppliedToast": "Eigener Hintergrund angewendet",
     "presets": {
+      "horizon": "Abendlicht",
       "woods": "Nebelwald",
       "lake": "Bergsee",
       "aurora": "Aurora",

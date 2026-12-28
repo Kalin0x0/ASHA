@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Copy, DoorOpen, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -158,6 +159,7 @@ export default function EgressPage() {
         <StatCard label={tc('labels.enabled')} value={gateways.filter((g) => g.enabled).length} icon={DoorOpen} />
       </div>
 
+      <ManagementPanels labels={[t('egress.gatewaysTitle'), t('egress.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('egress.gatewaysTitle')}</h2>
@@ -276,6 +278,7 @@ export default function EgressPage() {
           {t('egress.addButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

@@ -103,12 +103,12 @@ export default function SharingPage() {
               return (
                 <div key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-all duration-150 hover:bg-gold-500/[0.05] hover:shadow-[inset_2px_0_0_rgb(var(--brand-rgb)/0.55)]">
                   <Share2 className="size-4 text-gold-300" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="[overflow-wrap:anywhere] font-medium">
                       {s.workspaceName ?? s.sessionId}
                       <span className="ms-2 font-normal text-muted-foreground">· {s.ownerName ?? t('sharing.unknownOwner')}</span>
                     </p>
-                    <p className="truncate font-mono text-xs text-muted-foreground"><a className="underline" href={'/sessions/'+encodeURIComponent(s.sessionId)}>{ux('details')} · {s.sessionId}</a></p>
+                    <p className="break-all font-mono text-xs text-muted-foreground"><a className="underline" href={'/sessions/'+encodeURIComponent(s.sessionId)}>{ux('details')} · {s.sessionId}</a></p>
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export default function SharingPage() {
                   </span>
 
                   {s.allowControl ? (
-                    <Badge variant="gold">
+                    <Badge variant="warning">
                       <MousePointerClick className="size-3" /> {t('sharing.badges.control')}
                     </Badge>
                   ) : (

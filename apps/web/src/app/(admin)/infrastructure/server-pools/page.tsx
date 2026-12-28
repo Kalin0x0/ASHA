@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { LoadNotice, type LoadState } from '@/components/audit-ui';
 import { useAudit } from '@/components/audit-ui';
 import { Gauge, Loader2, Network, Plus, Settings2, Trash2 } from 'lucide-react';
@@ -131,6 +132,7 @@ export default function ServerPoolsPage() {
         />
       </div>
 
+      <ManagementPanels labels={[t('serverPools.poolsTitle'), t('serverPools.addPool')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('serverPools.poolsTitle')}</h2>
@@ -202,11 +204,11 @@ export default function ServerPoolsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="gpu-render-pool" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="gpu-render-pool" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('serverPools.form.kind')}</Label>
-            <select
+            <select aria-label={t('serverPools.form.kind')}
               value={kind}
               onChange={(e) => setKind(e.target.value as 'AGENT' | 'SERVER')}
               className="native-select w-full"
@@ -221,6 +223,7 @@ export default function ServerPoolsPage() {
           {t('serverPools.addPool')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { useAgents, useZones } from '@/lib/hooks';
 export default function AgentsPage() {
   const queryNotice = useQueryNotice(['agents'], true);
   const ux = useAudit();
+  const zoneStatus = useTranslations('common.zoneStatus');
   const { user } = useAuth();
   const canInstall = user && canAccessRoute('/infrastructure/servers', user.permissions, user.isSystemAdmin);
   const t = useTranslations('infrastructure');
@@ -80,16 +81,16 @@ export default function AgentsPage() {
           {zones.map((z) => (
             <div
               key={z.id}
-              className="flex items-center gap-3 rounded-lg border border-border-subtle bg-[var(--surface-1)] px-4 py-2.5"
+              className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-[var(--surface-1)] px-4 py-2.5"
             >
-              <span
-                className={`size-2 rounded-full ${z.status === 'healthy' ? 'bg-success animate-pulse-ring' : 'bg-warning'}`}
-              />
               <div>
-                <p className="text-sm font-medium">{z.name}</p>
+                <p className="text-sm font-medium [overflow-wrap:anywhere]">{z.name}</p>
                 <p className="text-xs text-muted-foreground">{z.region}</p>
               </div>
-              <Badge variant="outline" className="ms-2 tnum">
+              <Badge variant={z.status==='offline'?'destructive':z.status==='healthy'?'success':'warning'}>
+                {zoneStatus(z.status)}
+              </Badge>
+              <Badge variant="outline" className="tnum">
                 {t('agents.zoneLoad', { agents: z.agents, sessions: z.sessions })}
               </Badge>
             </div>

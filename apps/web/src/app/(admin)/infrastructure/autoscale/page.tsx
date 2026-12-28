@@ -76,7 +76,7 @@ export default function AutoScalePage() {
 
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
-          <h2 className="font-display text-lg font-medium">{t('autoscale.activePolicies')}</h2>
+          <h2 className="font-display text-lg font-medium">{t('autoscale.activePolicies')} {isLive && !loading && <span className="tnum text-muted-foreground">· {autoscaled.length}</span>}</h2>
           {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
         </div>
         <div className="divide-y divide-border-subtle/60">
@@ -97,7 +97,7 @@ export default function AutoScalePage() {
                 <div key={p.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                   <Gauge className="size-4 text-gold-300" />
                   <div className="min-w-0 flex-1 max-sm:basis-1/2">
-                    <p className="truncate font-medium">{edit?<Link href={'/infrastructure/server-pools#pool-'+p.id} className="underline">{p.name}</Link>:p.name}</p>
+                    <p className="[overflow-wrap:anywhere] font-medium">{edit?<Link href={'/infrastructure/server-pools#pool-'+p.id} className="underline">{p.name}</Link>:p.name}</p>
                     <p className="break-words text-xs text-muted-foreground">
                       {t('autoscale.policySummary', {
                         standby: c.minStandby,

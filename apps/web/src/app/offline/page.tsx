@@ -13,7 +13,7 @@ export default function OfflinePage() {
   const [busy,setBusy]=useState(false);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
+    <main className="status-page"><div className="public-panel flex flex-col items-center gap-5 text-center">
       <Logo className="h-10" />
       <div className="flex size-16 items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-2)] text-muted-foreground">
         <WifiOff className="size-7" />
@@ -26,6 +26,6 @@ export default function OfflinePage() {
         <RefreshCw className="size-4" /> {busy?ux('loading'):t('retry')}
       </Button>
         <Link className="block text-sm underline" href="/">{ux('return')}</Link>
-    </div>
+    </div></main>
   );
 }

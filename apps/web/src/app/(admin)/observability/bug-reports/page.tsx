@@ -62,7 +62,7 @@ export default function BugReportsPage() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label={t('stats.open')} value={stats.open} icon={Bug} primary />
-        <StatCard label={t('stats.critical')} value={stats.critical} icon={ShieldAlert} tone="warning" />
+        <StatCard label={t('stats.critical')} value={stats.critical} icon={ShieldAlert} tone="error" />
         <StatCard label={t('stats.automatic')} value={stats.automatic} icon={Zap} tone="info" />
         <StatCard label={t('stats.resolved')} value={stats.resolved} icon={CheckCircle2} tone="success" />
       </div>
@@ -71,7 +71,7 @@ export default function BugReportsPage() {
         <div className="relative max-w-md flex-1">
           <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder={t('searchPlaceholder')}
+            type="search" aria-label={t('searchPlaceholder')} placeholder={t('searchPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-10 ps-9"
@@ -107,13 +107,14 @@ export default function BugReportsPage() {
         ) : (
           <div tabIndex={0} className="overflow-x-auto">
             <table className="compact-rows compact-54 w-full text-sm">
+              <caption className="sr-only">{t('title')}</caption>
               <thead>
                 <tr className="table-head">
-                  <th className="px-5 py-3 text-start font-medium">{t('table.severity')}</th>
-                  <th className="px-5 py-3 text-start font-medium">{t('table.report')}</th>
-                  <th className="px-5 py-3 text-start font-medium">{t('table.status')}</th>
-                  <th className="px-5 py-3 text-start font-medium">{t('table.occurrences')}</th>
-                  <th className="px-5 py-3 text-start font-medium">{t('table.lastSeen')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.severity')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.report')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.status')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.occurrences')}</th>
+                  <th scope="col" className="px-5 py-3 text-start font-medium">{t('table.lastSeen')}</th>
                 </tr>
               </thead>
               <tbody>

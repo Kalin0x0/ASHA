@@ -215,13 +215,13 @@ export default function ObserveSessionPage() {
   const back = () => router.push('/sessions/monitor');
 
   return (
-    <div className="fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground">
+    <div className="asha-viewer on-dark fixed inset-0 z-viewer flex flex-col bg-anthracite-950 text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border-subtle bg-[var(--surface-1)] px-2 sm:px-3">
         <Button variant="ghost" size="icon-sm" onClick={back} aria-label={t('observe.back')} className="shrink-0 rtl:rotate-180">
           <ArrowLeft className="size-4" />
         </Button>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-semibold text-foreground">{title}</p>
+          <h1 className="truncate text-sm font-semibold text-foreground">{title}</h1>
           <p className="truncate text-[11px] text-muted-foreground">
             {session ? `${session.user.name} · ${t('observe.subtitle')}` : t('observe.subtitle')}
           </p>
@@ -250,7 +250,7 @@ export default function ObserveSessionPage() {
             )}
           />
         ) : view.status === 'unavailable' || degraded ? (
-          <div className="flex flex-col items-center gap-3 px-6 text-center">
+          <div role="status" className="connection-state flex flex-col items-center gap-3 px-6 text-center">
             <MonitorX className="size-9 text-muted-foreground" />
             <p className="font-display text-lg">{t('observe.unavailableTitle')}</p>
             <p className="max-w-md text-sm text-muted-foreground">

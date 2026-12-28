@@ -99,7 +99,7 @@ export function Launchpad({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-40 overflow-y-auto bg-background/70 backdrop-blur-2xl backdrop-saturate-150"
+          className="fixed inset-0 z-40 overflow-y-auto bg-background/90 backdrop-blur-2xl backdrop-saturate-150"
           onClick={onClose}
         >
           <motion.div
@@ -188,7 +188,7 @@ export function Launchpad({
                         brighter on hover/focus. */}
                     <button
                       type="button"
-                      onClick={() => onToggleFavorite(ws)}
+                      onClick={() => onToggleFavorite(ws)} aria-pressed={favorites.isFavorite(ws.id)}
                       aria-label={
                         favorites.isFavorite(ws.id) ? t('card.removeFavorite') : t('card.addFavorite')
                       }
@@ -206,12 +206,12 @@ export function Launchpad({
                       />
                     </button>
 
-                    <span className="w-full truncate text-center text-xs font-medium text-foreground/90">
+                    <span className="w-full break-words text-center text-sm font-medium text-foreground">
                       {ws.friendlyName}
                     </span>
-                    <span className="-mt-1.5 text-[10px] tabular-nums text-muted-foreground">
+                    {ws.cores>0 && ws.memMb>0 && <span className="-mt-1.5 text-xs tabular-nums text-muted-foreground">
                       {t('desktop.launchpad.specs', { cores: ws.cores, gb: (ws.memMb / 1024).toFixed(1) })}
-                    </span>
+                    </span>}
                   </motion.div>
                 ))}
               </div>
@@ -227,9 +227,9 @@ function LaunchpadPill({ label, active, onClick }: { label: string; active: bool
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={onClick} aria-pressed={active}
       className={cn(
-        'rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ring-gold-focus',
+        'rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors ring-gold-focus',
         active
           ? 'border-gold-500/30 bg-gold-500/15 text-gold-300'
           : 'border-transparent text-muted-foreground hover:text-foreground',

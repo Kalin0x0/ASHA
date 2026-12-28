@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { Loader2, Plus, Send, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -176,6 +177,7 @@ export default function LogForwardingPage() {
         />
       </div>
 
+      <ManagementPanels labels={[t('logForwarding.configuredForwarders'), t('logForwarding.addForwarder')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('logForwarding.configuredForwarders')}</h2>
@@ -295,6 +297,7 @@ export default function LogForwardingPage() {
           {t('logForwarding.addForwarder')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

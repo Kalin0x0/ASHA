@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { FileCog, Home, Loader2, Package, Plus, Shield, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -107,6 +108,7 @@ export default function FileMappingsPage() {
         <StatCard label={t('fileMappings.stats.restricted')} value={files.filter((f) => f.mode === '0600').length} icon={Shield} />
       </div>
 
+      <ManagementPanels labels={[t('fileMappings.configuredTitle'), t('fileMappings.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('fileMappings.configuredTitle')}</h2>
@@ -173,11 +175,11 @@ export default function FileMappingsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="corp-root-ca" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="corp-root-ca" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.scope')}</Label>
-            <select
+            <select aria-label={t('fileMappings.form.scope')}
               value={scope}
               onChange={(e) => setScope(e.target.value as (typeof SCOPES)[number])}
               className="native-select w-full"
@@ -191,23 +193,23 @@ export default function FileMappingsPage() {
           </div>
           <div>
             <Label>{t('fileMappings.form.sourcePath')}</Label>
-            <Input dir="ltr" placeholder="secrets://pki/corp-root-ca.crt" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} />
+            <Input aria-label={t('fileMappings.form.sourcePath')} dir="ltr" placeholder="secrets://pki/corp-root-ca.crt" value={sourcePath} onChange={(e) => setSourcePath(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.destPath')}</Label>
-            <Input dir="ltr" placeholder="/usr/local/share/ca-certificates/corp.crt" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
+            <Input aria-label={t('fileMappings.form.destPath')} dir="ltr" placeholder="/usr/local/share/ca-certificates/corp.crt" value={destPath} onChange={(e) => setDestPath(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.owner')}</Label>
-            <Input placeholder="root" value={owner} onChange={(e) => setOwner(e.target.value)} />
+            <Input aria-label={t('fileMappings.form.owner')} placeholder="root" value={owner} onChange={(e) => setOwner(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.group')}</Label>
-            <Input placeholder="root" value={group} onChange={(e) => setGroup(e.target.value)} />
+            <Input aria-label={t('fileMappings.form.group')} placeholder="root" value={group} onChange={(e) => setGroup(e.target.value)} />
           </div>
           <div>
             <Label>{t('fileMappings.form.mode')}</Label>
-            <Input dir="ltr" aria-invalid={!validMode} placeholder="0644" value={mode} onChange={(e) => setMode(e.target.value)} />
+            <Input aria-label={t('fileMappings.form.mode')} dir="ltr" aria-invalid={!validMode} placeholder="0644" value={mode} onChange={(e) => setMode(e.target.value)} />
             <p role="status" className="text-xs">{validMode?permissions.join(' / '):t('fileMappings.toasts.modeInvalid')}</p>
           </div>
           <div className="flex items-end">
@@ -234,6 +236,7 @@ export default function FileMappingsPage() {
           <Package className="size-3.5" /> {t('fileMappings.footnote')}
         </p>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

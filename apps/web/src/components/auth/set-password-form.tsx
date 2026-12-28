@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { acceptInvite, previewEmailToken, resetPassword } from '@/lib/api/endpoints';
 
-const ALERT = 'flex gap-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-3.5 py-3 text-sm';
+const ALERT =
+  'flex gap-2.5 rounded-md border border-destructive/45 bg-destructive/10 px-3.5 py-3 text-sm';
 const MIN_PASSWORD = 8;
 
 type Status = 'unavailable' | 'checking' | 'ready' | 'invalid' | 'done';
@@ -33,8 +34,13 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const tooShort = password.length > 0 && password.length < MIN_PASSWORD;
+  const mismatch = confirm.length > 0 && confirm !== password;
   const [attempt, retry] = useState(0);
-  const failure = (err: unknown) => setStatus(err instanceof ApiError && [400,404,410].includes(err.status) ? 'invalid' : 'unavailable');
+  const failure = (err: unknown) =>
+    setStatus(
+      err instanceof ApiError && [400, 404, 410].includes(err.status) ? 'invalid' : 'unavailable',
+    );
   useEffect(() => {
     setStatus('checking');
     let active = true;
@@ -47,7 +53,11 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
         if (!active) return;
         const destination = r.kind === 'INVITE' ? 'invite' : 'reset';
         if (destination !== mode) {
-          location.replace((destination === 'invite' ? '/accept-invite' : '/reset-password') + '?token=' + encodeURIComponent(token));
+          location.replace(
+            (destination === 'invite' ? '/accept-invite' : '/reset-password') +
+              '?token=' +
+              encodeURIComponent(token),
+          );
           return;
         }
         setEmail(r.email);
@@ -82,14 +92,19 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
     }
   }
 
-  if (status === 'unavailable') return <Notice retry={() => retry(v=>v+1)}>{ux('errorLink')}</Notice>;
+  if (status === 'unavailable')
+    return <Notice retry={() => retry((v) => v + 1)}>{ux('errorLink')}</Notice>;
   if (status === 'checking') {
-    return <p className="text-center text-sm text-muted-foreground">{t('checking')}</p>;
+    return (
+      <p role="status" className="text-center text-sm text-muted-foreground">
+        {t('checking')}
+      </p>
+    );
   }
 
   if (status === 'invalid') {
     return (
-      <div className="text-center">
+      <div className="text-center" role="status">
         <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-destructive/40 bg-destructive/10 text-destructive">
           <CircleAlert className="size-6" aria-hidden />
         </span>
@@ -108,8 +123,8 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
 
   if (status === 'done') {
     return (
-      <div className="text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-gold-500/30 bg-gold-500/[0.1] text-gold-300">
+      <div className="text-center" role="status">
+        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-success/30 bg-success/10 text-success">
           <CheckCircle2 className="size-6" aria-hidden />
         </span>
         <h1 className="mt-6 font-display text-xl font-semibold">
@@ -137,7 +152,15 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-5">
         <div className="flex flex-col gap-2">
           <Label htmlFor="account-email">{t('emailLabel')}</Label>
-          <Input id="account-email" type="email" value={email} dir="ltr" readOnly disabled className="h-11" />
+          <Input
+            id="account-email"
+            type="email"
+            value={email}
+            dir="ltr"
+            readOnly
+            disabled
+            className="h-11"
+          />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -149,7 +172,12 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
               type={show ? 'text' : 'password'}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              aria-describedby="password-guide"
+              aria-invalid={tooShort}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
               className="h-11 pe-12 text-base sm:text-sm"
               minLength={MIN_PASSWORD}
               required
@@ -165,7 +193,12 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
               {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">{t('passwordHint')}</p>
+          <p
+            id="password-guide"
+            className={tooShort ? 'text-xs text-warning' : 'text-xs text-muted-foreground'}
+          >
+            {t('passwordHint')}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -176,13 +209,23 @@ export function SetPasswordForm({ mode, token }: { mode: 'reset' | 'invite'; tok
             type={show ? 'text' : 'password'}
             autoComplete="new-password"
             value={confirm}
-            onChange={(e) => setConfirm(e.target.value)}
+            aria-invalid={mismatch}
+            aria-describedby={mismatch ? 'password-mismatch' : undefined}
+            onChange={(e) => {
+              setConfirm(e.target.value);
+              setError(null);
+            }}
             className="h-11 text-base sm:text-sm"
             required
           />
         </div>
 
-        {error && (
+        {mismatch && (
+          <p role="status" id="password-mismatch" className="text-sm text-destructive">
+            {t('passwordMismatch')}
+          </p>
+        )}
+        {error && !mismatch && (
           <div role="alert" className={ALERT}>
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
             <span>{error}</span>

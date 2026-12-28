@@ -41,6 +41,7 @@ export function Topbar() {
   const match = findNavItem(pathname);
   const t = useTranslations('shell.topbar');
   const tNav = useTranslations('shell.nav');
+  const portalLabel = useTranslations('common.audit')('portalHome');
   const tApps = useTranslations('pwa.apps');
 
   // Real signed-in identity (was hardcoded "Administrator / Asha Admin / AD").
@@ -52,7 +53,7 @@ export function Topbar() {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-[var(--spacing-topbar)] items-center gap-1 sm:gap-3 border-b border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_82%,transparent)] px-2 sm:px-4 shadow-[0_1px_0_var(--highlight-top),0_10px_30px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop-saturate-150 lg:px-6">
+    <header className="console-bar sticky top-0 z-30 flex h-[var(--spacing-topbar)] items-center gap-1 sm:gap-3 border-b border-border-subtle bg-[color-mix(in_srgb,var(--surface-1)_82%,transparent)] px-2 sm:px-4 shadow-[0_1px_0_var(--highlight-top),0_10px_30px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop-saturate-150 lg:px-6">
       {/* Mobile menu trigger */}
       <button
         id="asha-menu" aria-haspopup="dialog" onClick={() => setMobileOpen(true)}
@@ -64,10 +65,10 @@ export function Topbar() {
 
       {/* Breadcrumb */}
       <nav className="hidden items-center gap-1.5 text-[13px] sm:flex" aria-label="Breadcrumb">
-        <span className="text-muted-foreground/70 font-medium">
+        <span className="text-muted-foreground font-medium">
           {match ? tNav(`groups.${match.group.key}`) : 'Asha'}
         </span>
-        {match && (
+        {match && match.group.key !== match.item.key && (
           <>
             <ChevronRight className="size-3.5 text-muted-foreground/40 rtl:rotate-180" />
             <span className="font-semibold text-foreground">{tNav(`items.${match.item.key}`)}</span>
@@ -77,8 +78,8 @@ export function Topbar() {
 
       {/* Search */}
       <button
-        aria-label={t('search')} onClick={() => setCommandOpen(true)}
-        className="group ms-auto flex h-9 items-center gap-2.5 rounded-lg border border-border-subtle bg-[var(--surface-2)]/60 px-3 text-[13px] text-muted-foreground transition-all duration-200 hover:border-gold-500/30 hover:bg-[var(--surface-2)] hover:text-foreground hover:shadow-[0_0_0_1px_rgb(var(--brand-rgb)/0.15)] sm:w-64 ring-gold-focus"
+        data-command aria-label={t('search')} onClick={() => setCommandOpen(true)}
+        className="group ms-auto flex h-9 items-center gap-2.5 rounded-lg border border-border-subtle bg-[var(--surface-2)]/60 px-3 text-[13px] text-muted-foreground transition-all duration-200 hover:border-gold-500/30 hover:bg-[var(--surface-2)] hover:text-foreground hover:shadow-[0_0_0_1px_rgb(var(--brand-rgb)/0.15)] sm:w-44 xl:w-60 ring-gold-focus"
       >
         <Search className="size-3.5 shrink-0" />
         <span className="hidden sm:inline">{t('search')}</span>
@@ -90,9 +91,9 @@ export function Topbar() {
       {/* Switch to the end-user Workstation — a real <Link> so Next prefetches
           the portal route and the swap is a clean navigation (no imperative
           push during the route-group transition). */}
-      <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 sm:inline-flex">
+      <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 xl:inline-flex">
         <Link href="/">
-          <AppWindow className="size-4" /> {t('workstation')}
+          <AppWindow className="size-4" /> {portalLabel}
         </Link>
       </Button>
 

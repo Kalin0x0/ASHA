@@ -74,17 +74,18 @@ export default function ReportingPage() {
                 icon={MonitorPlay}
                 primary
               />
-              <StatCard label={t('reporting.activeNow')} value={summary?.activeSessions ?? 0} icon={MonitorPlay} />
+              <StatCard label={t('reporting.activeNow')} value={summary?.activeSessions ?? 0} icon={MonitorPlay} tone="success" />
               <StatCard
                 label={t('reporting.agentsOnline')}
                 value={summary?.agents.online ?? 0}
                 icon={Server}
+                tone={summary.agents.online < summary.agents.total ? 'warning' : 'info'}
                 format={(v) => `${v} / ${summary?.agents.total ?? 0}`}
               />
               <StatCard label={t('reporting.recordings')} value={summary?.recordings ?? 0} icon={Film} />
             </div>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="metric-line flex flex-wrap gap-2">
             {[1, 7, 30].map((n) => (
               <button
                 key={n}
@@ -114,7 +115,7 @@ export default function ReportingPage() {
             </Card>
 
             <Card elevation={1} className="space-y-4 p-5">
-              <h2 className="font-display text-lg font-medium">{t('reporting.topWorkspaces')}</h2>
+              <h2 className="font-display text-lg font-medium">{t('reporting.topWorkspaces')} · {days === 1 ? '24 h' : ux('days', { n: days })}</h2>
               {status(ranking)}
               {!ranking.data ? null : top.length > 0 ? (
                 <BarRank items={top.map((t) => ({ name: t.name, sessions: t.sessions }))} />

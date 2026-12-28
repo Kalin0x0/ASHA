@@ -788,7 +788,7 @@ export default function StreamingViewerPage() {
     <div
       ref={rootRef}
       style={touchChromeStyle(chrome)}
-      className="on-dark pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950"
+      className="asha-viewer on-dark pointer-events-auto fixed inset-0 z-viewer flex flex-col bg-anthracite-950"
     >
       {/* Control bar. Absolute already: showing or folding it never touches
           the stage, and only `docked` reserves the stream's top 56 px.
@@ -832,10 +832,9 @@ export default function StreamingViewerPage() {
           </span>
         </button>
 
-        {/* flex-1 + min-w-0 = basis 0: the title/description yield space to the
-            toolbar and truncate, instead of a long workspace description sizing
-            this block off its content and squeezing the controls. */}
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {/* A narrow desktop window can have a mouse. Base the available title
+            space on the viewport too, so the status never covers a control. */}
+        <div className="viewer-identity flex min-w-0 flex-1 items-center gap-2.5">
           {!tight && <AshaMark className="size-7 shrink-0" />}
           <div className="min-w-0 leading-tight">
             <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -852,7 +851,7 @@ export default function StreamingViewerPage() {
                     isError ? 'bg-destructive' : connected ? 'bg-success animate-pulse-ring' : 'bg-warning',
                   )}
                 />
-                <span className={cn(tight && 'sr-only')}>
+                <span className={cn('max-lg:sr-only', tight && 'sr-only')}>
                   {isError ? t('status.disconnected') : connected ? t('status.connected') : t('status.connecting')}
                 </span>
               </span>
@@ -864,7 +863,7 @@ export default function StreamingViewerPage() {
         </div>
 
         {connected && !tight && (
-          <div className="ms-2 hidden shrink-0 items-center gap-1.5 rounded-md bg-anthracite-900/60 px-2.5 py-1 font-mono text-[11px] text-muted-foreground sm:flex">
+          <div className="ms-2 hidden shrink-0 items-center gap-1.5 rounded-md bg-anthracite-900/60 px-2.5 py-1 font-mono text-[11px] text-muted-foreground lg:flex">
             <Wifi className="size-3 text-success" />
             {t('status.live')} ·{' '}
             <span className={cn(isWebRtc && 'text-gold-400')}>{protocolLabel}</span>

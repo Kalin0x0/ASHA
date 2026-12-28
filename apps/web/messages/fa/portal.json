@@ -108,6 +108,7 @@
     "appliedToast": "پس‌زمینه روی {name} تنظیم شد",
     "customAppliedToast": "پس‌زمینه دلخواه اعمال شد",
     "presets": {
+      "horizon": "شفق",
       "woods": "جنگل مه‌آلود",
       "lake": "دریاچه کوهستانی",
       "aurora": "شفق",

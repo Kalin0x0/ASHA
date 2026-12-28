@@ -13,6 +13,7 @@ import { useOpenDesktop } from '@/lib/desktop-app';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
 import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
 import { useAuth } from '@/lib/api/auth-context';
+import { isLive } from '@/lib/api/mode';
 import { visibleNavGroups } from '@/lib/nav';
 import { useUIStore } from '@/lib/ui-store';
 
@@ -20,7 +21,7 @@ export function CommandPalette() {
   const router = useRouter();
   const openDesktop = useOpenDesktop();
   const { user } = useAuth();
-  const groups = visibleNavGroups(user?.permissions, user?.isSystemAdmin ?? false);
+  const groups = visibleNavGroups(user?.permissions, !isLive || !!user?.isSystemAdmin);
   const { commandOpen, setCommandOpen } = useUIStore();
   const { setTheme, resolvedTheme } = useTheme();
   const workspaces = useLaunchableWorkspaces();
@@ -102,9 +103,9 @@ export function CommandPalette() {
                 <Item onSelect={() => run(() => router.push('/'))} icon={<Play className="size-4" />}>
                   {t('launchAWorkspace')}
                 </Item>
-                <Item onSelect={() => run(() => router.push('/sessions/monitor'))} icon={<MonitorPlay className="size-4" />}>
+                {groups.some(g => g.items.some(i=>i.href==='/sessions/monitor')) && <Item onSelect={() => run(() => router.push('/sessions/monitor'))} icon={<MonitorPlay className="size-4" />}>
                   {t('viewLiveSessions')}
-                </Item>
+                </Item>}
                 <Item onSelect={() => run(openApps)} icon={<Download className="size-4" />}>
                   {tApps('menu')}
                 </Item>

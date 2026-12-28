@@ -38,7 +38,7 @@ const ignoreWindowError = (): void => {};
  * The live wall: one tile per running desktop, answering "who is doing what
  * right now" without opening any of them.
  *
- * Capture is demand-driven and honest about itself. While this page is open it
+ * Capture stays off on entry. After the operator chooses an interval, the page
  * renews an observation window per visible tile; it closes every one of them on
  * unmount and whenever the tab goes to the background, and the people being
  * watched are told on their own screens for as long as it runs.
@@ -72,7 +72,7 @@ export default function SessionMonitorPage() {
     window.history.replaceState(null,'',location.pathname+suffix);
     try {sessionStorage.setItem('asha.monitor.query',suffix)} catch { /* private browsing */ }
   },[query,status,restored]);
-  const [intervalMs, setIntervalMs] = useState<ObserveInterval>(DEFAULT_OBSERVE_INTERVAL);
+  const [intervalMs, setIntervalMs] = useState<ObserveInterval>(0);
   const [backgrounded, setBackgrounded] = useState(false);
   const [streamed, setStreamed] = useState<Record<string, ObservationSample>>({});
   // What the API answered per session about capturing it. The tile used to work
@@ -152,7 +152,7 @@ export default function SessionMonitorPage() {
         const viewerWindow = createWindowId('view');
         const win = await startObservation(
           sessionId,
-          { intervalMs, thumbWidth: OBSERVE_THUMB_WIDTH },
+          { intervalMs: intervalMs || DEFAULT_OBSERVE_INTERVAL, thumbWidth: OBSERVE_THUMB_WIDTH },
           viewerWindow,
         );
         // The API refuses a way in for a session nothing can watch — a terminal
@@ -285,8 +285,9 @@ export default function SessionMonitorPage() {
         }
       />
 
-      <div className="sticky top-0 z-20 flex flex-col gap-2 rounded-xl border border-border bg-card p-3 lg:flex-row lg:items-center">
+      <div className="monitor-controls z-20 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 lg:sticky lg:top-0">
         <Input
+          aria-label={t('searchPlaceholder')}
           placeholder={t('searchPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -333,7 +334,7 @@ export default function SessionMonitorPage() {
       {/* The one place the admin can read what this page is doing on their
           behalf. Quiet, but never absent — a wall that hides its own capture
           state invites exactly the misuse the notice to the user guards against. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border-subtle bg-[var(--surface-2)] px-3.5 py-2.5 text-xs">
+      <div role="status" data-capturing={capturing} className="monitor-notice flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle bg-[var(--surface-2)] px-4 py-3 text-sm">
         <span
           className={cn(
             'inline-flex items-center gap-2 font-medium',
@@ -422,7 +423,7 @@ function MonitorTile({
     <Card elevation="glass" className="flex flex-col overflow-hidden">
       {/* The frame box is always laid out, filled or not, so tiles never jump
           as captures arrive. */}
-      <div className="on-dark relative aspect-video w-full shrink-0 bg-anthracite-950">
+      <div className={cn("on-dark relative w-full shrink-0 bg-anthracite-950", capturing ? "aspect-video" : "h-24")}>
         {preview.kind === 'frame' ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -456,8 +457,8 @@ function MonitorTile({
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{session.user.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
+            <p className="[overflow-wrap:anywhere] text-sm font-medium">{session.user.name}</p>
+            <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">{session.user.email}</p>
           </div>
           <SessionStatusPill status={session.status} />
         </div>
@@ -486,7 +487,7 @@ function MonitorTile({
 
         <div className="space-y-1.5 text-xs text-muted-foreground">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate">{session.workspaceName}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{session.workspaceName}</span>
             <span className="shrink-0 tnum">{formatDuration(session.uptimeSec)}</span>
           </div>
           <Meter label="CPU" value={usage.cpuText}>
@@ -532,7 +533,7 @@ function isControllable(session: SessionRow): boolean {
 function Meter({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="w-14 shrink-0 truncate">{label}</span>
+      <span className="w-24 max-w-[42%] shrink-0 [overflow-wrap:anywhere]">{label}</span>
       <span className="min-w-0 flex-1">{children}</span>
       <bdi dir="ltr" className="shrink-0 tnum">
         {value}

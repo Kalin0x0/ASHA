@@ -1,6 +1,18 @@
 'use client';
 
-import { Clock, Cpu, Lock, MemoryStick, MoreVertical, Pencil, Play, Sparkles, Star, Trash2, UserCheck } from 'lucide-react';
+import {
+  Clock,
+  Cpu,
+  Lock,
+  MemoryStick,
+  MoreVertical,
+  Pencil,
+  Play,
+  Sparkles,
+  Star,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 import { AppIcon } from '@/components/composite/app-icon';
 import { Badge } from '@/components/ui/badge';
@@ -15,17 +27,7 @@ import { categoryVisual } from '@/lib/workspace-visuals';
 import type { Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-/**
- * Image-forward workspace tile — the launcher's centrepiece. Mirrors Kasm's
- * launch grid (a colour-coded app tile up top, metadata below, launch-on-hover)
- * in the Asha violet system. The footer always carries a launch cue, so the
- * action reads at a glance and on touch screens, where nothing hovers. Click anywhere on an
- * enabled card to launch; the star and any drag handle stop propagation.
- *
- * When a previous-session thumbnail exists for this workspace (stored by the
- * streaming viewer on session end), it is shown as the hero background so the
- * user immediately sees what the workspace looked like last time they used it.
- */
+// The action covers the tile. The favorite and edit buttons sit above it as independent controls.
 export function WorkspaceCard({
   workspace,
   onLaunch,
@@ -48,6 +50,7 @@ export function WorkspaceCard({
   onDelete?: (id: string) => void;
 }) {
   const t = useTranslations('portal');
+  const ux = useTranslations('common.audit');
   const format = useFormatter();
   // "5 min ago" needs an explicit now; refreshed every minute while the card is up.
   const now = useNow({ updateInterval: 60_000 });
@@ -62,58 +65,35 @@ export function WorkspaceCard({
 
   return (
     <div
+      style={{ '--app-color': accent } as React.CSSProperties}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-[var(--surface-1)] text-start transition-all duration-300 ring-gold-focus',
+        'workspace-tile group relative flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-[var(--surface-1)] text-start transition-all duration-300 ring-gold-focus',
         enabled
           ? 'cursor-pointer hover:-translate-y-1 hover:border-gold-500/40 hover:shadow-[0_18px_48px_-18px_rgba(0,0,0,0.7),0_0_0_1px_rgb(var(--brand-rgb)/0.12)]'
           : 'cursor-not-allowed opacity-60',
       )}
     >
-      <button type="button" className="absolute inset-0 z-20 rounded-xl focus-visible:ring-inset ring-gold-focus" disabled={!enabled || launching} onClick={launch}
-        aria-label={t(enabled ? 'card.launchAria' : 'card.unavailableAria', { name: workspace.friendlyName })} />
+      <button
+        type="button"
+        className="absolute inset-0 z-20 rounded-xl focus-visible:ring-inset ring-gold-focus"
+        disabled={!enabled || launching}
+        onClick={launch}
+        aria-label={t(enabled ? 'card.launchAria' : 'card.unavailableAria', {
+          name: workspace.friendlyName,
+        })}
+      />
       {/* ── Hero ────────────────────────────────────────────────────── */}
-      <div className="relative flex h-32 items-center justify-center overflow-hidden">
-
-        {/* Background: last-session thumbnail OR category gradient */}
-        {thumbEntry ? (
-          <>
-            {/* Screenshot of the last session, slightly blurred */}
-            <div
-              className="absolute inset-0 scale-105 bg-cover bg-center blur-[1px] brightness-50 transition-all duration-500 group-hover:brightness-[0.35] group-hover:scale-110"
-              style={{ backgroundImage: `url('${thumbEntry.dataUrl}')` }}
-              aria-hidden
-            />
-            {/* Gradient vignette so the monogram stays readable */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 70% 80% at 50% 50%, transparent 20%, rgba(12,8,22,0.55) 100%)',
-              }}
-              aria-hidden
-            />
-          </>
-        ) : (
-          /* No thumbnail yet — category-coloured gradient (default state) */
+      <div className="workspace-art relative flex items-center justify-center overflow-hidden">
+        <div className="tile-ribbon" aria-hidden>
+          <Icon size={115} strokeWidth={1.05} />
+        </div>
+        {thumbEntry && (
           <div
-            className="absolute inset-0 transition-all duration-500"
-            style={{
-              background: `radial-gradient(120% 120% at 50% 0%, color-mix(in srgb, ${accent} 26%, transparent), transparent 70%), linear-gradient(160deg, color-mix(in srgb, ${accent} 14%, var(--surface-2)), var(--surface-1))`,
-            }}
+            className="tile-thumb"
             aria-hidden
+            style={{ backgroundImage: `url('${thumbEntry.dataUrl}')` }}
           />
         )}
-
-        {/* Oversized category glyph watermark — fades if thumbnail exists */}
-        <Icon
-          className={cn(
-            'pointer-events-none absolute -end-4 -top-3 size-28 transition-all duration-500 group-hover:scale-110',
-            thumbEntry ? 'opacity-0' : 'opacity-[0.07]',
-          )}
-          style={{ color: accent }}
-          aria-hidden
-        />
-
         {/* App icon — real brand logo when known, else initials (always visible) */}
         <AppIcon
           name={workspace.friendlyName}
@@ -121,12 +101,12 @@ export function WorkspaceCard({
           category={workspace.category}
           iconUrl={workspace.iconUrl}
           rounded="rounded-2xl"
-          className="relative z-10 size-16 text-lg shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] transition-transform duration-300 group-hover:scale-105"
+          className="relative z-10 workspace-logo size-14 text-lg shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] transition-transform duration-300 group-hover:scale-105"
         />
 
         {/* "Last session" badge — shown when thumbnail exists */}
         {thumbEntry && (
-          <div className="on-dark absolute bottom-2 start-2 z-10 flex items-center gap-1 rounded-full bg-anthracite-950/70 px-2 py-0.5 backdrop-blur-sm">
+          <div className="last-preview on-dark absolute bottom-2 start-2 z-10 flex items-center gap-1 rounded-full bg-anthracite-950/70 px-2 py-0.5 backdrop-blur-sm">
             <Clock className="size-2.5 text-gold-300" />
             <span className="text-[12px] font-medium text-gold-300 tabular-nums">
               {format.relativeTime(new Date(thumbEntry.capturedAt), now)}
@@ -136,7 +116,7 @@ export function WorkspaceCard({
 
         {/* GPU badge */}
         {workspace.gpu > 0 && (
-          <Badge variant="gold" className="absolute start-3 top-3 gap-1 z-10">
+          <Badge variant="gold" className="gpu-spec absolute start-3 top-3 gap-1 z-10">
             <Sparkles className="size-3" /> {t('card.gpu')}
           </Badge>
         )}
@@ -182,7 +162,11 @@ export function WorkspaceCard({
               e.stopPropagation();
               onToggleFavorite(workspace.id);
             }}
-            aria-label={favorite ? t('card.removeFavorite') : t('card.addFavorite')}
+            aria-label={
+              (favorite ? t('card.removeFavorite') : t('card.addFavorite')) +
+              ' · ' +
+              workspace.friendlyName
+            }
             aria-pressed={favorite}
             className={cn(
               'absolute end-2.5 top-2.5 z-30 flex size-8 items-center justify-center rounded-lg backdrop-blur transition-all duration-200 ring-gold-focus',
@@ -200,72 +184,59 @@ export function WorkspaceCard({
           </button>
         )}
 
-        {/* Always-visible launch cue — the card itself is the button, this is only
-            its label, so it reads on touch screens where nothing hovers. */}
-        {enabled && (
-          <span
-            aria-hidden
-            className="absolute bottom-2.5 end-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-[0_6px_16px_-6px_rgb(var(--brand-rgb)/0.7)]"
-          >
-            <Play className="size-3 fill-current" />
-            {launching ? t('card.starting') : t('card.launch')}
+        {!enabled && (
+          <span className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-black/70 text-sm text-white">
+            <Lock size={15} />
+            {t('card.unavailable')}
           </span>
         )}
-
-        {/* Launch-on-hover overlay (Kasm signature) */}
-        {enabled ? (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/50 opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-            <span className="inline-flex items-center gap-2 rounded-full bg-gold-500 px-5 py-2 text-sm font-semibold text-primary-foreground shadow-[0_8px_24px_-6px_rgb(var(--brand-rgb)/0.6)] transition-transform duration-200 group-hover:scale-105">
-              {launching ? (
-                <>
-                  <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  {t('card.starting')}
-                </>
-              ) : (
-                <>
-                  <Play className="size-4 fill-current" /> {t('card.launch')}
-                </>
-              )}
-            </span>
-          </div>
-        ) : (
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-anthracite-950/45">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-anthracite-900/80 px-3 py-1 text-xs font-medium text-muted-foreground">
-              <Lock className="size-3" /> {t('card.unavailable')}
-            </span>
-          </div>
-        )}
       </div>
-
-      {/* ── Metadata ───────────────────────────────────────────────── */}
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h2 dir="auto" className="min-w-0 truncate font-display text-base font-semibold leading-tight">
+      <div className="workspace-info flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+        <div className="workspace-name flex flex-wrap items-center justify-between gap-1.5">
+          <h3
+            dir="auto"
+            className="min-w-0 font-display text-base font-semibold leading-tight [overflow-wrap:anywhere]"
+          >
             {workspace.friendlyName}
-          </h2>
-          <span className="shrink-0 text-[12px] font-medium uppercase tracking-wider text-muted-foreground/60">
+          </h3>
+          <span className="protocol-tag" dir="ltr">
             {protocolLabel}
           </span>
         </div>
-
-        <p dir="auto" className="line-clamp-2 flex-1 text-start text-[13px] leading-relaxed text-muted-foreground">
+        <p
+          dir="auto"
+          className="line-clamp-2 flex-1 text-start text-[13px] leading-relaxed text-muted-foreground"
+        >
           {workspace.description}
         </p>
 
-        {/* Specs footer */}
-        <div className="mt-1 flex items-center gap-3.5 border-t border-border-subtle pt-3 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <Cpu className="size-3.5 text-muted-foreground/60" />
-            <bdi>{t('card.vcpu', { count: workspace.cores })}</bdi>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <MemoryStick className="size-3.5 text-muted-foreground/60" />
-            <bdi>{t('card.gb', { value: (workspace.memMb / 1024).toFixed(1) })}</bdi>
-          </span>
+        <div className="workspace-meta mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 text-xs text-muted-foreground">
+          {workspace.cores > 0 && (
+            <span className="flex items-center gap-1">
+              <Cpu size={14} />
+              <bdi>{t('card.vcpu', { count: workspace.cores })}</bdi>
+            </span>
+          )}
+          {workspace.memMb > 0 && (
+            <span className="flex items-center gap-1">
+              <MemoryStick size={14} />
+              <bdi>{t('card.gb', { value: (workspace.memMb / 1024).toFixed(1) })}</bdi>
+            </span>
+          )}
           {workspace.activeSessions > 0 && (
-            <span className="ms-auto inline-flex items-center gap-1.5 font-medium text-success">
-              <span className="size-1.5 rounded-full bg-success animate-pulse-ring" />
+            <span className="flex items-center gap-1 text-success">
+              <span className="sr-only">{ux('activeCount')}</span>
+              <span className="size-1.5 rounded-full bg-success" />
               {workspace.activeSessions}
+            </span>
+          )}
+          {enabled && (
+            <span
+              aria-hidden
+              className="launch-cue ms-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold"
+            >
+              <Play size={12} className="fill-current" />
+              {launching ? t('card.starting') : t('card.launch')}
             </span>
           )}
         </div>

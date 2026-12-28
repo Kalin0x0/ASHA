@@ -25,7 +25,7 @@ export const DialogContent = React.forwardRef<
         // Cap it to the viewport and let the panel itself scroll. `dvh` tracks
         // mobile browser chrome; `overscroll-contain` keeps the wheel from
         // chaining to the page once the dialog hits its end.
-        'glass-strong fixed left-1/2 top-1/2 z-modal grid max-h-[calc(100dvh-2rem)] w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl p-6 shadow-[var(--shadow-lifted)] data-[state=open]:animate-rise',
+        'asha-dialog glass-strong fixed left-1/2 top-1/2 z-modal grid max-h-[calc(100dvh-2rem)] w-[calc(100%-1.25rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl p-4 sm:p-6 shadow-[var(--shadow-lifted)] data-[state=open]:animate-rise',
         className,
       )}
       {...props}
@@ -40,7 +40,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 function DialogCloseButton() {
   const t = useTranslations('common');
   return (
-    <DialogPrimitive.Close className="absolute end-4 top-4 rounded-md p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 ring-gold-focus">
+    <DialogPrimitive.Close className="absolute end-2 top-2 rounded-lg p-2.5 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 ring-gold-focus">
       <X className="size-4" />
       <span className="sr-only">{t('actions.close')}</span>
     </DialogPrimitive.Close>
@@ -48,11 +48,11 @@ function DialogCloseButton() {
 }
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1.5', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-1.5 pe-8', className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex justify-end gap-3 pt-2', className)} {...props} />;
+  return <div className={cn('flex flex-wrap justify-end gap-3 pt-2', className)} {...props} />;
 }
 
 export const DialogTitle = React.forwardRef<

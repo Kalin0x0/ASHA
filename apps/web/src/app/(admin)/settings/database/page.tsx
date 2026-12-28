@@ -113,13 +113,13 @@ export default function DatabasePage() {
             <p className="p-5 text-sm text-muted-foreground">{t('database.empty')}</p>
           ) : (
             backups.map((b) => (
-              <div key={b.id} className="flex items-center gap-3 px-5 py-3 text-sm">
+              <div key={b.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
                 <DatabaseBackup className="size-4 text-gold-300" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono text-xs">{b.filename}</p>
+                <div className="min-w-0 flex-1 basis-52">
+                  <p dir="ltr" className="break-all font-mono text-xs">{b.filename}</p>
                 </div>
                 <span className="text-xs text-muted-foreground tnum">{formatBytes(b.bytes)}</span>
-                <Badge variant={b.status === 'completed' ? 'success' : b.status === 'failed' ? 'outline' : 'info'}>
+                <Badge variant={b.status === 'completed' ? 'success' : b.status === 'failed' ? 'destructive' : 'info'}>
                   {t.has(`database.status.${b.status}`) ? t(`database.status.${b.status}`) : b.status}
                 </Badge>
                 <span className="shrink-0 text-xs text-muted-foreground tnum">

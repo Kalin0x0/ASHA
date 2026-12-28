@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import {useUsers,useWorkspaces} from '@/lib/hooks';
 import { useAudit, useQueryNotice } from '@/components/audit-ui';
 import { FolderCog, HardDrive, Loader2, Plus, Trash2, Users } from 'lucide-react';
@@ -99,6 +100,7 @@ export default function PersistentProfilesPage() {
         <StatCard label={t('profiles.stats.allocated')} value={totalGb} icon={HardDrive} />
       </div>
 
+      <ManagementPanels labels={[t('profiles.configuredTitle'), t('profiles.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('profiles.configuredTitle')}</h2>
@@ -164,11 +166,11 @@ export default function PersistentProfilesPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{t('profiles.form.volumeName')}</Label>
-            <Input placeholder="profile-jane-chrome" value={volumeName} onChange={(e) => setVolumeName(e.target.value)} />
+            <Input aria-label={t('profiles.form.volumeName')} placeholder="profile-jane-chrome" value={volumeName} onChange={(e) => setVolumeName(e.target.value)} />
           </div>
           <div>
             <Label>{t('profiles.form.sizeLimit')}</Label>
-            <Input type="number" placeholder="5120" value={sizeLimitMb} onChange={(e) => setSizeLimitMb(e.target.value)} />
+            <Input aria-label={t('profiles.form.sizeLimit')} type="number" placeholder="5120" value={sizeLimitMb} onChange={(e) => setSizeLimitMb(e.target.value)} />
           </div>
           <div>
             <Label>{t('profiles.form.userId')}</Label>
@@ -188,6 +190,7 @@ export default function PersistentProfilesPage() {
           <Users className="size-3.5" /> {t('profiles.footnote')}
         </p>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

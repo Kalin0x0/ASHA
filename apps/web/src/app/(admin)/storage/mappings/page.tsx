@@ -1,5 +1,6 @@
 'use client';
 
+import { ManagementPanels } from '@/components/composite/management-panels';
 import { useAudit, LoadNotice, type LoadState } from '@/components/audit-ui';
 import { FolderTree, Loader2, Lock, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -149,6 +150,7 @@ export default function StorageMappingsPage() {
         <StatCard label={tc('labels.enabled')} value={mappings.filter((m) => m.enabled).length} icon={FolderTree} />
       </div>
 
+      <ManagementPanels labels={[t('mappings.configuredTitle'), t('mappings.addTitle')]}>
       <Card elevation={1} className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-border-subtle p-4">
           <h2 className="font-display text-lg font-medium">{t('mappings.configuredTitle')}</h2>
@@ -205,15 +207,15 @@ export default function StorageMappingsPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>{tc('labels.name')}</Label>
-            <Input placeholder="team-bucket" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={tc('labels.name')} placeholder="team-bucket" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
             <Label>{t('mappings.form.mountPath')}</Label>
-            <Input placeholder="/mnt/storage" value={mountPath} onChange={(e) => setMountPath(e.target.value)} />
+            <Input aria-label={t('mappings.form.mountPath')} placeholder="/mnt/storage" value={mountPath} onChange={(e) => setMountPath(e.target.value)} />
           </div>
           <div>
             <Label>{t('mappings.form.scope')}</Label>
-            <select
+            <select aria-label={t('mappings.form.scope')}
               value={scope}
               onChange={(e) => setScope(e.target.value as (typeof SCOPES)[number])}
               className="native-select w-full"
@@ -234,7 +236,7 @@ export default function StorageMappingsPage() {
           {fields.map((f) => (
             <div key={f.key}>
               <Label>{t(`mappings.fields.${f.labelKey}`)}{required.includes(f.key)?' *':''}</Label>
-              <Input
+              <Input aria-label={t(`mappings.fields.${f.labelKey}`)} aria-required={required.includes(f.key)}
                 type={f.secret ? 'password' : 'text'}
                 value={config[f.key] ?? ''}
                 onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
@@ -249,6 +251,7 @@ export default function StorageMappingsPage() {
           {t('mappings.addButton')}
         </Button>
       </Card>
+      </ManagementPanels>
     </div>
   );
 }

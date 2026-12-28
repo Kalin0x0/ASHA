@@ -110,41 +110,41 @@ export default function BrandingPage() {
           </div>
           <div>
             <Label>{t('branding.fields.productName')}</Label>
-            <Input value={b.productName} onChange={(e) => set({ productName: e.target.value })} />
+            <Input aria-label={t('branding.fields.productName')} value={b.productName} onChange={(e) => set({ productName: e.target.value })} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>{t('branding.fields.logoUrl')}</Label>
-              <Input placeholder="https://…/logo.svg" value={b.logoUrl ?? ''} onChange={(e) => set({ logoUrl: e.target.value })} />
+              <Input aria-label={t('branding.fields.logoUrl')} placeholder="https://…/logo.svg" value={b.logoUrl ?? ''} onChange={(e) => set({ logoUrl: e.target.value })} />
             </div>
             <div>
               <Label>{t('branding.fields.faviconUrl')}</Label>
-              <Input placeholder="https://…/favicon.ico" value={b.faviconUrl ?? ''} onChange={(e) => set({ faviconUrl: e.target.value })} />
+              <Input aria-label={t('branding.fields.faviconUrl')} placeholder="https://…/favicon.ico" value={b.faviconUrl ?? ''} onChange={(e) => set({ faviconUrl: e.target.value })} />
             </div>
             <div className="sm:col-span-2">
               <Label>{t('branding.fields.loginBackgroundUrl')}</Label>
-              <Input placeholder="https://…/bg.jpg" value={b.loginBackgroundUrl ?? ''} onChange={(e) => set({ loginBackgroundUrl: e.target.value })} />
+              <Input aria-label={t('branding.fields.loginBackgroundUrl')} placeholder="https://…/bg.jpg" value={b.loginBackgroundUrl ?? ''} onChange={(e) => set({ loginBackgroundUrl: e.target.value })} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>{t('branding.fields.primaryColor')}</Label>
               <div className="flex items-center gap-2">
-                <input type="color" value={b.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
-                <Input value={b.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} />
+                <input aria-label={t('branding.fields.primaryColor')} type="color" value={b.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
+                <Input aria-label={t('branding.fields.primaryColor')} value={b.primaryColor} onChange={(e) => set({ primaryColor: e.target.value })} />
               </div>
             </div>
             <div>
               <Label>{t('branding.fields.accentColor')}</Label>
               <div className="flex items-center gap-2">
-                <input type="color" value={b.accentColor} onChange={(e) => set({ accentColor: e.target.value })} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
-                <Input value={b.accentColor} onChange={(e) => set({ accentColor: e.target.value })} />
+                <input aria-label={t('branding.fields.accentColor')} type="color" value={b.accentColor} onChange={(e) => set({ accentColor: e.target.value })} className="h-9 w-12 rounded border border-border-subtle bg-transparent" />
+                <Input aria-label={t('branding.fields.accentColor')} value={b.accentColor} onChange={(e) => set({ accentColor: e.target.value })} />
               </div>
             </div>
           </div>
           <div>
             <Label>{t('branding.fields.customCss')}</Label>
-            <textarea
+            <textarea aria-label={t('branding.fields.customCss')}
               value={b.customCss ?? ''}
               onChange={(e) => set({ customCss: e.target.value })}
               rows={6}

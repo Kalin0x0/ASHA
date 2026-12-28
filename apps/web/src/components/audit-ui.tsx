@@ -16,7 +16,7 @@ export function Notice({ children, retry }: { children: React.ReactNode; retry?:
   return (
     <div
       role={retry ? 'alert' : 'status'}
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-5 text-sm"
+      className="query-notice flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-5 text-sm"
     >
       <span>{children}</span>
       {retry && (

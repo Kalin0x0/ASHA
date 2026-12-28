@@ -74,13 +74,13 @@ export function Taskbar({
       <LiquidGlass
         radius="rounded-2xl"
         distort
-        tint="var(--glass-tint-strong)"
+        tint="color-mix(in srgb,var(--surface-1) 82%,transparent)"
         className="pointer-events-auto max-w-[calc(100vw-1rem)] border border-white/12"
       >
         <div className="flex items-center gap-1 p-1.5">
           {/* Start */}
           <TaskbarButton active={startOpen} label={t('desktop.taskbar.start')} onClick={onToggleStart}>
-            <StartGlyph className="size-[18px]" />
+            <StartGlyph className="size-[18px]" /><span className="ms-2 text-sm font-medium">{t('desktop.taskbar.start')}</span>
           </TaskbarButton>
 
           {/* Search — also opens Start (its search field autofocuses) */}
@@ -154,7 +154,7 @@ function TaskbarButton({
       title={label}
       aria-pressed={active}
       className={cn(
-        'flex size-11 shrink-0 items-center justify-center rounded-lg outline-none transition-colors ring-gold-focus',
+        'flex h-11 shrink-0 items-center justify-center rounded-xl bg-gold-500/15 px-3 outline-none transition-colors ring-gold-focus',
         active ? 'bg-white/15' : 'hover:bg-white/10',
       )}
     >

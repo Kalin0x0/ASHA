@@ -303,7 +303,7 @@ export default function WorkspacesPage() {
         </div>
       </div>
 
-      <div className="grid-fill gap-4">
+      <div className="workspace-grid">
         {!filtered.length && <div role="status" className="col-span-full rounded-xl border border-border p-8 text-center">
           {workspaces.length ? <>{ux('noMatch')} “{query}” · {workspaces.length}
           <Button className="ms-3" variant="secondary" onClick={()=>{setCategory('All'); setQuery('')}}>{ux('reset')}</Button></> : ux('empty')}

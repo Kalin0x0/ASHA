@@ -322,7 +322,7 @@ export default function AccessRequestsPage() {
       )}
 
       {isLive && <p className="text-xs text-muted-foreground">{ux('allTime')}</p>}
-      <div className="grid grid-cols-3 gap-1 text-center text-xs sm:hidden">
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-card p-3 text-center text-xs [&>p:nth-child(1)>b]:text-warning [&>p:nth-child(2)>b]:text-success [&>p:nth-child(3)>b]:text-destructive sm:hidden">
         <p>{t('stats.pending')} <b className="block text-lg">{pending}</b></p>
         <p>{t('stats.approved')} <b className="block text-lg">{approved}</b></p>
         <p>{t('stats.rejected')} <b className="block text-lg">{rejected}</b></p>
@@ -330,7 +330,7 @@ export default function AccessRequestsPage() {
       <div className="hidden gap-4 sm:grid sm:grid-cols-3">
         <StatCard label={t('stats.pending')} value={pending} icon={Clock} primary tone="warning" />
         <StatCard label={t('stats.approved')} value={approved} icon={UserCheck} tone="success" />
-        <StatCard label={t('stats.rejected')} value={rejected} icon={X} />
+        <StatCard label={t('stats.rejected')} value={rejected} icon={X} tone="error" />
       </div>
 
       {isLive&&pending+approved+rejected>rows.length&&<p className="text-xs">{ux('firstRows',{n:rows.length})}</p>}
@@ -348,13 +348,14 @@ export default function AccessRequestsPage() {
         <Card elevation={1} className="overflow-hidden">
           <div tabIndex={0} className="overflow-x-auto">
             <table className="compact-rows compact-25 w-full text-sm">
+              <caption className="sr-only">{t('title')}</caption>
               <thead>
                 <tr className="table-head">
-                  <th className="px-4 py-3 text-start">{t('table.requester')}</th>
-                  <th className="px-4 py-3 text-start">{t('table.reason')}</th>
-                  <th className="px-4 py-3 text-start">{t('table.requested')}</th>
-                  <th className="px-4 py-3 text-start">{t('table.status')}</th>
-                  <th className="w-12 px-4 py-3" />
+                  <th scope="col" className="px-4 py-3 text-start">{t('table.requester')}</th>
+                  <th scope="col" className="px-4 py-3 text-start">{t('table.reason')}</th>
+                  <th scope="col" className="px-4 py-3 text-start">{t('table.requested')}</th>
+                  <th scope="col" className="px-4 py-3 text-start">{t('table.status')}</th>
+                  <th scope="col" className="w-12 px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -404,7 +405,7 @@ export default function AccessRequestsPage() {
                           {t(`status.${r.status}`)}
                         </Badge>
                         {r.reviewNote && (
-                          <p className="mt-1 max-w-[200px] truncate text-[11px] text-muted-foreground/70">
+                          <p className="mt-1 max-w-[240px] [overflow-wrap:anywhere] text-xs text-muted-foreground">
                             {r.reviewNote}
                           </p>
                         )}

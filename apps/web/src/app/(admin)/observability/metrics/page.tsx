@@ -59,7 +59,8 @@ export default function MetricsPage() {
         </Card>
       )}
 
-      <Card elevation={1} className="space-y-4 p-5">
+      <Card elevation={1} className="metric-line space-y-4 p-5">
+        <h2 aria-live="polite">{label(metric)} · {t(`metrics.rangeLabels.h${hours}`)}</h2>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             {METRIC_KEYS.map((m) => (
@@ -76,7 +77,7 @@ export default function MetricsPage() {
               </button>
             ))}
           </div>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {RANGE_HOURS.map((r) => (
               <button
                 key={r}

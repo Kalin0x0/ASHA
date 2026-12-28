@@ -108,6 +108,7 @@
     "appliedToast": "Background set to {name}",
     "customAppliedToast": "Custom background applied",
     "presets": {
+      "horizon": "Afterglow",
       "woods": "Misty Forest",
       "lake": "Mountain Lake",
       "aurora": "Aurora",
