@@ -2,10 +2,12 @@
  * Builds the contents of a Windows `.rdp` connection file for the native Remote
  * Desktop client (mstsc) — the "RDP Client" launch option (à la Kasm).
  *
- * The native client connects **directly** to the RDP host, so `full address`
- * must be reachable from the user's machine (LAN / VPN / public). The password
- * is intentionally NOT embedded — the native client prompts for it (NLA), which
- * is the secure default and mirrors Kasm's downloadable `.rdp`.
+ * With a `gateway` the client connects to ASHA, which passes the connection on,
+ * so the file works from anywhere. Without one it connects **directly** to the
+ * RDP host, and `address` must be reachable from the user's machine (LAN / VPN /
+ * public). The password is intentionally NOT embedded — the native client
+ * prompts for it (NLA), which is the secure default and mirrors Kasm's
+ * downloadable `.rdp`.
  */
 export interface RdpFileOptions {
   /** Target RDP host. A trailing `:port` is respected; otherwise `port` is appended. */
@@ -23,6 +25,8 @@ export interface RdpFileOptions {
   printers?: boolean;
   /** Redirect the local microphone (default false). */
   audioCapture?: boolean;
+  /** Connect through ASHA. `token` signs in to the gateway, not to Windows. */
+  gateway?: { host: string; token: string };
 }
 
 function splitDomainUser(input: string): { domain?: string; user: string } {
@@ -80,8 +84,15 @@ export function buildRdpFile(opts: RdpFileOptions): string {
   push('disable menu anims:i', 0);
   push('disable themes:i', 0);
 
-  // Connect directly (no RD Gateway in this build) and prompt once for creds.
-  push('gatewayusagemethod:i', 0);
+  if (opts.gateway) {
+    push('gatewayhostname:s', opts.gateway.host);
+    push('gatewayusagemethod:i', 1); // always, for local addresses too
+    push('gatewayprofileusagemethod:i', 1); // these settings, not the PC's own
+    push('gatewaycredentialssource:i', 5); // the token below, so nobody is asked
+    push('gatewayaccesstoken:s', opts.gateway.token);
+  } else {
+    push('gatewayusagemethod:i', 0);
+  }
   push('promptcredentialonce:i', 1);
   // Don't hard-fail on an unrecognised server certificate (managed hosts).
   push('authentication level:i', 0);
