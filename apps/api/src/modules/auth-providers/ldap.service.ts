@@ -1,10 +1,10 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { Client } from 'ldapts';
+import { Client, type Entry } from 'ldapts';
 import { prisma } from '@asha/db';
 import type { Env } from '@asha/config';
 import { unsealConfig } from '../../common/config-seal';
 import { ENV } from '../../common/env.module';
-import type { FederatedProfile } from './federation.service';
+import { directoryId, type FederatedProfile } from './federation.service';
 
 /**
  * LDAP / Active Directory bind + search on top of the open-source `ldapts` (MIT)
@@ -15,6 +15,7 @@ import type { FederatedProfile } from './federation.service';
  *     emailAttr?   (default "mail", then userPrincipalName),
  *     nameAttr?    (default "displayName"),
  *     groupAttr?   (default "memberOf"),
+ *     groupDN?     (only members of this group sign in, and each gets an account),
  *     caCert?      (PEM of the CA that signed the directory's ldaps:// certificate),
  *     tlsRejectUnauthorized? (default true)
  *   }
@@ -93,7 +94,7 @@ export class LdapService {
       await client.bind(c.bindDN, c.bindPassword);
       const result: Record<string, unknown> = { bind: 'ok', url: c.url };
       if (sampleUsername) {
-        const filter = (c.userFilter ?? DEFAULT_FILTER).replace(/\{username\}/g, escapeFilter(sampleUsername));
+        const filter = signInFilter(c, sampleUsername);
         const { searchEntries } = await client.search(c.baseDN, { scope: 'sub', filter, sizeLimit: 1 });
         result.found = searchEntries.length;
         result.dn = searchEntries[0]?.dn;
@@ -123,8 +124,13 @@ export class LdapService {
     const client = this.newClient(c);
     try {
       await client.bind(c.bindDN, c.bindPassword);
-      const filter = (c.userFilter ?? DEFAULT_FILTER).replace(/\{username\}/g, escapeFilter(name));
-      const { searchEntries } = await client.search(c.baseDN, { scope: 'sub', filter, sizeLimit: 1 });
+      const { searchEntries } = await client.search(c.baseDN, {
+        scope: 'sub',
+        filter: signInFilter(c, name),
+        sizeLimit: 1,
+        attributes: personAttributes(c),
+        explicitBufferAttributes: ['objectGUID'],
+      });
       const entry = searchEntries[0];
       if (!entry) throw new UnauthorizedException('Invalid credentials');
 
@@ -138,99 +144,61 @@ export class LdapService {
         await userClient.unbind().catch(() => undefined);
       }
 
-      const emailAttr = c.emailAttr ?? 'mail';
-      const nameAttr = c.nameAttr ?? 'displayName';
-      const groupAttr = c.groupAttr ?? 'memberOf';
-      // The directory's own name for the account, so "CORP\jane", "jane" and
-      // "jane@corp.example" all end up as the same Asha user.
-      const accountName = (first(entry.sAMAccountName) ?? first(entry.uid) ?? name).toLowerCase();
-      const email = first(entry[emailAttr]) ?? first(entry.userPrincipalName) ?? `${accountName}@${orgId}`;
-
-      return {
-        orgId,
-        profile: {
-          email,
-          username: accountName,
-          displayName: first(entry[nameAttr]) ?? accountName,
-          attributes: { [groupAttr]: toStringArray(entry[groupAttr]) },
-        },
-      };
+      return { orgId, profile: profileOf(c, entry, orgId, name) };
     } finally {
       await client.unbind().catch(() => undefined);
     }
   }
 
   /**
-   * Bulk directory sync (C3) — service-bind, search all users matching the sync
-   * filter, and provision/update the matching Asha users. `dryRun` reports what
-   * would happen without writing. Just-in-time login is still handled by
-   * authenticate(); this is the up-front provisioning path.
+   * Everyone the directory lets into Asha: the members of the provider's group
+   * (nested groups count), or without one whatever the sync filter finds.
    */
-  async sync(orgId: string, id: string, opts: { dryRun?: boolean; filter?: string; limit?: number } = {}) {
+  async people(
+    orgId: string,
+    id: string,
+    opts: { filter?: string; limit?: number } = {},
+  ): Promise<DirectoryPerson[]> {
     const c = await this.loadConfig(orgId, id);
     const client = this.newClient(c);
-    const summary = {
-      dryRun: Boolean(opts.dryRun),
-      found: 0,
-      created: 0,
-      updated: 0,
-      skipped: 0,
-      errors: [] as Array<{ entry: string; error: string }>,
-    };
     try {
       await client.bind(c.bindDN, c.bindPassword);
-      const filter = opts.filter ?? c.syncFilter ?? '(|(objectClass=person)(objectClass=user)(objectClass=inetOrgPerson))';
-      const emailAttr = c.emailAttr ?? 'mail';
-      const nameAttr = c.nameAttr ?? 'displayName';
+      const who = opts.filter || c.syncFilter || PEOPLE_FILTER;
       const { searchEntries } = await client.search(c.baseDN, {
         scope: 'sub',
-        filter,
-        sizeLimit: Math.min(opts.limit ?? 1000, 5000),
+        filter: c.groupDN ? `(&${parenthesized(who)}${memberFilter(c.groupDN)})` : who,
+        sizeLimit: Math.min(opts.limit ?? 5000, 5000),
         paged: true,
+        attributes: personAttributes(c),
+        explicitBufferAttributes: ['objectGUID'],
       });
-      summary.found = searchEntries.length;
-
-      for (const entry of searchEntries) {
-        const email = first(entry[emailAttr]);
-        const username = first(entry.uid) ?? first(entry.sAMAccountName) ?? first(entry.cn) ?? email?.split('@')[0];
-        if (!email && !username) {
-          summary.skipped += 1;
-          continue;
-        }
-        const finalEmail = (email ?? `${username}@${orgId}`).toLowerCase();
-        const finalUsername = (username ?? finalEmail).toLowerCase();
-        const displayName = first(entry[nameAttr]) ?? username ?? null;
-        if (opts.dryRun) {
-          summary.created += 1; // "would create/update"
-          continue;
-        }
-        try {
-          const existing = await prisma.user.findFirst({
-            where: { orgId, OR: [{ email: finalEmail }, { username: finalUsername }] },
-          });
-          if (existing) {
-            await prisma.user.update({
-              where: { id: existing.id },
-              data: { displayName: displayName ?? existing.displayName },
-            });
-            summary.updated += 1;
-          } else {
-            await prisma.user.create({
-              data: { orgId, email: finalEmail, username: finalUsername, displayName, status: 'ACTIVE', isSystemAdmin: false },
-            });
-            summary.created += 1;
-          }
-        } catch (e) {
-          summary.errors.push({ entry: String(entry.dn), error: (e as Error).message });
-        }
+      // A mistyped group looks like an empty one. Ask for the group itself, so
+      // that the answer is an error and not "nobody".
+      if (!searchEntries.length && c.groupDN) {
+        await client.search(c.groupDN, { scope: 'base', filter: '(objectClass=*)', attributes: ['cn'] }).catch((e) => {
+          throw new Error(`group ${c.groupDN} not found (${(e as Error).message})`);
+        });
       }
-      return summary;
+      return searchEntries
+        .filter((e) => !toStringArray(e.objectClass).some((k) => k.toLowerCase() === 'computer'))
+        .flatMap((e) => {
+          const name = first(e.sAMAccountName) ?? first(e.uid) ?? first(e.cn);
+          if (!name) return [];
+          return [{ dn: e.dn, disabled: isDisabled(e), profile: profileOf(c, e, orgId, name) }];
+        });
     } catch (e) {
-      throw new BadRequestException(`LDAP sync failed: ${(e as Error).message}`);
+      throw new BadRequestException(`LDAP search failed: ${(e as Error).message}`);
     } finally {
       await client.unbind().catch(() => undefined);
     }
   }
+}
+
+export interface DirectoryPerson {
+  dn: string;
+  /** Switched off in the directory (Active Directory's userAccountControl). */
+  disabled: boolean;
+  profile: FederatedProfile & { username: string };
 }
 
 interface LdapConfig {
@@ -244,6 +212,8 @@ interface LdapConfig {
   emailAttr?: string;
   nameAttr?: string;
   groupAttr?: string;
+  /** Only members of this group (its DN) may sign in, and each gets an account. */
+  groupDN?: string;
   /** PEM of the CA behind the directory's ldaps:// certificate, when it is not a public one. */
   caCert?: string;
   tlsRejectUnauthorized?: boolean;
@@ -251,6 +221,76 @@ interface LdapConfig {
 
 const DEFAULT_FILTER =
   '(|(uid={username})(sAMAccountName={username})(userPrincipalName={username})(mail={username}))';
+
+const PEOPLE_FILTER = '(|(objectClass=person)(objectClass=user)(objectClass=inetOrgPerson))';
+
+function parenthesized(filter: string): string {
+  const f = filter.trim();
+  return f.startsWith('(') ? f : `(${f})`;
+}
+
+/**
+ * Members of a group, directly or through a nested one. The long form is
+ * Active Directory's "in chain" rule; other servers do not know it and answer
+ * with the plain comparison next to it.
+ */
+function memberFilter(groupDN: string): string {
+  const dn = escapeFilter(groupDN.trim());
+  return `(|(memberOf=${dn})(memberOf:1.2.840.113556.1.4.1941:=${dn}))`;
+}
+
+function signInFilter(c: LdapConfig, username: string): string {
+  const user = (c.userFilter || DEFAULT_FILTER).replace(/\{username\}/g, () => escapeFilter(username));
+  return c.groupDN ? `(&${parenthesized(user)}${memberFilter(c.groupDN)})` : user;
+}
+
+function personAttributes(c: LdapConfig): string[] {
+  return [
+    ...new Set([
+      'objectClass',
+      'objectGUID',
+      'entryUUID',
+      'userAccountControl',
+      'sAMAccountName',
+      'uid',
+      'cn',
+      'userPrincipalName',
+      c.emailAttr || 'mail',
+      c.nameAttr || 'displayName',
+      c.groupAttr || 'memberOf',
+    ]),
+  ];
+}
+
+function profileOf(c: LdapConfig, entry: Entry, orgId: string, name: string): FederatedProfile & { username: string } {
+  const groupAttr = c.groupAttr || 'memberOf';
+  // The directory's own name for the account, so "CORP\\jane", "jane" and
+  // "jane@corp.example" all end up as the same Asha user.
+  const username = (first(entry.sAMAccountName) ?? first(entry.uid) ?? name).toLowerCase();
+  const id = entryId(entry);
+  return {
+    email: (first(entry[c.emailAttr || 'mail']) ?? first(entry.userPrincipalName) ?? `${username}@${orgId}`).toLowerCase(),
+    username,
+    displayName: first(entry[c.nameAttr || 'displayName']) ?? username,
+    attributes: { [groupAttr]: toStringArray(entry[groupAttr]) },
+    ...(id ? { externalId: directoryId(id) } : {}),
+    ...(c.groupDN ? { entitled: true } : {}),
+  };
+}
+
+/** objectGUID (Active Directory) or entryUUID (OpenLDAP), written as Windows writes it. */
+function entryId(entry: Entry): string | undefined {
+  const guid = Array.isArray(entry.objectGUID) ? entry.objectGUID[0] : entry.objectGUID;
+  if (Buffer.isBuffer(guid) && guid.length === 16) {
+    const hex = (bytes: number[]) => bytes.map((i) => guid[i]!.toString(16).padStart(2, '0')).join('');
+    return [hex([3, 2, 1, 0]), hex([5, 4]), hex([7, 6]), hex([8, 9]), hex([10, 11, 12, 13, 14, 15])].join('-');
+  }
+  return first(entry.entryUUID)?.toLowerCase();
+}
+
+function isDisabled(entry: Entry): boolean {
+  return (Number(first(entry.userAccountControl) ?? 0) & 2) !== 0;
+}
 
 /** Escape special chars per RFC 4515 so a username can't inject filter syntax. */
 function escapeFilter(input: string): string {

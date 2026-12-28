@@ -12,6 +12,7 @@ import { type AuthUser, CurrentUser, Public, RequirePermissions } from '../../co
 import { ZodPipe } from '../../common/zod.pipe';
 import { z } from 'zod';
 import { AuthProvidersService } from './auth-providers.service';
+import { DirectorySyncService } from './directory-sync.service';
 import { LdapService } from './ldap.service';
 
 const ldapTestSchema = z.object({ sampleUsername: z.string().max(120).optional() });
@@ -19,6 +20,10 @@ const ldapSyncSchema = z.object({
   dryRun: z.boolean().optional(),
   filter: z.string().max(500).optional(),
   limit: z.number().int().min(1).max(5000).optional(),
+});
+const linkAccountSchema = z.object({
+  userId: z.string().min(1).max(64),
+  memberId: z.string().min(1).max(128),
 });
 
 @ApiTags('auth-providers')
@@ -28,6 +33,7 @@ export class AuthProvidersController {
   constructor(
     private readonly providers: AuthProvidersService,
     private readonly ldap: LdapService,
+    private readonly directory: DirectorySyncService,
   ) {}
 
   /**
@@ -68,7 +74,7 @@ export class AuthProvidersController {
     @Param('id') id: string,
     @Body(new ZodPipe(updateAuthConfigSchema)) dto: UpdateAuthConfigDto,
   ) {
-    return this.providers.update(user.orgId, user.sub, id, dto);
+    return this.providers.update(user, id, dto);
   }
 
   @RequirePermissions('AUTH_MANAGE')
@@ -90,7 +96,7 @@ export class AuthProvidersController {
     return this.ldap.test(user.orgId, id, dto.sampleUsername);
   }
 
-  /** Bulk directory sync — provision/update Asha users from the directory. */
+  /** Directory sync now, instead of at the next minute: an account for every member. */
   @RequirePermissions('AUTH_MANAGE')
   @Post(':id/ldap/sync')
   ldapSync(
@@ -98,7 +104,31 @@ export class AuthProvidersController {
     @Param('id') id: string,
     @Body(new ZodPipe(ldapSyncSchema)) dto: { dryRun?: boolean; filter?: string; limit?: number },
   ) {
-    return this.ldap.sync(user.orgId, id, dto);
+    return this.directory.sync(user.orgId, id, dto);
+  }
+
+  /** The people in the provider's group and the account each of them has. */
+  @RequirePermissions('AUTH_MANAGE')
+  @Get(':id/ldap/members')
+  ldapMembers(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.directory.members(user.orgId, id);
+  }
+
+  /** Tie an existing account to its person in the directory. */
+  @RequirePermissions('AUTH_MANAGE')
+  @Post(':id/ldap/links')
+  ldapLink(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body(new ZodPipe(linkAccountSchema)) dto: { userId: string; memberId: string },
+  ) {
+    return this.directory.link(user, id, dto);
+  }
+
+  @RequirePermissions('AUTH_MANAGE')
+  @Delete(':id/ldap/links/:userId')
+  ldapUnlink(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('userId') userId: string) {
+    return this.directory.unlink(user, id, userId);
   }
 
   // ── SSO group mappings ────────────────────────────────────────────────────

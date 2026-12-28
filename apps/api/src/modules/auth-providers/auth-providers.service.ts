@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   CreateAuthConfigDto,
   CreateSsoMappingDto,
@@ -8,6 +8,7 @@ import type { Env } from '@asha/config';
 import { prisma } from '@asha/db';
 import { AuditService } from '../../common/audit.service';
 import { mergeSealedConfig, redactConfig, sealConfig, unsealConfig } from '../../common/config-seal';
+import type { AuthUser } from '../../common/decorators';
 import { ENV } from '../../common/env.module';
 import { pemCertificates } from './ldap.service';
 
@@ -83,9 +84,19 @@ export class AuthProvidersService {
     return created;
   }
 
-  async update(orgId: string, actorUserId: string, id: string, dto: UpdateAuthConfigDto) {
+  async update(actor: Pick<AuthUser, 'sub' | 'orgId' | 'isSystemAdmin'>, id: string, dto: UpdateAuthConfigDto) {
+    const { orgId, sub: actorUserId } = actor;
     const existing = await prisma.authConfig.findFirst({ where: { id, orgId } });
     if (!existing) throw new NotFoundException('Auth provider not found');
+    // Whoever decides which server answers decides who signs in. With a system
+    // administrator's account linked, that is theirs to change and nobody else's.
+    if (dto.config && !actor.isSystemAdmin) {
+      const admin = await prisma.user.findFirst({
+        where: { orgId, federatedFrom: id, isSystemAdmin: true },
+        select: { id: true },
+      });
+      if (admin) throw new ForbiddenException('Only a system admin can change a provider that system admins sign in with');
+    }
     if (dto.config) this.validateConfig(existing.type, dto.config);
 
     let sealed: string | undefined;
@@ -220,6 +231,9 @@ export class AuthProvidersService {
       need(['url', 'baseDN']);
       if (config.caCert && !pemCertificates(config.caCert)) {
         throw new BadRequestException('LDAP config: caCert is not a PEM certificate');
+      }
+      if (config.groupDN && !/^\s*[a-z][\w.-]*\s*=/i.test(String(config.groupDN))) {
+        throw new BadRequestException('LDAP config: groupDN must be a distinguished name, e.g. CN=Asha,CN=Users,DC=example,DC=com');
       }
     }
   }

@@ -105,7 +105,7 @@ export class AuthService {
     // A local password decides for its own account. A name with no password
     // here (unknown, or an account a directory created) goes to the directory,
     // which checks the password itself.
-    const viaDirectory = !local?.credentials.some((c) => c.kind === 'PASSWORD');
+    let viaDirectory = !local?.credentials.some((c) => c.kind === 'PASSWORD');
     const user = viaDirectory ? await this.signInThroughDirectory(org?.id, dto.email, dto.password) : local;
     if (!user) throw new UnauthorizedException('Invalid credentials');
     await this.refuseInactive(user);
@@ -113,7 +113,13 @@ export class AuthService {
     if (!viaDirectory) {
       const cred = user.credentials.find((c) => c.kind === 'PASSWORD');
       if (!cred || !(await verifyPassword(dto.password, cred.secret))) {
-        throw new UnauthorizedException('Invalid credentials');
+        // An account linked to a directory entry opens with that password too,
+        // as long as the directory means this account and not a namesake.
+        const signedIn = user.federatedFrom
+          ? await this.signInThroughDirectory(user.orgId, dto.email, dto.password)
+          : null;
+        if (signedIn?.id !== user.id) throw new UnauthorizedException('Invalid credentials');
+        viaDirectory = true;
       }
     }
 

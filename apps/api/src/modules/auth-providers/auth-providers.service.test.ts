@@ -6,6 +6,7 @@ const { prismaMock } = vi.hoisted(() => ({
     authConfig: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     ssoMapping: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
     group: { findFirst: vi.fn() },
+    user: { findFirst: vi.fn() },
   },
 }));
 
@@ -56,6 +57,26 @@ describe('AuthProvidersService', () => {
     await expect(
       svc.create('org1', 'u1', { type: 'LDAP', name: 'ad', enabled: false, priority: 100, config: {} }),
     ).rejects.toThrow('LDAP config missing');
+  });
+
+  it('wants the access group as a distinguished name', async () => {
+    const ldap = (groupDN: string) => ({
+      type: 'LDAP' as const, name: 'ad', enabled: false, priority: 100, config: { url: 'ldaps://dc', baseDN: 'DC=x', groupDN },
+    });
+    await expect(svc.create('org1', 'u1', ldap('Asha Users'))).rejects.toThrow('groupDN');
+    prismaMock.authConfig.create.mockResolvedValue({ id: 'a1' });
+    await expect(svc.create('org1', 'u1', ldap('CN=Asha Users,DC=x'))).resolves.toEqual({ id: 'a1' });
+  });
+
+  it('keeps a directory that system admins sign in with to system admins', async () => {
+    prismaMock.authConfig.findFirst.mockResolvedValue({ id: 'a1', orgId: 'org1', type: 'LDAP', secretRef: null, config: {} });
+    prismaMock.authConfig.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'root' });
+    const dto = { config: { url: 'ldaps://mine', baseDN: 'DC=x' } };
+    await expect(svc.update({ sub: 'op', orgId: 'org1', isSystemAdmin: false }, 'a1', dto)).rejects.toThrow(/system admin/);
+    expect(prismaMock.authConfig.updateMany).not.toHaveBeenCalled();
+    await svc.update({ sub: 'root', orgId: 'org1', isSystemAdmin: true }, 'a1', dto);
+    expect(prismaMock.authConfig.updateMany).toHaveBeenCalledOnce();
   });
 
   it('refuses an SSO mapping when the group belongs to another org', async () => {
