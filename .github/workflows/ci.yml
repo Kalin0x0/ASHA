@@ -114,6 +114,10 @@ jobs:
 
       - name: Build the disk image
         run: npm run dist:mac
+        env:
+          # Left unsigned in a pull request otherwise. There is no certificate to
+          # protect here, the signature is ad hoc.
+          CSC_FOR_PULL_REQUEST: true
 
       - name: Try the app
         run: npm run check:mac
