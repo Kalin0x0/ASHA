@@ -235,20 +235,54 @@
         "bindDN": "Bind-DN",
         "bindPassword": "Bind-Passwort",
         "baseDN": "Basis-DN",
+        "groupDN": "Zugangsgruppe (DN)",
         "userFilter": "Benutzerfilter",
         "caCert": "CA-Zertifikat (PEM)"
       }
+    },
+    "configHints": {
+      "groupDN": "Wer in dieser Gruppe ist, bekommt innerhalb einer Minute ein Asha-Konto, und nur diese Personen können sich anmelden. Verschachtelte Gruppen zählen mit."
     },
     "identityProviders": {
       "title": "Identitätsprovider",
       "empty": "Noch keine externen Provider konfiguriert.",
       "testLdap": "LDAP-Bind testen"
     },
+    "directory": {
+      "title": "Personen aus dem Verzeichnis",
+      "count": "{count, plural, one {# Person in der Gruppe} other {# Personen in der Gruppe}}",
+      "syncNow": "Jetzt abgleichen",
+      "synced": "{count, plural, =0 {Alle haben schon ein Konto} one {# Konto angelegt} other {# Konten angelegt}}",
+      "noGroup": "Zuerst eine Zugangsgruppe eintragen. Ihre Mitglieder bekommen dann automatisch ein Konto.",
+      "setGroup": "Gruppe eintragen",
+      "hintOn": "Neue Personen in der Gruppe bekommen innerhalb einer Minute ein Konto. Hat jemand hier schon eines, verknüpfen Sie es: Passwort, Gruppen und Desktops bleiben, und das Passwort aus dem Verzeichnis funktioniert zusätzlich.",
+      "hintOff": "Dieser Provider ist deaktiviert, es werden noch keine Konten angelegt. Verknüpfen Sie zuerst die vorhandenen Konten und aktivieren Sie ihn danach.",
+      "empty": "In dieser Gruppe ist noch niemand.",
+      "state": {
+        "linked": "Verknüpft",
+        "existing": "Konto mit diesem Namen vorhanden",
+        "new": "Noch kein Konto",
+        "disabled": "Im Verzeichnis deaktiviert"
+      },
+      "systemAdmin": "Systemadministrator",
+      "choose": "Vorhandenes Konto wählen…",
+      "chooseFor": "Vorhandenes Konto für {name}",
+      "link": "Verknüpfen",
+      "linkedToast": "{name} ist verknüpft",
+      "unlink": "Trennen",
+      "unlinkTitle": "{account} trennen?",
+      "unlinkDescription": "Das Konto bleibt und lässt sich nur noch mit dem eigenen Passwort öffnen. Ist {name} weiter in der Gruppe, entsteht ein neues Konto.",
+      "unlinkedToast": "Verknüpfung entfernt",
+      "actionFailed": "Das hat nicht geklappt"
+    },
     "addProvider": {
       "title": "Provider hinzufügen",
       "displayName": "Anzeigename",
       "displayNamePlaceholder": "{type}-Anmeldung",
       "createdDisabledNote": "Wird deaktiviert erstellt — nach erfolgreichem Test aktivieren"
+    },
+    "edit": {
+      "secretKept": "Unverändert"
     },
     "scim": {
       "title": "SCIM 2.0-Provisionierung",
@@ -269,6 +303,7 @@
       "providerAddedDescription": "Standardmäßig deaktiviert — nach erfolgreichem Test aktivieren.",
       "createFailed": "Provider konnte nicht erstellt werden",
       "updateFailed": "Provider konnte nicht aktualisiert werden",
+      "providerSaved": "Provider gespeichert",
       "providerRemoved": "Provider entfernt",
       "removeFailed": "Provider konnte nicht entfernt werden",
       "ldapTestSucceeded": "LDAP-Bind erfolgreich",

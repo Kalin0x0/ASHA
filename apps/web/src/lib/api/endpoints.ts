@@ -801,6 +801,43 @@ export const testLdapProvider = (id: string, sampleUsername?: string) =>
     body: { sampleUsername },
   });
 
+// Directory group: its members get accounts by themselves, and an account that
+// was here before can be tied to its person.
+export interface ApiDirectoryMember {
+  /** null when the directory gives its entries no lasting id; then nothing can be linked. */
+  id: string | null;
+  username: string;
+  displayName: string | null;
+  email: string;
+  state: 'linked' | 'existing' | 'new' | 'disabled';
+  account: {
+    id: string;
+    username: string;
+    email: string;
+    isSystemAdmin: boolean;
+    hasPassword: boolean;
+    unused: boolean;
+  } | null;
+}
+export interface ApiDirectoryMembers {
+  group: string | null;
+  enabled: boolean;
+  members: ApiDirectoryMember[];
+  accounts: { id: string; username: string; email: string; displayName: string | null; isSystemAdmin: boolean }[];
+}
+
+export const getDirectoryMembers = (providerId: string) =>
+  apiFetch<ApiDirectoryMembers>(`/auth/providers/${providerId}/ldap/members`);
+export const syncDirectory = (providerId: string) =>
+  apiFetch<{ found: number; created: number; errors: { entry: string; error: string }[] }>(
+    `/auth/providers/${providerId}/ldap/sync`,
+    { method: 'POST', body: {} },
+  );
+export const linkDirectoryAccount = (providerId: string, body: { userId: string; memberId: string }) =>
+  apiFetch<{ ok: true }>(`/auth/providers/${providerId}/ldap/links`, { method: 'POST', body });
+export const unlinkDirectoryAccount = (providerId: string, userId: string) =>
+  apiFetch<{ ok: true }>(`/auth/providers/${providerId}/ldap/links/${userId}`, { method: 'DELETE' });
+
 // SSO group mappings — map an IdP attribute/value onto a Asha group.
 export interface ApiSsoMapping {
   id: string;

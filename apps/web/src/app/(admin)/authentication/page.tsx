@@ -8,11 +8,13 @@ import {
   KeyRound,
   Loader2,
   Network,
+  Pencil,
   Plus,
   ShieldCheck,
   TestTube2,
   Trash2,
   UserCog,
+  UserRoundCheck,
   Users2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -42,8 +44,12 @@ import {
   updateAuthProvider,
 } from '@/lib/api/endpoints';
 import { isLive } from '@/lib/api/mode';
+import { DirectoryPanel } from './directory-panel';
 
-type ProviderConfigField = { key: string; placeholder?: string; secret?: boolean; multiline?: boolean };
+type ProviderConfigField = { key: string; placeholder?: string; secret?: boolean; multiline?: boolean; hint?: boolean };
+
+/** What the API shows in place of a stored secret. */
+const MASK = '••••••••';
 
 // Provider-specific config templates so admins know what to fill in.
 // Field labels resolve via i18n at `access.authentication.configFields.<type>.<key>`.
@@ -64,6 +70,7 @@ const CONFIG_FIELDS: Record<Exclude<AuthProviderType, 'LOCAL'>, ProviderConfigFi
     { key: 'bindDN', placeholder: 'CN=svc-asha,CN=Users,DC=example,DC=com' },
     { key: 'bindPassword', secret: true },
     { key: 'baseDN', placeholder: 'DC=example,DC=com' },
+    { key: 'groupDN', placeholder: 'CN=Asha Users,CN=Users,DC=example,DC=com', hint: true },
     { key: 'userFilter', placeholder: '(sAMAccountName={username})' },
     { key: 'caCert', placeholder: '-----BEGIN CERTIFICATE-----', multiline: true },
   ],
@@ -79,7 +86,11 @@ export default function AuthenticationPage() {
   const [groups, setGroups] = useState<ApiGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [mappingsFor, setMappingsFor] = useState<string | null>(null);
+  // One panel open at a time, under its provider.
+  const [panel, setPanel] = useState<{ id: string; kind: 'edit' | 'people' | 'mappings' } | null>(null);
+  const togglePanel = (id: string, kind: 'edit' | 'people' | 'mappings') =>
+    setPanel((cur) => (cur?.id === id && cur.kind === kind ? null : { id, kind }));
+  const isOpen = (id: string, kind: 'edit' | 'people' | 'mappings') => panel?.id === id && panel.kind === kind;
 
   // New-provider form state
   const [newType, setNewType] = useState<Exclude<AuthProviderType, 'LOCAL'>>('OIDC');
@@ -225,7 +236,7 @@ export default function AuthenticationPage() {
           ) : (
             providers.map((p) => (
               <div key={p.id}>
-                <div className="flex items-center gap-3 px-5 py-3 text-sm">
+                <div className="flex items-center gap-3 px-5 py-3 text-sm max-sm:flex-wrap">
                   <Network className="size-4 text-gold-300" />
                   <div className="min-w-0 flex-1 max-sm:basis-1/2">
                     <p className="truncate font-medium">{p.name}</p>
@@ -235,14 +246,40 @@ export default function AuthenticationPage() {
                   </div>
                   <Badge variant={p.type === 'OIDC' ? 'gold' : 'outline'}>{t(`authentication.providerType.${p.type}`)}</Badge>
                   <Badge variant={p.enabled ? 'success' : 'outline'}>{p.enabled ? tc('labels.enabled') : tc('labels.disabled')}</Badge>
+                  {p.type === 'LDAP' && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title={t('authentication.directory.title')}
+                      aria-label={t('authentication.directory.title')}
+                      aria-expanded={isOpen(p.id, 'people')}
+                      onClick={() => togglePanel(p.id, 'people')}
+                    >
+                      <UserRoundCheck className={`size-4 ${isOpen(p.id, 'people') ? 'text-gold-300' : ''}`} />
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     title={t('authentication.mappings.title')}
-                    onClick={() => setMappingsFor(mappingsFor === p.id ? null : p.id)}
+                    aria-label={t('authentication.mappings.title')}
+                    aria-expanded={isOpen(p.id, 'mappings')}
+                    onClick={() => togglePanel(p.id, 'mappings')}
                   >
-                    <Users2 className={`size-4 ${mappingsFor === p.id ? 'text-gold-300' : ''}`} />
+                    <Users2 className={`size-4 ${isOpen(p.id, 'mappings') ? 'text-gold-300' : ''}`} />
                   </Button>
+                  {p.type !== 'LOCAL' && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title={tc('actions.edit')}
+                      aria-label={tc('actions.edit')}
+                      aria-expanded={isOpen(p.id, 'edit')}
+                      onClick={() => togglePanel(p.id, 'edit')}
+                    >
+                      <Pencil className={`size-4 ${isOpen(p.id, 'edit') ? 'text-gold-300' : ''}`} />
+                    </Button>
+                  )}
                   {p.type === 'LDAP' && (
                     <Button variant="ghost" size="icon-sm" disabled={busyId === p.id} onClick={() => void onTestLdap(p.id)} title={t('authentication.identityProviders.testLdap')}>
                       {busyId === p.id ? <Loader2 className="size-4 animate-spin" /> : <TestTube2 className="size-4" />}
@@ -255,9 +292,22 @@ export default function AuthenticationPage() {
                     <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
-                {mappingsFor === p.id && (
-                  <div className="border-t border-border-subtle/60 bg-anthracite-950/30 px-5 py-4">
-                    <MappingPanel providerId={p.id} groups={groups} />
+                {panel?.id === p.id && (
+                  <div className="border-t border-border-subtle/60 bg-secondary/30 px-5 py-4">
+                    {panel.kind === 'mappings' && <MappingPanel providerId={p.id} groups={groups} />}
+                    {panel.kind === 'people' && (
+                      <DirectoryPanel key={`${p.id}-${p.enabled}`} providerId={p.id} onEdit={() => togglePanel(p.id, 'edit')} />
+                    )}
+                    {panel.kind === 'edit' && p.type !== 'LOCAL' && (
+                      <EditProvider
+                        provider={p}
+                        type={p.type}
+                        onSaved={async () => {
+                          setPanel(null);
+                          await refresh();
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </div>
@@ -297,33 +347,7 @@ export default function AuthenticationPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {CONFIG_FIELDS[newType].map((f) => (
-            <div key={f.key} className={f.multiline ? 'sm:col-span-2' : undefined}>
-              <Label htmlFor={`provider-${f.key}`}>{t(`authentication.configFields.${newType}.${f.key}`)}</Label>
-              {f.multiline ? (
-                <textarea
-                  id={`provider-${f.key}`}
-                  rows={5}
-                  spellCheck={false}
-                  placeholder={f.placeholder}
-                  value={newConfig[f.key] ?? ''}
-                  onChange={(e) => setNewConfig((c) => ({ ...c, [f.key]: e.target.value }))}
-                  className="w-full rounded-md border border-input bg-[var(--surface-1)] p-3 font-mono text-xs placeholder:text-muted-foreground/70 focus-visible:border-gold-500/50 focus-visible:shadow-[var(--gold-glow)] focus-visible:outline-none"
-                />
-              ) : (
-                <Input
-                  id={`provider-${f.key}`}
-                  type={f.secret ? 'password' : 'text'}
-                  autoComplete={f.secret ? 'new-password' : 'off'}
-                  placeholder={f.placeholder}
-                  value={newConfig[f.key] ?? ''}
-                  onChange={(e) => setNewConfig((c) => ({ ...c, [f.key]: e.target.value }))}
-                />
-              )}
-            </div>
-          ))}
-        </div>
+        <ProviderFields type={newType} idPrefix="provider" values={newConfig} onChange={setNewConfig} />
 
         <div className="flex items-center gap-3">
           <Button size="sm" onClick={() => void onCreate()} disabled={!isLive || !newName || creating}>
@@ -367,6 +391,118 @@ export default function AuthenticationPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+/** The settings of one provider type, for a new provider and for an existing one. */
+function ProviderFields({
+  type,
+  idPrefix,
+  values,
+  onChange,
+  stored,
+}: {
+  type: Exclude<AuthProviderType, 'LOCAL'>;
+  idPrefix: string;
+  values: Record<string, string>;
+  onChange: (next: (current: Record<string, string>) => Record<string, string>) => void;
+  /** Secrets the server already holds; leaving one empty keeps it. */
+  stored?: Set<string>;
+}) {
+  const t = useTranslations('access');
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {CONFIG_FIELDS[type].map((f) => {
+        const id = `${idPrefix}-${f.key}`;
+        const set = (value: string) => onChange((c) => ({ ...c, [f.key]: value }));
+        return (
+          <div key={f.key} className={f.multiline ? 'sm:col-span-2' : undefined}>
+            <Label htmlFor={id}>{t(`authentication.configFields.${type}.${f.key}`)}</Label>
+            {f.multiline ? (
+              <textarea
+                id={id}
+                dir="ltr"
+                rows={5}
+                spellCheck={false}
+                placeholder={f.placeholder}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(e.target.value)}
+                className="w-full rounded-md border border-input bg-[var(--surface-1)] p-3 font-mono text-xs placeholder:text-muted-foreground/70 focus-visible:border-gold-500/50 focus-visible:shadow-[var(--gold-glow)] focus-visible:outline-none"
+              />
+            ) : (
+              <Input
+                id={id}
+                dir="ltr"
+                type={f.secret ? 'password' : 'text'}
+                autoComplete={f.secret ? 'new-password' : 'off'}
+                placeholder={stored?.has(f.key) ? t('authentication.edit.secretKept') : f.placeholder}
+                aria-describedby={f.hint ? `${id}-hint` : undefined}
+                value={values[f.key] ?? ''}
+                onChange={(e) => set(e.target.value)}
+              />
+            )}
+            {f.hint && (
+              <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">
+                {t(`authentication.configHints.${f.key}`)}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function EditProvider({
+  provider,
+  type,
+  onSaved,
+}: {
+  provider: ApiAuthProvider;
+  type: Exclude<AuthProviderType, 'LOCAL'>;
+  onSaved: () => Promise<void>;
+}) {
+  const t = useTranslations('access');
+  const tc = useTranslations('common');
+  const [name, setName] = useState(provider.name);
+  const [stored] = useState(
+    () => new Set(CONFIG_FIELDS[type].filter((f) => provider.config[f.key] === MASK).map((f) => f.key)),
+  );
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      CONFIG_FIELDS[type].map((f) => [f.key, stored.has(f.key) ? '' : String(provider.config[f.key] ?? '')]),
+    ),
+  );
+  const [saving, setSaving] = useState(false);
+
+  const onSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      // An empty secret stays out of the request, so the server keeps its own.
+      const config = Object.fromEntries(Object.entries(values).filter(([k, v]) => v || !stored.has(k)));
+      await updateAuthProvider(provider.id, { name, config });
+      toast.success(t('authentication.toasts.providerSaved'));
+      await onSaved();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('authentication.toasts.updateFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="space-y-4" onSubmit={(e) => void onSave(e)}>
+      <div>
+        <Label htmlFor={`edit-${provider.id}-name`}>{t('authentication.addProvider.displayName')}</Label>
+        <Input id={`edit-${provider.id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+      </div>
+      <ProviderFields type={type} idPrefix={`edit-${provider.id}`} values={values} onChange={setValues} stored={stored} />
+      <Button size="sm" type="submit" disabled={!name.trim() || saving}>
+        {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
+        {tc('actions.save')}
+      </Button>
+    </form>
   );
 }
 
