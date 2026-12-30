@@ -38,6 +38,41 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-31',
+    title: {
+      en: 'Pick the monitors a desktop fills',
+      de: 'Monitore für den Desktop auswählen',
+      fa: 'انتخاب نمایشگر برای دسکتاپ',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'With several monitors, Windows Remote Desktop in the ASHA app showed a shifted part of the desktop on the main monitor only. It fills every monitor now.',
+          de: 'Mit mehreren Monitoren zeigte Windows-Remotedesktop in der ASHA-App nur einen verschobenen Ausschnitt auf dem Hauptmonitor. Jetzt füllt der Desktop alle Monitore.',
+          fa: 'با چند نمایشگر، ریموت دسکتاپ ویندوز در برنامهٔ آشا فقط بخشی جابه‌جاشده از دسکتاپ را روی نمایشگر اصلی نشان می‌داد. حالا دسکتاپ همهٔ نمایشگرها را پر می‌کند.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'The launch dialog shows your monitors as they stand on your desk. Click one to keep it free, for example to use two of three. ASHA remembers the choice for each desktop. This needs version 1.8.0 of the app for Windows.',
+          de: 'Der Startdialog zeigt deine Monitore so, wie sie auf dem Tisch stehen. Klicke einen an, um ihn frei zu lassen, zum Beispiel um zwei von drei zu nutzen. ASHA merkt sich die Auswahl für jeden Desktop. Dafür brauchst du Version 1.8.0 der Windows-App.',
+          fa: 'پنجرهٔ اجرا نمایشگرهای شما را همان‌طور که روی میز چیده شده‌اند نشان می‌دهد. روی هر کدام کلیک کنید آزاد می‌ماند؛ مثلاً می‌توانید از سه نمایشگر فقط دو تا را به کار ببرید. آشا این انتخاب را برای هر دسکتاپ به خاطر می‌سپارد. برای این کار نسخهٔ ۱٫۸٫۰ برنامهٔ ویندوز لازم است.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'A desktop over several monitors comes back to the same monitors after a dropped connection. When one of them is unplugged, it moves into a window.',
+          de: 'Nach einem Verbindungsabbruch kommt ein Desktop über mehrere Monitore auf dieselben Monitore zurück. Wird einer davon abgesteckt, wechselt er in ein Fenster.',
+          fa: 'دسکتاپی که روی چند نمایشگر باز است، بعد از قطع اتصال دوباره روی همان نمایشگرها برمی‌گردد. اگر یکی از آن‌ها جدا شود، دسکتاپ به یک پنجره می‌رود.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.7.1',
     date: '2026-12-31',
     title: {
