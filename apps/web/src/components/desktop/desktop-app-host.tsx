@@ -47,7 +47,7 @@ function Host({ app }: { app: DesktopBridge }) {
     if (!ws) return;
     const last = rememberedChoice(id);
     if (!hasLaunchChoice(ws) || !native || last?.mode === 'web') void launchWebNative(id);
-    else if (last) void launchNative(id, last.options);
+    else if (last) void launchNative(id, last.options, last.screens);
     else setLaunchTarget(ws);
   };
   const latest = useRef(start);
@@ -71,7 +71,7 @@ function Host({ app }: { app: DesktopBridge }) {
       onOpenChange={(o) => !o && setLaunchTarget(null)}
       onWebNative={(ws) => void launchWebNative(ws.id)}
       onWebNewTab={(ws, win) => void launchWebNativeInTab(ws.id, win)}
-      onNative={(ws, options) => void launchNative(ws.id, options)}
+      onNative={(ws, options, screens) => void launchNative(ws.id, options, screens)}
       launching={launchingId !== null}
     />
   );

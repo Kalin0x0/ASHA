@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NATIVE_OPTIONS, parseChoices, platformOf } from './desktop-app';
+import {
+  DEFAULT_NATIVE_OPTIONS,
+  type DesktopScreen,
+  parseChoices,
+  platformOf,
+  screensConnected,
+  screensToFill,
+} from './desktop-app';
 
 describe('parseChoices', () => {
   it('reads what was stored', () => {
-    const choice = { mode: 'native' as const, options: { ...DEFAULT_NATIVE_OPTIONS, multimon: true } };
+    const choice = { mode: 'native' as const, options: { ...DEFAULT_NATIVE_OPTIONS, multimon: true }, screens: ['7'] };
     expect(parseChoices(JSON.stringify({ ws1: choice }))).toEqual({ ws1: choice });
   });
 
@@ -15,8 +22,40 @@ describe('parseChoices', () => {
 
   it('fills in options an earlier version did not know', () => {
     expect(parseChoices('{"ws1":{"mode":"native","options":{"drives":true,"printers":"yes"}}}')).toEqual({
-      ws1: { mode: 'native', options: { ...DEFAULT_NATIVE_OPTIONS, drives: true } },
+      ws1: { mode: 'native', options: { ...DEFAULT_NATIVE_OPTIONS, drives: true }, screens: [] },
     });
+  });
+});
+
+describe('screens', () => {
+  const at = (id: string, x: number, y: number, width = 1920, height = 1080): DesktopScreen => ({
+    id, x, y, width, height, pixelWidth: width, pixelHeight: height, primary: x === 0 && y === 0,
+  });
+  const main = at('main', 0, 0, 3440, 1440);
+  const left = at('left', -1920, 117);
+  const above = at('above', 756, -1080);
+  const all = [left, above, main];
+
+  it('takes screens that share an edge, directly or through another one', () => {
+    expect(screensConnected([left, main])).toBe(true);
+    expect(screensConnected([left, above, main])).toBe(true);
+    expect(screensConnected([left, above])).toBe(false);
+    expect(screensConnected([main, at('corner', 3440, 1440)])).toBe(false);
+    expect(screensConnected([])).toBe(false);
+  });
+
+  it('forgives the rounding of scaled screens', () => {
+    expect(screensConnected([main, at('right', 3441, 0)])).toBe(true);
+    expect(screensConnected([main, at('right', 3460, 0)])).toBe(false);
+  });
+
+  it('asks for the chosen screens, and for all once the choice no longer fits', () => {
+    expect(screensToFill(all, ['main', 'above'])).toEqual(['above', 'main']);
+    expect(screensToFill(all, ['left', 'above', 'main'])).toEqual([]);
+    expect(screensToFill(all, ['left', 'above'])).toEqual([]);
+    expect(screensToFill(all, ['gone'])).toEqual([]);
+    expect(screensToFill(all, ['gone', 'left'])).toEqual(['left']);
+    expect(screensToFill([], ['left'])).toEqual([]);
   });
 });
 

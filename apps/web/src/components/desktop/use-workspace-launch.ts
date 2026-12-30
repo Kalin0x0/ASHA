@@ -3,7 +3,14 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { type NativeOptions, desktopApp, rememberChoice, useOpenDesktop } from '@/lib/desktop-app';
+import {
+  desktopApp,
+  listScreens,
+  type NativeOptions,
+  rememberChoice,
+  screensToFill,
+  useOpenDesktop,
+} from '@/lib/desktop-app';
 import { useLaunchableWorkspaces, useLaunchSession, useNativeTicket } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
 import type { SessionRow, Workspace } from '@/lib/types';
@@ -78,7 +85,7 @@ export function useWorkspaceLaunch() {
 
   // The Windows app only: the desktop opens in Windows' own Remote Desktop client,
   // through a tunnel that this ticket opens.
-  const launchNative = async (id: string, options: NativeOptions) => {
+  const launchNative = async (id: string, options: NativeOptions, screens: string[]) => {
     const app = desktopApp();
     const ws = workspaces.find((w) => w.id === id);
     if (!app || !ws) return;
@@ -98,10 +105,11 @@ export function useWorkspaceLaunch() {
         user: user ?? '',
         nla,
         options,
+        screens: options.multimon ? screensToFill(await listScreens(app), screens) : [],
         ticket,
         path,
       });
-      rememberChoice(id, { mode: 'native', options });
+      rememberChoice(id, { mode: 'native', options, screens });
       setLaunchTarget(null);
     } catch (e) {
       // The session runs, so the viewer is one click away.
