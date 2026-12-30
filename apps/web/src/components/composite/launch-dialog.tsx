@@ -2,9 +2,10 @@
 
 import { AppWindow, Download, ExternalLink, Globe, Loader2, Monitor, MonitorUp, Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
+import { ScreenPicker } from '@/components/composite/screen-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,9 +17,13 @@ import {
 import type { RdpFileOptions } from '@/lib/api/endpoints';
 import {
   DEFAULT_NATIVE_OPTIONS,
+  type DesktopScreen,
+  listScreens,
   type NativeOptions,
   rememberChoice,
   rememberedChoice,
+  screensConnected,
+  screensToFill,
   useDesktopApp,
 } from '@/lib/desktop-app';
 import { useDownloadRdp, useNativeClient } from '@/lib/hooks';
@@ -48,7 +53,8 @@ export function LaunchDialog({
    *  synchronously on click so the pop-up isn't blocked; the caller navigates it
    *  to the session URL once the launch resolves (or closes it on failure). */
   onWebNewTab: (workspace: Workspace, win: Window | null) => void;
-  onNative: (workspace: Workspace, options: NativeOptions) => void;
+  /** `screens`: the ones to fill with `multimon`, none for all of them. */
+  onNative: (workspace: Workspace, options: NativeOptions, screens: string[]) => void;
   launching?: boolean;
 }) {
   const t = useTranslations('portal.openIn');
@@ -67,6 +73,8 @@ export function LaunchDialog({
     printers: true,
   });
   const [nativeOpts, setNativeOpts] = useState<NativeOptions>(DEFAULT_NATIVE_OPTIONS);
+  const [screens, setScreens] = useState<DesktopScreen[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [downloading, setDownloading] = useState(false);
 
   // Reset to the default choice whenever a new workspace dialog opens. The
@@ -78,7 +86,18 @@ export function LaunchDialog({
     setMode(last?.mode ?? 'web');
     setOpts({ multimon: true, clipboard: true, drives: true, printers: true });
     setNativeOpts(last?.options ?? DEFAULT_NATIVE_OPTIONS);
-  }, [open, workspaceId, nativeCapable]);
+    if (!nativeCapable) return;
+    let stale = false;
+    void listScreens(app).then((all) => {
+      if (stale) return;
+      const some = screensToFill(all, last?.screens ?? []);
+      setScreens(all);
+      setPicked(some.length ? some : all.map((s) => s.id));
+    });
+    return () => {
+      stale = true;
+    };
+  }, [open, workspaceId, nativeCapable, app]);
 
   if (!workspace) return null;
 
@@ -98,9 +117,14 @@ export function LaunchDialog({
     }
   };
 
+  const canPick = screens.length > 1;
+  const chosen = screens.filter((s) => picked.includes(s.id));
+  const screensMissing = mode === 'native' && nativeOpts.multimon && canPick && !screensConnected(chosen);
+
   const onLaunch = () => {
-    if (mode === 'native') return onNative(workspace, nativeOpts);
-    if (nativeCapable) rememberChoice(workspace.id, { mode: 'web', options: nativeOpts });
+    const fill = screensToFill(screens, picked);
+    if (mode === 'native') return onNative(workspace, nativeOpts, fill);
+    if (nativeCapable) rememberChoice(workspace.id, { mode: 'web', options: nativeOpts, screens: fill });
     onWebNative(workspace);
   };
 
@@ -198,13 +222,17 @@ export function LaunchDialog({
             <div className="space-y-2 rounded-lg border border-border-subtle bg-muted p-3 dark:bg-anthracite-950/30">
               <p className="text-xs font-medium text-foreground">{t('options')}</p>
               {nativeToggles.map(({ key, label, hint }) => (
-                <OptionToggle
-                  key={key}
-                  label={label}
-                  hint={hint}
-                  checked={nativeOpts[key]}
-                  onChange={(on) => setNativeOpts((o) => ({ ...o, [key]: on }))}
-                />
+                <Fragment key={key}>
+                  <OptionToggle
+                    label={label}
+                    hint={key === 'multimon' && canPick ? t('screensHint') : hint}
+                    checked={nativeOpts[key]}
+                    onChange={(on) => setNativeOpts((o) => ({ ...o, [key]: on }))}
+                  />
+                  {key === 'multimon' && canPick && nativeOpts.multimon && (
+                    <ScreenPicker screens={screens} picked={picked} onChange={setPicked} />
+                  )}
+                </Fragment>
               ))}
             </div>
           )}
@@ -233,7 +261,7 @@ export function LaunchDialog({
               {t('launch')}
             </Button>
           ) : (
-            <Button type="button" size="sm" disabled={launching} onClick={onLaunch}>
+            <Button type="button" size="sm" disabled={launching || screensMissing} onClick={onLaunch}>
               {launching ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
               {t('launch')}
             </Button>

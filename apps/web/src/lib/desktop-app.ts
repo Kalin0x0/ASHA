@@ -25,14 +25,30 @@ export interface NativeRequest {
   user: string;
   nla: boolean;
   options: NativeOptions;
+  /** The screens to fill with `multimon`. None means all of them. */
+  screens: string[];
   ticket: string;
   path: string;
+}
+
+/** A screen of the computer the app runs on. */
+export interface DesktopScreen {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pixelWidth: number;
+  pixelHeight: number;
+  primary: boolean;
 }
 
 export interface DesktopBridge {
   readonly version: string;
   readonly features: readonly string[];
   openNative(request: NativeRequest): Promise<void>;
+  /** With the feature `screens`. */
+  screens?(): Promise<DesktopScreen[]>;
   /** Answer null once the desktop is gone for good. After an error the app tries again. */
   onTicket(handler: (sessionId: string) => Promise<{ ticket: string; path: string } | null>): void;
   setDesktops(desktops: Array<{ id: string; name: string }>): void;
@@ -93,11 +109,50 @@ export function useOpenDesktop(): (path: string) => void {
   );
 }
 
+// ── Screens ─────────────────────────────────────────────────────────────────
+
+/** The screens to choose from, or none where the app cannot tell. */
+export async function listScreens(app: DesktopBridge | null): Promise<DesktopScreen[]> {
+  if (!app?.features.includes('screens') || !app.screens) return [];
+  return app.screens().catch(() => []);
+}
+
+function touch(a: DesktopScreen, b: DesktopScreen): boolean {
+  const between = (from: number, size: number, other: number, otherSize: number) =>
+    Math.max(from, other) - Math.min(from + size, other + otherSize);
+  const x = between(a.x, a.width, b.x, b.width);
+  const y = between(a.y, a.height, b.y, b.height);
+  // Scaled sizes are rounded, so neighbours may be a pixel or two apart.
+  return (x <= 2 && y < 0) || (y <= 2 && x < 0);
+}
+
+/** Windows wants one connected area: every screen reached from the first over shared edges. */
+export function screensConnected(screens: DesktopScreen[]): boolean {
+  const [first, ...rest] = screens;
+  if (!first) return false;
+  const reached = [first];
+  for (const from of reached) {
+    for (const s of rest) if (!reached.includes(s) && touch(from, s)) reached.push(s);
+  }
+  return reached.length === screens.length;
+}
+
+/**
+ * What to ask the app for, given a choice that may be from another day: none, which
+ * means all screens, once the chosen ones are gone or have been moved apart.
+ */
+export function screensToFill(all: DesktopScreen[], chosen: string[]): string[] {
+  const there = all.filter((s) => chosen.includes(s.id));
+  return there.length < all.length && screensConnected(there) ? there.map((s) => s.id) : [];
+}
+
 // ── The last choice per desktop ──────────────────────────────────────────────
 
 export interface LaunchChoice {
   mode: 'web' | 'native';
   options: NativeOptions;
+  /** None means all of them, also those that are connected later. */
+  screens: string[];
 }
 
 export const DEFAULT_NATIVE_OPTIONS: NativeOptions = {
@@ -128,7 +183,8 @@ export function parseChoices(text: string | null): Record<string, LaunchChoice> 
       const on = value.options?.[key];
       if (typeof on === 'boolean') options[key] = on;
     }
-    out[id] = { mode: value.mode, options };
+    const screens = Array.isArray(value.screens) ? value.screens.filter((s) => typeof s === 'string') : [];
+    out[id] = { mode: value.mode, options, screens };
   }
   return out;
 }

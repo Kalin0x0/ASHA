@@ -118,7 +118,7 @@ export function Desktop() {
         onOpenChange={(o) => !o && setLaunchTarget(null)}
         onWebNative={(ws) => void launchWebNative(ws.id)}
         onWebNewTab={(ws, win) => void launchWebNativeInTab(ws.id, win)}
-        onNative={(ws, options) => void launchNative(ws.id, options)}
+        onNative={(ws, options, screens) => void launchNative(ws.id, options, screens)}
         launching={launchingId !== null}
       />
 
