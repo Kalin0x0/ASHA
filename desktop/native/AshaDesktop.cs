@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using MSTSCLib;
 
 [assembly: AssemblyTitle("ASHA Desktop")]
@@ -130,6 +131,21 @@ namespace Asha
         public string User { get { return Text("user", ""); } }
         public bool Fullscreen { get { return On("fullscreen") || Multimon; } }
         public bool Multimon { get { return On("multimon"); } }
+        /// <summary>A point on every screen to fill, as "x,y;x,y". Without any, all screens are filled.</summary>
+        public List<Point> Screens
+        {
+            get
+            {
+                var points = new List<Point>();
+                foreach (var pair in Text("screens", "").Split(';'))
+                {
+                    var xy = pair.Split(',');
+                    int x, y;
+                    if (xy.Length == 2 && int.TryParse(xy[0], out x) && int.TryParse(xy[1], out y)) points.Add(new Point(x, y));
+                }
+                return points;
+            }
+        }
         public bool Clipboard { get { return On("clipboard"); } }
         public bool Drives { get { return On("drives"); } }
         public bool Printers { get { return On("printers"); } }
@@ -158,7 +174,7 @@ namespace Asha
         {
             foreach (var clsid in Versions)
             {
-                using (var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey("CLSID\\{" + clsid + "}"))
+                using (var key = Registry.ClassesRoot.OpenSubKey("CLSID\\{" + clsid + "}"))
                 {
                     if (key != null) return new RdpControl(clsid);
                 }
@@ -170,6 +186,80 @@ namespace Asha
         public object Raw { get { return GetOcx(); } }
     }
 
+    /// <summary>The screens one desktop is spread over.</summary>
+    internal sealed class Spread
+    {
+        // Null while every screen is used, however many there are.
+        private HashSet<string> names;
+
+        public Spread(List<Point> points)
+        {
+            var found = new HashSet<string>();
+            var all = Screen.AllScreens;
+            foreach (var screen in all)
+            {
+                foreach (var p in points) if (screen.Bounds.Contains(p)) found.Add(screen.DeviceName);
+            }
+            // None of them is connected any more: better every screen than none.
+            names = found.Count == 0 || found.Count == all.Length ? null : found;
+        }
+
+        public bool Everything { get { return names == null; } }
+
+        public void TakeEverything() { names = null; }
+
+        /// <summary>Those that are connected right now, the main one first: it becomes the desktop's main one.</summary>
+        public List<Screen> Screens
+        {
+            get
+            {
+                var list = new List<Screen>();
+                foreach (var screen in Screen.AllScreens)
+                {
+                    if (names != null && !names.Contains(screen.DeviceName)) continue;
+                    if (screen.Primary) list.Insert(0, screen); else list.Add(screen);
+                }
+                return list;
+            }
+        }
+
+        /// <summary>One of the chosen screens has been unplugged.</summary>
+        public bool Incomplete { get { return names != null && Screens.Count < names.Count; } }
+
+        /// <summary>How the control names the screens: by their place in Windows' list of display devices.</summary>
+        public string Numbers
+        {
+            get
+            {
+                var places = new Dictionary<string, uint>();
+                var d = new DisplayDevice();
+                d.Size = Marshal.SizeOf(d);
+                for (uint i = 0; EnumDisplayDevices(null, i, ref d, 0); i++) places[d.Name] = i;
+                var numbers = new List<string>();
+                foreach (var screen in Screens)
+                {
+                    uint place;
+                    if (places.TryGetValue(screen.DeviceName, out place)) numbers.Add(place.ToString());
+                }
+                return string.Join(",", numbers.ToArray());
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DisplayDevice
+        {
+            public int Size;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text;
+            public int Flags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool EnumDisplayDevices(string device, uint number, ref DisplayDevice found, uint flags);
+    }
+
     internal sealed class DesktopWindow : Form
     {
         private static readonly Color Ground = Color.FromArgb(0x16, 0x0f, 0x24);
@@ -178,6 +268,7 @@ namespace Asha
         private static readonly Color Accent = Color.FromArgb(0x6d, 0x35, 0xd9);
 
         private readonly Settings settings;
+        private readonly Spread spread;
         private readonly System.Windows.Forms.Timer resizeTimer = new System.Windows.Forms.Timer();
         private readonly System.Windows.Forms.Timer retryTimer = new System.Windows.Forms.Timer();
         private readonly TableLayoutPanel notice = new TableLayoutPanel();
@@ -194,7 +285,9 @@ namespace Asha
         private DateTime connectedAt;
         private DateTime leftFullscreenAt;
         private bool startFullscreen;
-        private bool allScreens;
+        private bool manyScreens;
+        private bool covering;
+        private Rectangle windowBounds;
         private bool inWindow;
         private Size lastSize;
 
@@ -208,15 +301,26 @@ namespace Asha
             ForeColor = Ink;
             Font = new Font("Segoe UI", 10f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            StartPosition = FormStartPosition.CenterScreen;
+            StartPosition = FormStartPosition.Manual;
             MinimumSize = new Size(480, 360);
-            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            spread = settings.Multimon ? new Spread(settings.Screens) : null;
+            // On one of the chosen screens, or wherever the person is looking.
+            var area = (spread == null || spread.Everything ? Screen.FromPoint(Cursor.Position) : spread.Screens[0]).WorkingArea;
+            Location = area.Location;
             ClientSize = new Size(Math.Min(settings.Width, area.Width - 40), Math.Min(settings.Height, area.Height - 80));
+            Location = new Point(area.X + (area.Width - Width) / 2, area.Y + (area.Height - Height) / 2);
 
             BuildNotice();
             resizeTimer.Interval = 350;
             resizeTimer.Tick += delegate { resizeTimer.Stop(); FollowWindowSize(); };
             retryTimer.Tick += delegate { Connect(); };
+            SystemEvents.DisplaySettingsChanged += OnScreensChanged;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) SystemEvents.DisplaySettingsChanged -= OnScreensChanged;
+            base.Dispose(disposing);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -231,7 +335,9 @@ namespace Asha
         /// <summary>Maximizing fills the screen, as in Windows' own Remote Desktop.</summary>
         protected override void WndProc(ref Message m)
         {
-            const int WM_SYSCOMMAND = 0x0112, SC_MAXIMIZE = 0xF030;
+            const int WM_SYSCOMMAND = 0x0112, SC_MAXIMIZE = 0xF030, WM_DPICHANGED = 0x02E0;
+            // Across screens with different scaling there is no one size to change to.
+            if (covering && m.Msg == WM_DPICHANGED) return;
             if (connected && m.Msg == WM_SYSCOMMAND && ((int)m.WParam.ToInt64() & 0xFFF0) == SC_MAXIMIZE)
             {
                 try
@@ -346,7 +452,7 @@ namespace Asha
             c.ColorDepth = 32;
             c.FullScreenTitle = settings.Title;
 
-            allScreens = settings.Multimon && startFullscreen;
+            manyScreens = startFullscreen && spread != null && spread.Screens.Count > 1;
             inWindow = !startFullscreen;
             var size = startFullscreen ? Screen.FromControl(this).Bounds.Size : ClientSize;
             c.DesktopWidth = size.Width & ~1;
@@ -381,7 +487,8 @@ namespace Asha
             a.PinConnectionBar = false;
             a.ConnectionBarShowRestoreButton = true;
             a.ConnectionBarShowMinimizeButton = true;
-            a.ContainerHandledFullScreen = 0;
+            // On its own the control fills one screen only, however many the desktop has.
+            a.ContainerHandledFullScreen = manyScreens ? 1 : 0;
             a.GrabFocusOnConnect = attempt == 0;
             a.SmartSizing = false;
 
@@ -399,7 +506,7 @@ namespace Asha
                 n.WarnAboutClipboardRedirection = false;
                 n.WarnAboutPrinterRedirection = false;
                 n.RedirectDynamicDrives = settings.Drives;
-                n.UseMultimon = allScreens;
+                n.UseMultimon = manyScreens;
             }
 
             uint desktop, device;
@@ -409,15 +516,18 @@ namespace Asha
             {
                 TrySet(x, "DesktopScaleFactor", desktop);
                 TrySet(x, "DeviceScaleFactor", device);
+                // Without the choice the control spreads the desktop over every screen.
+                if (manyScreens && !spread.Everything && !TrySet(x, "SelectedMonitors", spread.Numbers)) spread.TakeEverything();
             }
-            c.FullScreen = startFullscreen;
+            // Over several screens it takes the whole window along, see OnConnected.
+            c.FullScreen = startFullscreen && !manyScreens;
         }
 
-        private static void TrySet(IMsRdpExtendedSettings x, string name, object value)
+        private static bool TrySet(IMsRdpExtendedSettings x, string name, object value)
         {
-            try { x.set_Property(name, ref value); }
-            catch (COMException) { /* unknown to this version of the control */ }
-            catch (ArgumentException) { }
+            try { x.set_Property(name, ref value); return true; }
+            catch (COMException) { return false; /* unknown to this version of the control */ }
+            catch (ArgumentException) { return false; }
         }
 
         /// <summary>Text on the desktop follows the scaling of the screen it is shown on.</summary>
@@ -445,15 +555,17 @@ namespace Asha
         {
             if (!connected || rdp == null) return;
             var filled = rdp.Client.FullScreen;
-            if (filled && allScreens)
+            if (covering && spread.Screens.Count > 1)
             {
                 // It starts out spread over the screens, and has to spread again after
                 // it was in a window.
-                if (lastSize == Size.Empty)
+                if (lastSize != Size.Empty) return;
+                try
                 {
-                    try { rdp.Client.SyncSessionDisplaySettings(); }
-                    catch (COMException) { rdp.Client.AdvancedSettings9.SmartSizing = true; }
+                    rdp.Client.SyncSessionDisplaySettings();
+                    lastSize = Size;
                 }
+                catch (COMException) { rdp.Client.AdvancedSettings9.SmartSizing = true; }
                 return;
             }
             var size = filled ? Screen.FromControl(this).Bounds.Size : ClientSize;
@@ -471,6 +583,94 @@ namespace Asha
                 rdp.Client.AdvancedSettings9.SmartSizing = true;
             }
         }
+
+        // ── One window over several screens ─────────────────────────────────────
+
+        private void Cover()
+        {
+            if (!covering) windowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            covering = true;
+            var screens = spread.Screens;
+            if (screens.Count < 2) screens = new List<Screen> { Screen.FromControl(this) };
+            var area = screens[0].Bounds;
+            foreach (var screen in screens) area = Rectangle.Union(area, screen.Bounds);
+
+            if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = area;
+            Region = null;
+            // A screen that was left out can lie between the others. It stays free.
+            foreach (var other in Screen.AllScreens)
+            {
+                if (screens.Contains(other) || !area.IntersectsWith(other.Bounds)) continue;
+                var shape = new Region(Rectangle.Empty);
+                foreach (var screen in screens)
+                {
+                    var part = screen.Bounds;
+                    part.Offset(-area.X, -area.Y);
+                    shape.Union(part);
+                }
+                Region = shape;
+                break;
+            }
+            MarkFullscreen(true);
+        }
+
+        private void Uncover()
+        {
+            if (!covering) return;
+            covering = false;
+            MarkFullscreen(false);
+            Region = null;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            // The screen the window was on may be the one that is gone.
+            var area = Screen.FromRectangle(windowBounds).WorkingArea;
+            if (!area.IntersectsWith(windowBounds)) windowBounds.Location = area.Location;
+            Bounds = windowBounds;
+        }
+
+        private void OnScreensChanged(object sender, EventArgs e)
+        {
+            if (!IsHandleCreated) return;
+            BeginInvoke(new Action(delegate
+            {
+                if (!covering || !connected) return;
+                // With one of its screens gone, part of the desktop would be out of reach.
+                if (spread.Incomplete || spread.Screens.Count < 2)
+                {
+                    rdp.Client.FullScreen = false;
+                    return;
+                }
+                Cover();
+                lastSize = Size.Empty;
+                FollowSoon();
+            }));
+        }
+
+        /// <summary>Tells the taskbar of every screen to stay behind this window.</summary>
+        private void MarkFullscreen(bool on)
+        {
+            try
+            {
+                var taskbar = (ITaskbarList2)new TaskbarList();
+                if (taskbar.HrInit() == 0) taskbar.MarkFullscreenWindow(Handle, on);
+            }
+            catch (COMException) { /* no taskbar around */ }
+        }
+
+        [ComImport, Guid("602D4995-B13A-429b-A66E-1935E44F4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface ITaskbarList2
+        {
+            [PreserveSig] int HrInit();
+            [PreserveSig] int AddTab(IntPtr window);
+            [PreserveSig] int DeleteTab(IntPtr window);
+            [PreserveSig] int ActivateTab(IntPtr window);
+            [PreserveSig] int SetActiveAlt(IntPtr window);
+            [PreserveSig] int MarkFullscreenWindow(IntPtr window, [MarshalAs(UnmanagedType.Bool)] bool on);
+        }
+
+        [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+        private class TaskbarList { }
 
         private void DropControl()
         {
@@ -493,6 +693,7 @@ namespace Asha
             notice.Visible = false;
             rdp.Focus();
             Program.Report("connected", null);
+            if (manyScreens && !inWindow) rdp.Client.FullScreen = true;
         }
 
         private void OnDisconnected(int reason)
@@ -514,10 +715,11 @@ namespace Asha
             if (was && (DateTime.UtcNow - connectedAt).TotalSeconds > 10) attempt = 0;
             var retry = !over && (was || attempt > 0) && LineLost(reason);
             // The control leaves full screen before it says why.
-            var filled = retry && (rdp.Client.FullScreen || (DateTime.UtcNow - leftFullscreenAt).TotalSeconds < 2);
+            var filled = retry && (covering || rdp.Client.FullScreen || (DateTime.UtcNow - leftFullscreenAt).TotalSeconds < 2);
             // The control is still on the stack, so it can only be taken down later.
             BeginInvoke(new Action(delegate
             {
+                Uncover();
                 if (done)
                 {
                     closing = true;
@@ -561,7 +763,7 @@ namespace Asha
 
         private void OnEnteredFullscreen()
         {
-            if (allScreens && inWindow) lastSize = Size.Empty;
+            if (manyScreens && inWindow) lastSize = Size.Empty;
             inWindow = false;
             FollowSoon();
         }
@@ -590,8 +792,9 @@ namespace Asha
             public void OnEnterFullScreenMode() { w.OnEnteredFullscreen(); }
             public void OnLeaveFullScreenMode() { w.OnLeftFullscreen(); }
             public void OnChannelReceivedData(string chanName, string data) { }
-            public void OnRequestGoFullScreen() { }
-            public void OnRequestLeaveFullScreen() { }
+            // Only sent while the window has to do it, so for several screens.
+            public void OnRequestGoFullScreen() { w.Cover(); w.OnEnteredFullscreen(); }
+            public void OnRequestLeaveFullScreen() { w.Uncover(); w.OnLeftFullscreen(); }
             public void OnFatalError(int errorCode) { Program.Report("fatal", errorCode.ToString()); }
             public void OnWarning(int warningCode) { }
             public void OnRemoteDesktopSizeChange(int width, int height) { }
