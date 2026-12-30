@@ -51,6 +51,11 @@ Windows Remote Desktop asks for the account before the desktop appears. The name
 server has one stored with its domain, `DOMAIN\name`. A bare name is left out: a Remote Desktop
 client would take it for an account of the host itself, and Windows would refuse it.
 
+With *Multi-monitor* switched on, the desktop fills every monitor. On a PC with more than one,
+the launch dialog shows them as they are arranged in Windows, and a click keeps a monitor free.
+The chosen ones have to touch each other. The choice is remembered per desktop. When a chosen
+monitor is unplugged, the desktop moves into a window, and the next start uses what is left.
+
 The second way is **off** until an admin switches on *Settings → General → Remote
 Desktop through ASHA*. A desktop with a watermark or with a blocked
 clipboard, file transfer, printing or sound keeps opening in the ASHA window

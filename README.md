@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.8.0** — Pick the monitors a desktop fills: Windows Remote Desktop in the app for Windows covers every monitor instead of the main one only, and the launch dialog shows a map of the monitors to choose from.
 - **1.7.1** — Profile photos can be uploaded: a chosen photo is read, cropped and saved, and the header of the admin pages shows it.
 - **1.7.0** — Accounts from Active Directory: whoever joins the access group gets an ASHA account within a minute, existing accounts can be linked to their person in the directory and keep their password, groups and desktops, and identity providers can be edited.
 - **1.6.1** — Remote Desktop clients sign in to every desktop: the Windows app offers encryption to hosts set to TLS, and a stored user name is handed over only together with its domain.
