@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.7.1',
+    date: '2026-12-31',
+    title: {
+      en: 'Profile photos can be uploaded',
+      de: 'Profilbild lässt sich hochladen',
+      fa: 'عکس نمایه بارگذاری می‌شود',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Choosing a profile photo ended with “Could not read that image”, whichever photo you picked. It is read, cropped to a square and saved now.',
+          de: 'Beim Profilbild kam bei jedem Foto „Bild konnte nicht gelesen werden“. Jetzt wird es eingelesen, quadratisch zugeschnitten und gespeichert.',
+          fa: 'هنگام انتخاب عکس نمایه، هر عکسی که انتخاب می‌کردید خوانده نمی‌شد. حالا عکس خوانده می‌شود، به شکل مربع برش می‌خورد و ذخیره می‌شود.',
+        },
+      },
+      {
+        type: 'fixed',
+        text: {
+          en: 'The header of the admin pages shows your photo as well. It only ever showed your initials.',
+          de: 'Auch die Kopfzeile im Adminbereich zeigt dein Bild. Bisher standen dort immer nur die Initialen.',
+          fa: 'نوار بالای صفحه‌های مدیریت هم عکس شما را نشان می‌دهد. قبلاً آنجا فقط حروف اول نام دیده می‌شد.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.7.0',
     date: '2026-12-28',
     title: {
