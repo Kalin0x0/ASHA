@@ -22,6 +22,8 @@ export interface NativeRequest {
   /** False when Windows asks for the sign-in on its own screen. */
   nla: boolean;
   options: NativeOptions;
+  /** The screens to fill with `multimon`, by `DesktopScreen.id`. None means all of them. */
+  screens: string[];
   /** For the first connection. Later ones ask `onTicket`. */
   ticket: string;
   path: string;
@@ -30,6 +32,18 @@ export interface NativeRequest {
 export interface NativeTicket {
   ticket: string;
   path: string;
+}
+
+/** A screen of this computer. Its place and size are in Windows' scaled units. */
+export interface DesktopScreen {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pixelWidth: number;
+  pixelHeight: number;
+  primary: boolean;
 }
 
 export interface DesktopEntry {
@@ -42,6 +56,8 @@ export interface DesktopBridge {
   /** What this app can do, so an older one is not asked for more. */
   readonly features: readonly string[];
   openNative(request: NativeRequest): Promise<void>;
+  /** With the feature `screens`. */
+  screens(): Promise<DesktopScreen[]>;
   /** The handler answers null once the desktop is gone for good; an error means: try again. */
   onTicket(handler: (sessionId: string) => Promise<NativeTicket | null>): void;
   /** The desktops for the tray, the jump list and shortcuts. */
@@ -49,9 +65,12 @@ export interface DesktopBridge {
   onLaunch(handler: (workspaceId: string) => void): void;
 }
 
-export const FEATURES = ['native-rdp', 'windows', 'quick-launch'] as const;
+export const FEATURES = ['native-rdp', 'screens', 'windows', 'quick-launch'] as const;
+/** What only Windows' own Remote Desktop client can do. */
+export const WINDOWS_ONLY: readonly string[] = ['native-rdp', 'screens'];
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9_-]{1,64}$/i.test(v);
+const isScreen = (v: unknown): v is string => typeof v === 'string' && /^-?\d{1,20}$/.test(v);
 const text = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.length > 0 ? v.replace(/[\r\n\t\0]+/g, ' ').slice(0, max) : null;
 
@@ -69,6 +88,7 @@ export function readNativeRequest(value: unknown): NativeRequest | null {
     name,
     user: text(v.user, 255) ?? '',
     nla: v.nla !== false,
+    screens: Array.isArray(v.screens) ? v.screens.filter(isScreen).slice(0, 16) : [],
     ...ticket,
     options: {
       multimon: o.multimon === true,

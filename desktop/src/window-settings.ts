@@ -8,10 +8,15 @@ import type { Strings } from './strings';
  */
 export const APP_ID = 'com.asha.desktop';
 
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
 /** What the desktop window is told, one key=value per line, ended by an empty one. */
 export function windowSettings(
   request: NativeRequest,
-  address: { host: string; port: number },
+  { host, port, screens }: { host: string; port: number; screens: ScreenPoint[] },
   settings: Pick<Settings, 'systemKeys'>,
   strings: Strings,
   rtl: boolean,
@@ -19,12 +24,13 @@ export function windowSettings(
   const bit = (on: boolean) => (on ? '1' : '0');
   const values: Record<string, string> = {
     appId: APP_ID,
-    host: address.host,
-    port: String(address.port),
+    host,
+    port: String(port),
     title: request.name,
     user: request.user,
     nla: bit(request.nla),
     multimon: bit(request.options.multimon),
+    screens: screens.map(({ x, y }) => `${x},${y}`).join(';'),
     clipboard: bit(request.options.clipboard),
     drives: bit(request.options.drives),
     printers: bit(request.options.printers),
