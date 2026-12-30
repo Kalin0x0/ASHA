@@ -14,7 +14,7 @@ import { InstallButton } from '@/components/composite/install-button';
 import { LanguageSwitcher } from '@/components/composite/language-switcher';
 import { ReportBugDialog } from '@/components/composite/report-bug-dialog';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/api/auth-context';
 import { useAppsDialog } from '@/lib/apps-store';
@@ -135,6 +135,7 @@ export function Topbar() {
             aria-label={t('account')}
           >
             <Avatar className="size-8 ring-2 ring-border-subtle transition-all hover:ring-gold-500/40">
+              {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
               <AvatarFallback className="on-dark text-[11px] font-bold bg-gradient-to-br from-gold-700 to-gold-900 text-gold-200">
                 {initials}
               </AvatarFallback>
