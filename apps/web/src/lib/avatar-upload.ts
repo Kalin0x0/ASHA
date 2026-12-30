@@ -15,26 +15,35 @@ export async function fileToAvatarDataUrl(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) throw new AvatarError('not-an-image');
   if (file.size > MAX_INPUT_BYTES) throw new AvatarError('too-large');
 
-  const bitmapUrl = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(bitmapUrl);
-    const canvas = document.createElement('canvas');
-    canvas.width = OUTPUT_SIZE;
-    canvas.height = OUTPUT_SIZE;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new AvatarError('no-canvas');
+  // Read as a data URL, not as a blob URL: the CSP blocks `blob:` images.
+  const img = await loadImage(await readAsDataUrl(file));
+  const canvas = document.createElement('canvas');
+  canvas.width = OUTPUT_SIZE;
+  canvas.height = OUTPUT_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new AvatarError('no-canvas');
 
-    // Cover-crop: scale so the shorter side fills the square, center the rest.
-    const side = Math.min(img.width, img.height);
-    const sx = (img.width - side) / 2;
-    const sy = (img.height - side) / 2;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+  // JPEG has no transparency; without a backdrop a cut-out logo turns black.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
 
-    return canvas.toDataURL('image/jpeg', 0.85);
-  } finally {
-    URL.revokeObjectURL(bitmapUrl);
-  }
+  // Cover-crop: scale so the shorter side fills the square, center the rest.
+  const side = Math.min(img.width, img.height);
+  const sx = (img.width - side) / 2;
+  const sy = (img.height - side) / 2;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new AvatarError('decode-failed'));
+    reader.readAsDataURL(file);
+  });
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
