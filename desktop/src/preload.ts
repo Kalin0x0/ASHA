@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { type DesktopBridge, FEATURES } from './bridge';
+import { type DesktopBridge, FEATURES, WINDOWS_ONLY } from './bridge';
 import type { LocalBridge, LocalState } from './local';
 
 const arg = (name: string) =>
@@ -45,8 +45,9 @@ function exposeDesktop(): void {
 
   const bridge: DesktopBridge = {
     version: arg('asha-version'),
-    features: process.platform === 'win32' ? FEATURES : FEATURES.filter((f) => f !== 'native-rdp'),
+    features: process.platform === 'win32' ? FEATURES : FEATURES.filter((f) => !WINDOWS_ONLY.includes(f)),
     openNative: (request) => ipcRenderer.invoke('native:open', request) as Promise<void>,
+    screens: () => ipcRenderer.invoke('screens') as ReturnType<DesktopBridge['screens']>,
     onTicket: (handler) => {
       ticket = handler;
     },

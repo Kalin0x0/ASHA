@@ -12,6 +12,7 @@ const REQUEST: NativeRequest = {
   user: 'CORP\\ada',
   nla: true,
   options: OPTIONS,
+  screens: ['2528732444', '-7'],
   ticket: 'aaa.bbb.ccc',
   path: '/proxy/tunnel/k1',
 };
@@ -33,16 +34,23 @@ describe('readNativeRequest', () => {
     const { options } = readNativeRequest({ ...REQUEST, options: { drives: 'yes', clipboard: 1 } })!;
     expect(Object.values(options)).toEqual([false, false, false, false, false, false]);
   });
+
+  it('uses every screen when an older page names none, and drops what is not one', () => {
+    const { screens: _, ...older } = REQUEST;
+    expect(readNativeRequest(older)?.screens).toEqual([]);
+    expect(readNativeRequest({ ...REQUEST, screens: ['1', 2, 'x', '3\nport=1'] })?.screens).toEqual(['1']);
+  });
 });
 
 it('gives the desktop window one setting per line, whatever the name contains', () => {
   const request = readNativeRequest({ ...REQUEST, name: 'Books\nport=1' })!;
-  const text = windowSettings(request, { host: '127.70.1.2', port: 50123 }, { systemKeys: true }, stringsFor('de'), false);
+  const text = windowSettings(request, { host: '127.70.1.2', port: 50123, screens: [{ x: 1720, y: 720 }, { x: -960, y: 657 }] }, { systemKeys: true }, stringsFor('de'), false);
   const lines = text.split('\n');
   expect(lines.slice(-2)).toEqual(['', '']);
   expect(lines.filter((l) => l.startsWith('port='))).toEqual(['port=50123']);
   expect(lines).toContain('title=Books port=1');
   expect(lines).toContain('user=CORP\\ada');
+  expect(lines).toContain('screens=1720,720;-960,657');
   // An empty line ends the settings, so there must be no other one.
   expect(lines.indexOf('')).toBe(lines.length - 2);
 });

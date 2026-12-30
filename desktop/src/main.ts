@@ -34,6 +34,7 @@ import { type DesktopEntry, type NativeTicket, readDesktops, readNativeRequest, 
 import type { ConnectError, LocalSetting, LocalState } from './local';
 import { macMenu } from './mac-menu';
 import { NativeDesktops } from './native';
+import { describeScreens, middlesOf } from './screens';
 import { SettingsStore, type WindowPlace } from './settings';
 import { pickLanguage, stringsFor } from './strings';
 import { Updates } from './updates';
@@ -452,7 +453,12 @@ async function start(): Promise<void> {
     ipcMain.handle('native:open', async (e, value: unknown) => {
       const request = fromPortal(e) ? readNativeRequest(value) : null;
       if (!request || !native) throw new Error('Request refused');
-      await native.show(request, store.get(), strings, language === 'fa');
+      const screens = middlesOf(request.screens, screen.getAllDisplays(), (point) => screen.dipToScreenPoint(point));
+      await native.show(request, screens, store.get(), strings, language === 'fa');
+    });
+    ipcMain.handle('screens', (e) => {
+      if (!fromPortal(e)) throw new Error('Request refused');
+      return describeScreens(screen.getAllDisplays(), screen.getPrimaryDisplay().id);
     });
     ipcMain.on('desktops', (e, value: unknown) => {
       if (!fromPortal(e)) return;

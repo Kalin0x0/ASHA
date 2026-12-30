@@ -7,7 +7,7 @@ import type { NativeRequest, NativeTicket } from './bridge';
 import type { Settings } from './settings';
 import type { Strings } from './strings';
 import { loopbackFor, openTunnel, type Socket, type Tunnel } from './tunnel';
-import { windowSettings } from './window-settings';
+import { type ScreenPoint, windowSettings } from './window-settings';
 
 interface Open {
   child: ChildProcess;
@@ -24,7 +24,7 @@ export class NativeDesktops {
     private readonly nextTicket: (sessionId: string) => Promise<NativeTicket | null>,
   ) {}
 
-  async show(request: NativeRequest, settings: Settings, strings: Strings, rtl: boolean): Promise<void> {
+  async show(request: NativeRequest, screens: ScreenPoint[], settings: Settings, strings: Strings, rtl: boolean): Promise<void> {
     const running = this.open.get(request.sessionId);
     if (running) {
       running.child.stdin?.write('focus\n');
@@ -65,7 +65,7 @@ export class NativeDesktops {
         reject(e);
       });
     });
-    child.stdin.write(windowSettings(request, { host, port: tunnel.port }, settings, strings, rtl));
+    child.stdin.write(windowSettings(request, { host, port: tunnel.port, screens }, settings, strings, rtl));
   }
 
   closeAll(): void {
