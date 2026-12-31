@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.9.0',
+    date: '2026-12-31',
+    title: {
+      en: 'Change monitors while you work',
+      de: 'Monitore während der Arbeit wechseln',
+      fa: 'تغییر نمایشگرها هنگام کار',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Resume brings a desktop back the way you opened it. If it ran in Windows Remote Desktop, it opens there again on the same monitors. If it ran in the ASHA window, it stays there.',
+          de: '„Fortsetzen“ öffnet einen Desktop wieder so, wie du ihn gestartet hast. Lief er in Windows-Remotedesktop, kommt er dort auf denselben Monitoren zurück. Lief er im ASHA-Fenster, bleibt er dort.',
+          fa: 'دکمهٔ «ازسرگیری» دسکتاپ را همان‌طور که بازش کرده بودید برمی‌گرداند. اگر در ریموت دسکتاپ ویندوز باز بود، دوباره همان‌جا و روی همان نمایشگرها باز می‌شود. اگر در پنجرهٔ آشا بود، همان‌جا می‌ماند.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'Add or free a monitor while a desktop is running. The Monitors button next to the bar at the top of the screen opens a map of your monitors, and the desktop follows without signing in again. This needs version 1.9.0 of the app for Windows.',
+          de: 'Du kannst Monitore dazunehmen oder frei machen, während ein Desktop läuft. Der Knopf „Monitore“ neben der Leiste am oberen Bildschirmrand zeigt eine Karte deiner Monitore, und der Desktop passt sich ohne neue Anmeldung an. Dafür brauchst du Version 1.9.0 der Windows-App.',
+          fa: 'می‌توانید وقتی دسکتاپ باز است، نمایشگری را اضافه یا آزاد کنید. دکمهٔ «نمایشگرها» کنار نوار بالای صفحه نقشهٔ نمایشگرهای شما را باز می‌کند و دسکتاپ بدون ورود دوباره با انتخاب شما هماهنگ می‌شود. برای این کار نسخهٔ ۱٫۹٫۰ برنامهٔ ویندوز لازم است.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.8.0',
     date: '2026-12-31',
     title: {
