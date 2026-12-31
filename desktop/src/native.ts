@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { app, net, type Session } from 'electron';
 import { tunnelUrl } from './addresses';
 import type { NativeRequest, NativeTicket } from './bridge';
+import { readScreenPoints } from './screens';
 import type { Settings } from './settings';
 import type { Strings } from './strings';
 import { loopbackFor, openTunnel, type Socket, type Tunnel } from './tunnel';
@@ -22,6 +23,7 @@ export class NativeDesktops {
     private readonly origin: string,
     private readonly session: Session,
     private readonly nextTicket: (sessionId: string) => Promise<NativeTicket | null>,
+    private readonly onScreens: (request: NativeRequest, points: ScreenPoint[]) => void,
   ) {}
 
   async show(request: NativeRequest, screens: ScreenPoint[], settings: Settings, strings: Strings, rtl: boolean): Promise<void> {
@@ -56,7 +58,11 @@ export class NativeDesktops {
     };
     child.on('exit', gone);
     child.stdin.on('error', () => undefined);
-    createInterface({ input: child.stdout }).on('line', (line) => console.info(`desktop ${request.sessionId}: ${line}`));
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      console.info(`desktop ${request.sessionId}: ${line}`);
+      const points = readScreenPoints(line);
+      if (points) this.onScreens(request, points);
+    });
 
     await new Promise<void>((resolve, reject) => {
       child.once('spawn', resolve);

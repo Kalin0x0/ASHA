@@ -46,6 +46,14 @@ export interface DesktopScreen {
   primary: boolean;
 }
 
+/** Other screens were picked in the window of a running desktop. */
+export interface ScreenChange {
+  sessionId: string;
+  desktopId: string;
+  /** Like in the request: none means all of them. */
+  screens: string[];
+}
+
 export interface DesktopEntry {
   id: string;
   name: string;
@@ -58,6 +66,8 @@ export interface DesktopBridge {
   openNative(request: NativeRequest): Promise<void>;
   /** With the feature `screens`. */
   screens(): Promise<DesktopScreen[]>;
+  /** With the feature `change-screens`. */
+  onScreens(handler: (change: ScreenChange) => void): void;
   /** The handler answers null once the desktop is gone for good; an error means: try again. */
   onTicket(handler: (sessionId: string) => Promise<NativeTicket | null>): void;
   /** The desktops for the tray, the jump list and shortcuts. */
@@ -65,9 +75,9 @@ export interface DesktopBridge {
   onLaunch(handler: (workspaceId: string) => void): void;
 }
 
-export const FEATURES = ['native-rdp', 'screens', 'windows', 'quick-launch'] as const;
+export const FEATURES = ['native-rdp', 'screens', 'change-screens', 'windows', 'quick-launch'] as const;
 /** What only Windows' own Remote Desktop client can do. */
-export const WINDOWS_ONLY: readonly string[] = ['native-rdp', 'screens'];
+export const WINDOWS_ONLY: readonly string[] = ['native-rdp', 'screens', 'change-screens'];
 
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9_-]{1,64}$/i.test(v);
 const isScreen = (v: unknown): v is string => typeof v === 'string' && /^-?\d{1,20}$/.test(v);

@@ -44,6 +44,6 @@ $exe = Join-Path $out 'AshaDesktop.exe'
   "/out:$exe" "/link:$interop" `
   "/win32manifest:$root\native\AshaDesktop.manifest" "/win32icon:$root\assets\icon.ico" `
   /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
-  "$root\native\AshaDesktop.cs"
+  (Get-ChildItem "$root\native\*.cs").FullName
 if ($LASTEXITCODE -ne 0) { throw "csc failed with $LASTEXITCODE" }
 Write-Output "built $exe"
