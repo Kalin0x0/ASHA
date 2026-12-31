@@ -43,12 +43,22 @@ export interface DesktopScreen {
   primary: boolean;
 }
 
+/** Other screens were picked in the window of a running desktop. */
+export interface ScreenChange {
+  sessionId: string;
+  desktopId: string;
+  /** None means all of them. */
+  screens: string[];
+}
+
 export interface DesktopBridge {
   readonly version: string;
   readonly features: readonly string[];
   openNative(request: NativeRequest): Promise<void>;
   /** With the feature `screens`. */
   screens?(): Promise<DesktopScreen[]>;
+  /** With the feature `change-screens`. */
+  onScreens?(handler: (change: ScreenChange) => void): void;
   /** Answer null once the desktop is gone for good. After an error the app tries again. */
   onTicket(handler: (sessionId: string) => Promise<{ ticket: string; path: string } | null>): void;
   setDesktops(desktops: Array<{ id: string; name: string }>): void;
@@ -230,4 +240,16 @@ export function rememberSession(sessionId: string, choice: LaunchChoice | null):
   if (!last && !choice) return;
   const kept = Object.entries(others).slice(-(SESSIONS_KEPT - 1));
   store(SESSIONS_KEY, { ...Object.fromEntries(kept), ...(choice ? { [sessionId]: choice } : {}) });
+}
+
+/** The next time, the desktop goes to the screens it was moved to while it ran. */
+export function rememberScreens({ sessionId, desktopId, screens }: ScreenChange): void {
+  const last = rememberedSession(sessionId) ?? rememberedChoice(desktopId);
+  const choice: LaunchChoice = {
+    mode: 'native',
+    options: { ...(last?.options ?? DEFAULT_NATIVE_OPTIONS), multimon: true },
+    screens,
+  };
+  rememberSession(sessionId, choice);
+  rememberChoice(desktopId, choice);
 }

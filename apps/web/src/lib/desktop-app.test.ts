@@ -4,7 +4,10 @@ import {
   type DesktopScreen,
   parseChoices,
   platformOf,
+  rememberChoice,
+  rememberedChoice,
   rememberedSession,
+  rememberScreens,
   rememberSession,
   screensConnected,
   screensToFill,
@@ -58,6 +61,15 @@ describe('a running desktop', () => {
     expect(rememberedSession('s9')).toBeNull();
     expect(rememberedSession('s11')).toBeNull();
     for (const id of ['s10', 's12', 's29', 's30']) expect(rememberedSession(id)).toEqual(native);
+  });
+
+  it('keeps the screens it was moved to, for this session and the next', () => {
+    rememberSession('s1', native);
+    rememberChoice('ws1', { ...native, screens: ['1'] });
+    rememberScreens({ sessionId: 's1', desktopId: 'ws1', screens: ['7', '8'] });
+    const moved = { ...native, options: { ...native.options, multimon: true }, screens: ['7', '8'] };
+    expect(rememberedSession('s1')).toEqual(moved);
+    expect(rememberedChoice('ws1')).toEqual(moved);
   });
 });
 
