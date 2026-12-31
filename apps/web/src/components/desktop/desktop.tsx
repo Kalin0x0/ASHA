@@ -4,17 +4,15 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { DesktopIcons } from '@/components/desktop/desktop-icons';
 import { LaunchOverlay } from '@/components/desktop/launch-overlay';
-import { SessionWindows, sessionViewerPath, useMySessions } from '@/components/desktop/session-windows';
+import { SessionWindows, useMySessions } from '@/components/desktop/session-windows';
 import { StartMenu } from '@/components/desktop/start-menu';
 import { Taskbar } from '@/components/desktop/taskbar';
+import { useOpenSession } from '@/components/desktop/use-open-session';
 import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { GlassFilter } from '@/components/ui/liquid-glass';
-import { useOpenDesktop } from '@/lib/desktop-app';
 import { useFavorites } from '@/lib/favorites-store';
-import { useResumeSession } from '@/lib/hooks';
-import { launchTransition } from '@/lib/launch-overlay-store';
-import type { SessionRow, Workspace } from '@/lib/types';
+import type { Workspace } from '@/lib/types';
 
 /**
  * The Asha OS desktop — the end-user portal as a Windows-12-style operating
@@ -23,7 +21,6 @@ import type { SessionRow, Workspace } from '@/lib/types';
  * tray, and a Start menu. Clean by design.
  */
 export function Desktop() {
-  const openDesktop = useOpenDesktop();
   const {
     workspaces,
     launchingId,
@@ -35,7 +32,7 @@ export function Desktop() {
     launchNative,
   } = useWorkspaceLaunch();
   const mySessions = useMySessions();
-  const resume = useResumeSession();
+  const openSession = useOpenSession();
   const hasFavorites = useFavorites((s) => s.ids.length > 0);
   const [startOpen, setStartOpen] = useState(false);
 
@@ -61,15 +58,6 @@ export function Desktop() {
       return;
     }
     onLaunch(ws.id);
-  };
-
-  const openSession = (s: SessionRow) => {
-    if (s.status === 'PAUSED') resume(s.id);
-    const ws = workspaces.find((w) => w.friendlyName === s.workspaceName);
-    launchTransition(
-      { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
-      () => openDesktop(sessionViewerPath(s)),
-    );
   };
 
   return (

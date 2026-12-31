@@ -359,7 +359,7 @@ export function usePauseSession() {
 }
 
 export function useResumeSession() {
-  return useCallback((id: string) => store.resumeSession(id), []);
+  return useCallback(async (id: string) => store.resumeSession(id), []);
 }
 
 export function useLaunchSession() {

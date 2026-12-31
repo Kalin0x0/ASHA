@@ -189,19 +189,45 @@ export function parseChoices(text: string | null): Record<string, LaunchChoice> 
   return out;
 }
 
-export function rememberedChoice(workspaceId: string): LaunchChoice | null {
+function stored(key: string): Record<string, LaunchChoice> {
   try {
-    return parseChoices(localStorage.getItem(CHOICES_KEY))[workspaceId] ?? null;
+    return parseChoices(localStorage.getItem(key));
   } catch {
-    return null;
+    return {};
   }
 }
 
-export function rememberChoice(workspaceId: string, choice: LaunchChoice): void {
+function store(key: string, choices: Record<string, LaunchChoice>): void {
   try {
-    const all = parseChoices(localStorage.getItem(CHOICES_KEY));
-    localStorage.setItem(CHOICES_KEY, JSON.stringify({ ...all, [workspaceId]: choice }));
+    localStorage.setItem(key, JSON.stringify(choices));
   } catch {
     /* a full or blocked storage only costs the shortcut */
   }
+}
+
+export function rememberedChoice(workspaceId: string): LaunchChoice | null {
+  return stored(CHOICES_KEY)[workspaceId] ?? null;
+}
+
+export function rememberChoice(workspaceId: string, choice: LaunchChoice): void {
+  store(CHOICES_KEY, { ...stored(CHOICES_KEY), [workspaceId]: choice });
+}
+
+// ── The running desktops ─────────────────────────────────────────────────────
+
+const SESSIONS_KEY = 'asha-desktop-sessions';
+/** Ended sessions are never taken out one by one, the oldest just drop off. */
+const SESSIONS_KEPT = 20;
+
+/** How this computer opened a running desktop last. Null means in the viewer. */
+export function rememberedSession(sessionId: string): LaunchChoice | null {
+  return stored(SESSIONS_KEY)[sessionId] ?? null;
+}
+
+/** Null once it was opened in the viewer: the last way counts. */
+export function rememberSession(sessionId: string, choice: LaunchChoice | null): void {
+  const { [sessionId]: last, ...others } = stored(SESSIONS_KEY);
+  if (!last && !choice) return;
+  const kept = Object.entries(others).slice(-(SESSIONS_KEPT - 1));
+  store(SESSIONS_KEY, { ...Object.fromEntries(kept), ...(choice ? { [sessionId]: choice } : {}) });
 }

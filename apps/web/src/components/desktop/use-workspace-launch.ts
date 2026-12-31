@@ -3,15 +3,9 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import {
-  desktopApp,
-  listScreens,
-  type NativeOptions,
-  rememberChoice,
-  screensToFill,
-  useOpenDesktop,
-} from '@/lib/desktop-app';
-import { useLaunchableWorkspaces, useLaunchSession, useNativeTicket } from '@/lib/hooks';
+import { useOpenNative } from '@/components/desktop/use-open-session';
+import { desktopApp, type NativeOptions, rememberChoice, rememberSession, useOpenDesktop } from '@/lib/desktop-app';
+import { useLaunchableWorkspaces, useLaunchSession } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
 import type { SessionRow, Workspace } from '@/lib/types';
 
@@ -32,7 +26,7 @@ export function useWorkspaceLaunch() {
   const openDesktop = useOpenDesktop();
   const workspaces = useLaunchableWorkspaces();
   const launch = useLaunchSession();
-  const nativeTicket = useNativeTicket();
+  const openNative = useOpenNative();
   const [launchingId, setLaunchingId] = useState<string | null>(null);
   // RDP-capable desktops open a chooser ("Web Native" vs "RDP Client") first.
   const [launchTarget, setLaunchTarget] = useState<Workspace | null>(null);
@@ -50,6 +44,7 @@ export function useWorkspaceLaunch() {
       return;
     }
     setLaunchTarget(null);
+    rememberSession(session.id, null);
     // In the Windows app the launcher stays on screen and has to be usable again.
     if (desktopApp()) setLaunchingId(null);
     launchTransition(
@@ -78,48 +73,23 @@ export function useWorkspaceLaunch() {
       return;
     }
     setLaunchTarget(null);
+    rememberSession(session.id, null);
     const url = `${window.location.origin}${viewerPath(ws, session)}`;
     if (win) win.location.href = url;
     else window.open(url, '_blank', 'noopener'); // fallback if the tab was blocked
   };
 
-  // The Windows app only: the desktop opens in Windows' own Remote Desktop client,
-  // through a tunnel that this ticket opens.
   const launchNative = async (id: string, options: NativeOptions, screens: string[]) => {
-    const app = desktopApp();
     const ws = workspaces.find((w) => w.id === id);
-    if (!app || !ws) return;
+    if (!ws) return;
     setLaunchingId(id);
     const session = await launch(id);
-    if (!session) {
-      toast.error(t('launcher.launchError'));
-      setLaunchingId(null);
-      return;
-    }
-    try {
-      const { ticket, path, user, nla } = await nativeTicket(session.id);
-      await app.openNative({
-        sessionId: session.id,
-        desktopId: id,
-        name: ws.friendlyName,
-        user: user ?? '',
-        nla,
-        options,
-        screens: options.multimon ? screensToFill(await listScreens(app), screens) : [],
-        ticket,
-        path,
-      });
+    if (!session) toast.error(t('launcher.launchError'));
+    else if (await openNative(session, ws, { options, screens })) {
       rememberChoice(id, { mode: 'native', options, screens });
       setLaunchTarget(null);
-    } catch (e) {
-      // The session runs, so the viewer is one click away.
-      toast.error(t('openIn.nativeError'), {
-        description: e instanceof Error ? e.message : undefined,
-        action: { label: t('openIn.appWindow'), onClick: () => openDesktop(viewerPath(ws, session)) },
-      });
-    } finally {
-      setLaunchingId(null);
     }
+    setLaunchingId(null);
   };
 
   const onLaunch = (id: string) => {

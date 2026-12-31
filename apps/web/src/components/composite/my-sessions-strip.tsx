@@ -6,18 +6,16 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
+import { useOpenSession } from '@/components/desktop/use-open-session';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAuth } from '@/lib/api/auth-context';
 import { CURRENT_USER } from '@/lib/current-user';
-import { useOpenDesktop } from '@/lib/desktop-app';
 import {
   useLaunchableWorkspaces,
   useOwnSessions,
   usePauseSession,
-  useResumeSession,
   useTerminateSession,
 } from '@/lib/hooks';
-import { launchTransition } from '@/lib/launch-overlay-store';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { VISIBLE_SESSION_STATUSES } from '@/lib/types';
 import type { SessionRow, SessionStatus, Workspace } from '@/lib/types';
@@ -25,9 +23,6 @@ import { cn, formatDuration } from '@/lib/utils';
 
 // Includes ERROR: a failed session needs to stay visible so it can be ended.
 const ACTIVE = VISIBLE_SESSION_STATUSES;
-// Server-backed (guacd) sessions open the remote-desktop viewer; the rest the
-// streaming (KasmVNC) viewer.
-const GUAC = new Set(['RDP', 'VNC', 'SSH']);
 
 /**
  * "Open Workspaces" — a Kasm-style panel of the user's live sessions, each with
@@ -51,14 +46,13 @@ export function OpenSessions({
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const confirm = useConfirm();
-  const openDesktop = useOpenDesktop();
   const { user } = useAuth();
   const sessions = useOwnSessions();
   const workspaces = useLaunchableWorkspaces();
   const thumbs = useThumbnails((s) => s.thumbs);
   const terminate = useTerminateSession();
   const pause = usePauseSession();
-  const resume = useResumeSession();
+  const onResume = useOpenSession();
   // Per-card in-flight action, so Stop/Delete show a spinner + disable instead
   // of looking inert while the mutation round-trips (cleared once the session
   // reflects the new state — see the effect below).
@@ -96,22 +90,6 @@ export function OpenSessions({
 
   if (mine.length === 0) return null;
 
-  const openViewer = (s: SessionRow) => {
-    const ws = wsByName.get(s.workspaceName);
-    launchTransition(
-      {
-        name: s.workspaceName,
-        iconUrl: ws?.iconUrl,
-        dockerImage: ws?.dockerImage,
-        category: ws?.category,
-      },
-      () => openDesktop(GUAC.has(s.connectionType) ? `/connect/${s.kasmId}` : `/session/${s.id}`),
-    );
-  };
-  const onResume = (s: SessionRow) => {
-    if (s.status === 'PAUSED') resume(s.id);
-    openViewer(s);
-  };
   const onStop = (s: SessionRow) => {
     setBusy((b) => ({ ...b, [s.id]: 'stop' }));
     pause(s.id);

@@ -6,13 +6,11 @@ import { Dock } from '@/components/desktop/dock';
 import { LaunchOverlay } from '@/components/desktop/launch-overlay';
 import { Launchpad } from '@/components/desktop/launchpad';
 import { MenuBar } from '@/components/desktop/menu-bar';
-import { SessionWindows, sessionViewerPath, useMySessions } from '@/components/desktop/session-windows';
+import { SessionWindows, useMySessions } from '@/components/desktop/session-windows';
+import { useOpenSession } from '@/components/desktop/use-open-session';
 import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { GlassFilter } from '@/components/ui/liquid-glass';
-import { useOpenDesktop } from '@/lib/desktop-app';
-import { useResumeSession } from '@/lib/hooks';
-import { launchTransition } from '@/lib/launch-overlay-store';
 import type { Workspace } from '@/lib/types';
 
 /**
@@ -22,7 +20,6 @@ import type { Workspace } from '@/lib/types';
  */
 export function MacDesktop() {
   const t = useTranslations('portal');
-  const openDesktop = useOpenDesktop();
   const {
     workspaces,
     launchingId,
@@ -34,7 +31,7 @@ export function MacDesktop() {
     launchNative,
   } = useWorkspaceLaunch();
   const mySessions = useMySessions();
-  const resume = useResumeSession();
+  const openSession = useOpenSession();
   const [launchpadOpen, setLaunchpadOpen] = useState(false);
 
   useEffect(() => {
@@ -53,11 +50,7 @@ export function MacDesktop() {
       .filter((s) => s.workspaceName === ws.friendlyName)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (live) {
-      if (live.status === 'PAUSED') resume(live.id);
-      launchTransition(
-        { name: ws.friendlyName, iconUrl: ws.iconUrl, dockerImage: ws.dockerImage, category: ws.category },
-        () => openDesktop(sessionViewerPath(live)),
-      );
+      openSession(live);
       return;
     }
     onLaunch(ws.id);
