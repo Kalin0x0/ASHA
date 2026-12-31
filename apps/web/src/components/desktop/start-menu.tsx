@@ -15,6 +15,7 @@ import { isLive } from '@/lib/api/mode';
 import { adminToolGroups, canAccessAdmin, landingPage } from '@/lib/nav';
 import { useProfileDialog } from '@/lib/profile-store';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
+import { workspaceOf } from '@/lib/session-workspace';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import type { SessionRow, Workspace } from '@/lib/types';
 import { cn, formatDuration } from '@/lib/utils';
@@ -441,7 +442,7 @@ function RecommendedItem({
   const tc = useTranslations('common');
   const t = useTranslations('portal');
   const thumbs = useThumbnails((st) => st.thumbs);
-  const ws = workspaces.find((w) => w.friendlyName === s.workspaceName);
+  const ws = workspaceOf(s, workspaces);
   const thumb = thumbs[s.kasmId] ?? (ws ? thumbs[ws.id] : undefined);
   const running = s.status === 'RUNNING' || s.status === 'DEGRADED';
   const paused = s.status === 'PAUSED';

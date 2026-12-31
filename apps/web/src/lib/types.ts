@@ -122,6 +122,7 @@ export interface SessionRow {
   memKnown?: boolean;
   /** Runs on a fixed RDP/VNC/SSH server rather than in a container. */
   serverBacked?: boolean;
+  serverId?: string;
   uptimeSec: number;
   createdAt: string;
   connectionType: string;

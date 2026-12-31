@@ -11,6 +11,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { TariffChip } from '@/components/desktop/tariff-chip';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { orderByFavorites, useFavorites } from '@/lib/favorites-store';
+import { workspaceOf } from '@/lib/session-workspace';
 import type { SessionRow, Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -55,7 +56,10 @@ export function Taskbar({
   const t = useTranslations('portal');
   const favorites = useFavorites();
 
-  const runningNames = useMemo(() => new Set(sessions.map((s) => s.workspaceName)), [sessions]);
+  const runningNames = useMemo(
+    () => new Set(sessions.map((s) => workspaceOf(s, workspaces)?.friendlyName ?? s.workspaceName)),
+    [sessions, workspaces],
+  );
 
   // Pinned = favorites (in saved order); plus any running-but-not-pinned app.
   const apps = useMemo(() => {

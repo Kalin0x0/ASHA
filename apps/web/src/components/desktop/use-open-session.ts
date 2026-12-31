@@ -14,6 +14,7 @@ import {
 } from '@/lib/desktop-app';
 import { useLaunchableWorkspaces, useNativeClient, useNativeTicket, useResumeSession } from '@/lib/hooks';
 import { launchTransition } from '@/lib/launch-overlay-store';
+import { workspaceOf } from '@/lib/session-workspace';
 import type { SessionRow, Workspace } from '@/lib/types';
 
 const GUAC = new Set(['RDP', 'VNC', 'SSH']);
@@ -80,7 +81,7 @@ export function useOpenSession(): (session: SessionRow) => void {
   return (s) => {
     // A session that did not resume gets no ticket, and then the message says so.
     const resumed = s.status === 'PAUSED' ? resume(s.id).catch(() => undefined) : Promise.resolve();
-    const ws = workspaces.find((w) => w.friendlyName === s.workspaceName);
+    const ws = workspaceOf(s, workspaces);
     const last = app?.features.includes('native-rdp') && native ? rememberedSession(s.id) : null;
     launchTransition(
       { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
