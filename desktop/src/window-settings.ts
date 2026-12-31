@@ -47,6 +47,15 @@ export function windowSettings(
     'text.idle': strings.nativeIdle,
     'text.reconnect': strings.nativeReconnect,
     'text.close': strings.close,
+    'text.cancel': strings.cancel,
+    'text.screens': strings.screens,
+    'text.screen': strings.screen,
+    'text.screenMain': strings.screenMain,
+    'text.screensAll': strings.screensAll,
+    'text.screensSome': strings.screensSome,
+    'text.screensNone': strings.screensNone,
+    'text.screensApart': strings.screensApart,
+    'text.screensApply': strings.screensApply,
   };
   return `${Object.entries(values)
     .map(([key, value]) => `${key}=${value.replace(/[\r\n]+/g, ' ')}`)

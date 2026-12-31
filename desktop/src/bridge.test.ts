@@ -55,6 +55,15 @@ it('gives the desktop window one setting per line, whatever the name contains', 
   expect(lines.indexOf('')).toBe(lines.length - 2);
 });
 
+it('sends the texts of the monitor choice with their places for numbers', () => {
+  for (const language of ['en', 'de', 'fa'] as const) {
+    const place = { host: '127.70.1.2', port: 50123, screens: [] };
+    const lines = windowSettings(REQUEST, place, { systemKeys: true }, stringsFor(language), language === 'fa').split('\n');
+    expect(lines.find((l) => l.startsWith('text.screen='))).toContain('{0}');
+    expect(lines.find((l) => l.startsWith('text.screensSome='))).toMatch(/\{0\}.*\{1\}|\{1\}.*\{0\}/);
+  }
+});
+
 it('reads a renewed ticket', () => {
   expect(readTicket({ ticket: 'a.b.c', path: '/p', extra: 1 })).toEqual({ ticket: 'a.b.c', path: '/p' });
   expect(readTicket({ ticket: 'a.b.c' })).toBeNull();

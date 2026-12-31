@@ -50,6 +50,14 @@ const en = {
   nativeFailed: 'The desktop could not be opened.',
   nativeIdle: 'It was disconnected after a while without input. Your programs are still running.',
   nativeReconnect: 'Connect again',
+  screens: 'Monitors',
+  screen: 'Monitor {0}',
+  screenMain: 'Main monitor',
+  screensAll: 'All monitors are used. Click one to keep it free.',
+  screensSome: '{0} of {1} monitors are used. The others stay free.',
+  screensNone: 'Pick at least one monitor.',
+  screensApart: 'These monitors do not touch. Windows needs them next to each other.',
+  screensApply: 'Apply',
   close: 'Close',
 };
 
@@ -107,6 +115,14 @@ const de: Strings = {
   nativeFailed: 'Der Desktop konnte nicht geöffnet werden.',
   nativeIdle: 'Er wurde nach einer Weile ohne Eingabe getrennt. Deine Programme laufen weiter.',
   nativeReconnect: 'Neu verbinden',
+  screens: 'Monitore',
+  screen: 'Monitor {0}',
+  screenMain: 'Hauptmonitor',
+  screensAll: 'Alle Monitore werden genutzt. Klicke einen an, um ihn frei zu lassen.',
+  screensSome: 'Genutzt: {0} von {1} Monitoren. Die übrigen bleiben frei.',
+  screensNone: 'Wähle mindestens einen Monitor.',
+  screensApart: 'Diese Monitore berühren sich nicht. Für Windows müssen sie direkt nebeneinander liegen.',
+  screensApply: 'Übernehmen',
   close: 'Schließen',
 };
 
@@ -162,6 +178,14 @@ const fa: Strings = {
   nativeFailed: 'دسکتاپ باز نشد.',
   nativeIdle: 'پس از مدتی بدون فعالیت قطع شد. برنامه‌های شما همچنان اجرا می‌شوند.',
   nativeReconnect: 'اتصال دوباره',
+  screens: 'نمایشگرها',
+  screen: 'نمایشگر {0}',
+  screenMain: 'نمایشگر اصلی',
+  screensAll: 'همهٔ نمایشگرها استفاده می‌شوند. برای آزاد ماندن هر کدام، روی آن کلیک کنید.',
+  screensSome: 'از {1} نمایشگر، {0} تا استفاده می‌شود. بقیه آزاد می‌مانند.',
+  screensNone: 'دست‌کم یک نمایشگر را انتخاب کنید.',
+  screensApart: 'این نمایشگرها کنار هم نیستند. ویندوز فقط نمایشگرهای چسبیده به هم را می‌پذیرد.',
+  screensApply: 'اعمال',
   close: 'بستن',
 };
 

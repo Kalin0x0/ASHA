@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { type DesktopBridge, FEATURES, WINDOWS_ONLY } from './bridge';
+import { type DesktopBridge, FEATURES, type ScreenChange, WINDOWS_ONLY } from './bridge';
 import type { LocalBridge, LocalState } from './local';
 
 const arg = (name: string) =>
@@ -30,6 +30,7 @@ function exposeLocal(): void {
 function exposeDesktop(): void {
   let ticket: ((sessionId: string) => Promise<unknown>) | undefined;
   let launch: ((workspaceId: string) => void) | undefined;
+  let changed: ((change: ScreenChange) => void) | undefined;
 
   ipcRenderer.on('ticket:request', (_e, reply: string, sessionId: string) => {
     void (async () => {
@@ -42,12 +43,16 @@ function exposeDesktop(): void {
     })();
   });
   ipcRenderer.on('launch', (_e, workspaceId: string) => launch?.(workspaceId));
+  ipcRenderer.on('screens:changed', (_e, change: ScreenChange) => changed?.(change));
 
   const bridge: DesktopBridge = {
     version: arg('asha-version'),
     features: process.platform === 'win32' ? FEATURES : FEATURES.filter((f) => !WINDOWS_ONLY.includes(f)),
     openNative: (request) => ipcRenderer.invoke('native:open', request) as Promise<void>,
     screens: () => ipcRenderer.invoke('screens') as ReturnType<DesktopBridge['screens']>,
+    onScreens: (handler) => {
+      changed = handler;
+    },
     onTicket: (handler) => {
       ticket = handler;
     },

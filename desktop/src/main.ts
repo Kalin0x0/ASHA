@@ -30,15 +30,23 @@ import {
   viewerKey,
   workspaceFromLink,
 } from './addresses';
-import { type DesktopEntry, type NativeTicket, readDesktops, readNativeRequest, readTicket } from './bridge';
+import {
+  type DesktopEntry,
+  type NativeRequest,
+  type NativeTicket,
+  readDesktops,
+  readNativeRequest,
+  readTicket,
+  type ScreenChange,
+} from './bridge';
 import type { ConnectError, LocalSetting, LocalState } from './local';
 import { macMenu } from './mac-menu';
 import { NativeDesktops } from './native';
-import { describeScreens, middlesOf } from './screens';
+import { describeScreens, middlesOf, screensAt } from './screens';
 import { SettingsStore, type WindowPlace } from './settings';
 import { pickLanguage, stringsFor } from './strings';
 import { Updates } from './updates';
-import { APP_ID } from './window-settings';
+import { APP_ID, type ScreenPoint } from './window-settings';
 
 const MAC = process.platform === 'darwin';
 const GROUND = '#160f24';
@@ -453,7 +461,7 @@ async function start(): Promise<void> {
     ipcMain.handle('native:open', async (e, value: unknown) => {
       const request = fromPortal(e) ? readNativeRequest(value) : null;
       if (!request || !native) throw new Error('Request refused');
-      const screens = middlesOf(request.screens, screen.getAllDisplays(), (point) => screen.dipToScreenPoint(point));
+      const screens = middlesOf(request.screens, screen.getAllDisplays(), toPixels);
       await native.show(request, screens, store.get(), strings, language === 'fa');
     });
     ipcMain.handle('screens', (e) => {
@@ -539,9 +547,20 @@ async function start(): Promise<void> {
     });
   }
 
+  function toPixels(point: ScreenPoint): ScreenPoint {
+    return screen.dipToScreenPoint(point);
+  }
+
+  /** The page remembers which screens a desktop fills, so it has to hear about other ones. */
+  function tellScreens({ sessionId, desktopId }: NativeRequest, points: ScreenPoint[]): void {
+    if (!portal || !launchReady) return;
+    const change: ScreenChange = { sessionId, desktopId, screens: screensAt(points, screen.getAllDisplays(), toPixels) };
+    portal.webContents.send('screens:changed', change);
+  }
+
   /** Windows' own Remote Desktop client; there is none to embed on a Mac. */
   function nativeFor(server: string | null): NativeDesktops | null {
-    return server && !MAC ? new NativeDesktops(server, ses, askForTicket) : null;
+    return server && !MAC ? new NativeDesktops(server, ses, askForTicket, tellScreens) : null;
   }
 
   // ── Server ───────────────────────────────────────────────────────────────
