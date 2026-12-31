@@ -38,6 +38,25 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.9.1',
+    date: '2026-12-31',
+    title: {
+      en: 'Resume works for servers',
+      de: '„Fortsetzen“ klappt auch bei Servern',
+      fa: 'ازسرگیری برای سرورها درست شد',
+    },
+    changes: [
+      {
+        type: 'fixed',
+        text: {
+          en: 'Resume still opened a desktop on a server in the ASHA window when its name in the portal differs from the name of the host. It now goes back to Windows Remote Desktop. The dock and the taskbar show such a desktop as running, and a click there resumes it.',
+          de: '„Fortsetzen“ öffnete einen Desktop auf einem Server weiterhin im ASHA-Fenster, wenn er im Portal anders heißt als der Rechner. Jetzt kommt er wieder in Windows-Remotedesktop. Dock und Taskleiste zeigen einen solchen Desktop als laufend an, und ein Klick dort setzt ihn fort.',
+          fa: 'اگر نام دسکتاپ در پورتال با نام خود سرور فرق داشت، «ازسرگیری» همچنان آن را در پنجرهٔ آشا باز می‌کرد. حالا دوباره در ریموت دسکتاپ ویندوز باز می‌شود. داک و نوار وظیفه هم چنین دسکتاپی را در حال اجرا نشان می‌دهند و با یک کلیک ادامه پیدا می‌کند.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.9.0',
     date: '2026-12-31',
     title: {
