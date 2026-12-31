@@ -6,19 +6,17 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AppIcon } from '@/components/composite/app-icon';
+import { useOpenSession } from '@/components/desktop/use-open-session';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { useConfirm } from '@/components/ui/confirm';
 import { useAuth } from '@/lib/api/auth-context';
 import { CURRENT_USER } from '@/lib/current-user';
-import { useOpenDesktop } from '@/lib/desktop-app';
 import {
   useLaunchableWorkspaces,
   useOwnSessions,
   usePauseSession,
-  useResumeSession,
   useTerminateSession,
 } from '@/lib/hooks';
-import { launchTransition } from '@/lib/launch-overlay-store';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { VISIBLE_SESSION_STATUSES } from '@/lib/types';
 import type { SessionRow, SessionStatus, Workspace } from '@/lib/types';
@@ -26,7 +24,6 @@ import { cn, formatDuration } from '@/lib/utils';
 
 // Includes ERROR: a failed session needs to stay visible so it can be ended.
 const ACTIVE = VISIBLE_SESSION_STATUSES;
-const GUAC = new Set(['RDP', 'VNC', 'SSH']);
 
 /** The signed-in user's ACTIVE sessions — shared by the desktop + dock. */
 export function useMySessions(): SessionRow[] {
@@ -39,11 +36,6 @@ export function useMySessions(): SessionRow[] {
     () => sessions.filter((s) => s.user.id === meId && ACTIVE.includes(s.status)),
     [sessions, meId],
   );
-}
-
-/** Route to the right viewer for a session (guacd protocols vs KasmVNC). */
-export function sessionViewerPath(s: SessionRow): string {
-  return GUAC.has(s.connectionType) ? `/connect/${s.kasmId}` : `/session/${s.id}`;
 }
 
 /** Titlebar style: macOS traffic lights, or Windows caption buttons. */
@@ -65,12 +57,11 @@ export function SessionWindows({
   const t = useTranslations('portal');
   const tc = useTranslations('common');
   const confirm = useConfirm();
-  const openDesktop = useOpenDesktop();
   const workspaces = useLaunchableWorkspaces();
   const thumbs = useThumbnails((s) => s.thumbs);
   const terminate = useTerminateSession();
   const pause = usePauseSession();
-  const resume = useResumeSession();
+  const onOpen = useOpenSession();
   const [busy, setBusy] = useState<Record<string, 'stop' | 'delete'>>({});
 
   const wsByName = useMemo(() => new Map(workspaces.map((w) => [w.friendlyName, w])), [workspaces]);
@@ -93,14 +84,6 @@ export function SessionWindows({
     });
   }, [sessions]);
 
-  const onOpen = (s: SessionRow) => {
-    if (s.status === 'PAUSED') resume(s.id);
-    const ws = wsByName.get(s.workspaceName);
-    launchTransition(
-      { name: s.workspaceName, iconUrl: ws?.iconUrl, dockerImage: ws?.dockerImage, category: ws?.category },
-      () => openDesktop(sessionViewerPath(s)),
-    );
-  };
   const onPause = (s: SessionRow) => {
     setBusy((b) => ({ ...b, [s.id]: 'stop' }));
     pause(s.id);

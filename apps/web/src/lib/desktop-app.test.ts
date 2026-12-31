@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_NATIVE_OPTIONS,
   type DesktopScreen,
   parseChoices,
   platformOf,
+  rememberedSession,
+  rememberSession,
   screensConnected,
   screensToFill,
 } from './desktop-app';
@@ -24,6 +26,38 @@ describe('parseChoices', () => {
     expect(parseChoices('{"ws1":{"mode":"native","options":{"drives":true,"printers":"yes"}}}')).toEqual({
       ws1: { mode: 'native', options: { ...DEFAULT_NATIVE_OPTIONS, drives: true }, screens: [] },
     });
+  });
+});
+
+describe('a running desktop', () => {
+  const native = { mode: 'native' as const, options: { ...DEFAULT_NATIVE_OPTIONS, drives: true }, screens: [] };
+
+  beforeEach(() => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    });
+    return () => vi.unstubAllGlobals();
+  });
+
+  it('opens again the way it was opened last', () => {
+    expect(rememberedSession('s1')).toBeNull();
+    rememberSession('s1', native);
+    rememberSession('s2', { ...native, screens: ['7'] });
+    expect(rememberedSession('s1')).toEqual(native);
+    rememberSession('s1', null);
+    expect(rememberedSession('s1')).toBeNull();
+    expect(rememberedSession('s2')?.screens).toEqual(['7']);
+  });
+
+  it('forgets the oldest ones', () => {
+    for (let i = 0; i < 30; i++) rememberSession(`s${i}`, native);
+    rememberSession('s10', native);
+    rememberSession('s30', native);
+    expect(rememberedSession('s9')).toBeNull();
+    expect(rememberedSession('s11')).toBeNull();
+    for (const id of ['s10', 's12', 's29', 's30']) expect(rememberedSession(id)).toEqual(native);
   });
 });
 

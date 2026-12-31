@@ -979,11 +979,11 @@ export function usePauseSession() {
 
 export function useResumeSession() {
   const qc = useQueryClient();
-  const { mutate } = useMutation({
+  const { mutateAsync } = useMutation({
     mutationFn: api.resumeSession,
     onSuccess: () => qc.invalidateQueries({ queryKey: SESSIONS_KEY }),
   });
-  return useCallback((id: string) => mutate(id), [mutate]);
+  return useCallback((id: string) => mutateAsync(id), [mutateAsync]);
 }
 
 export function useLaunchSession() {
