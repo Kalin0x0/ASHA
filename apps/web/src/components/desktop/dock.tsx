@@ -7,6 +7,7 @@ import { useMemo, useRef } from 'react';
 import { AppIcon } from '@/components/composite/app-icon';
 import { LiquidGlass } from '@/components/ui/liquid-glass';
 import { dockWorkspaces, useFavorites } from '@/lib/favorites-store';
+import { workspaceOf } from '@/lib/session-workspace';
 import type { SessionRow, Workspace } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -43,7 +44,10 @@ export function Dock({
   const favorites = useFavorites();
   const mouseX = useMotionValue(Infinity);
 
-  const runningNames = useMemo(() => new Set(sessions.map((s) => s.workspaceName)), [sessions]);
+  const runningNames = useMemo(
+    () => new Set(sessions.map((s) => workspaceOf(s, workspaces)?.friendlyName ?? s.workspaceName)),
+    [sessions, workspaces],
+  );
   const items = useMemo(
     () => dockWorkspaces(workspaces, favorites, runningNames).slice(0, MAX_ICONS),
     [workspaces, favorites, runningNames],

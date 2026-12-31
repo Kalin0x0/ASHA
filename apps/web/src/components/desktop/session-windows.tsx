@@ -17,6 +17,7 @@ import {
   usePauseSession,
   useTerminateSession,
 } from '@/lib/hooks';
+import { workspaceOf } from '@/lib/session-workspace';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { VISIBLE_SESSION_STATUSES } from '@/lib/types';
 import type { SessionRow, SessionStatus, Workspace } from '@/lib/types';
@@ -63,8 +64,6 @@ export function SessionWindows({
   const pause = usePauseSession();
   const onOpen = useOpenSession();
   const [busy, setBusy] = useState<Record<string, 'stop' | 'delete'>>({});
-
-  const wsByName = useMemo(() => new Map(workspaces.map((w) => [w.friendlyName, w])), [workspaces]);
 
   // Drop the busy flag once the action has landed: a paused session reaches
   // PAUSED, an ended one leaves the active set entirely.
@@ -115,7 +114,7 @@ export function SessionWindows({
   return (
     <div className="flex flex-wrap justify-center gap-5">
       {sessions.map((s, i) => {
-        const ws = wsByName.get(s.workspaceName);
+        const ws = workspaceOf(s, workspaces);
         return (
           <motion.div
             key={s.id}

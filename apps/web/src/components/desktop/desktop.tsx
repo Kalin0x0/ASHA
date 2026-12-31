@@ -12,6 +12,7 @@ import { useWorkspaceLaunch } from '@/components/desktop/use-workspace-launch';
 import { LaunchDialog } from '@/components/composite/launch-dialog';
 import { GlassFilter } from '@/components/ui/liquid-glass';
 import { useFavorites } from '@/lib/favorites-store';
+import { workspaceOf } from '@/lib/session-workspace';
 import type { Workspace } from '@/lib/types';
 
 /**
@@ -51,7 +52,7 @@ export function Desktop() {
   // Taskbar app click: focus the newest live session of that workspace, else launch.
   const onAppClick = (ws: Workspace) => {
     const live = mySessions
-      .filter((s) => s.workspaceName === ws.friendlyName)
+      .filter((s) => workspaceOf(s, workspaces)?.id === ws.id)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (live) {
       openSession(live);

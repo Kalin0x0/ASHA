@@ -122,6 +122,7 @@ export function mapSession(s: ApiSession, lk: SessionLookups): SessionRow {
     agent: agent?.hostname ?? '—',
     status: s.status,
     ...mapUsage(s.resources, workspace?.memLimitMb ?? 0, Date.now()),
+    serverId: s.serverId ?? undefined,
     serverBacked: !!s.serverId || workspace?.type === 'SERVER',
     uptimeSec,
     createdAt: s.createdAt,

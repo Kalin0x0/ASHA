@@ -16,6 +16,7 @@ import {
   usePauseSession,
   useTerminateSession,
 } from '@/lib/hooks';
+import { workspaceOf } from '@/lib/session-workspace';
 import { useThumbnails } from '@/lib/thumbnail-store';
 import { VISIBLE_SESSION_STATUSES } from '@/lib/types';
 import type { SessionRow, SessionStatus, Workspace } from '@/lib/types';
@@ -64,7 +65,6 @@ export function OpenSessions({
   // never matched any real session, so the panel rendered nothing.)
   const meId = user?.id ?? CURRENT_USER.id;
 
-  const wsByName = useMemo(() => new Map(workspaces.map((w) => [w.friendlyName, w])), [workspaces]);
   const mine = useMemo(
     () => sessions.filter((s) => s.user.id === meId && ACTIVE.includes(s.status)),
     [sessions, meId],
@@ -153,7 +153,7 @@ export function OpenSessions({
         )}
       >
         {mine.map((s) => {
-          const ws = wsByName.get(s.workspaceName);
+          const ws = workspaceOf(s, workspaces);
           return (
             <SessionCard
               key={s.id}
