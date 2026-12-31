@@ -56,6 +56,15 @@ the launch dialog shows them as they are arranged in Windows, and a click keeps 
 The chosen ones have to touch each other. The choice is remembered per desktop. When a chosen
 monitor is unplugged, the desktop moves into a window, and the next start uses what is left.
 
+The choice can be changed while the desktop runs. The *Monitors* button next to the connection
+bar, or *Monitors…* in the menu of the window (Alt+Space), opens the same map. Windows on the
+other side gets the new layout over the running connection. Only when the PC had a single monitor
+at the start, or when the host refuses a new layout, does the app connect again.
+
+*Resume* in the portal opens a running session the way it was opened last: in Windows Remote
+Desktop with the same options and monitors, or in the ASHA window. This is kept on the PC. A
+browser, or another PC, opens the session in the ASHA window.
+
 The second way is **off** until an admin switches on *Settings → General → Remote
 Desktop through ASHA*. A desktop with a watermark or with a blocked
 clipboard, file transfer, printing or sound keeps opening in the ASHA window
