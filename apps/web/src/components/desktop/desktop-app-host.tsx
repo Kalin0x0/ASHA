@@ -7,7 +7,7 @@ import { hasLaunchChoice, useWorkspaceLaunch } from '@/components/desktop/use-wo
 import { useAuth } from '@/lib/api/auth-context';
 import { ApiError } from '@/lib/api/client';
 import { isLive } from '@/lib/api/mode';
-import { type DesktopBridge, rememberedChoice, useDesktopApp } from '@/lib/desktop-app';
+import { type DesktopBridge, rememberedChoice, rememberScreens, useDesktopApp } from '@/lib/desktop-app';
 import { useNativeClient, useNativeTicket } from '@/lib/hooks';
 
 /** Ended, no longer allowed, or not running. Everything else may pass. */
@@ -61,6 +61,7 @@ function Host({ app }: { app: DesktopBridge }) {
         throw e;
       }),
     );
+    app.onScreens?.(rememberScreens);
     if (ready) app.onLaunch((id) => latest.current(id));
   }, [app, nativeTicket, ready]);
 
