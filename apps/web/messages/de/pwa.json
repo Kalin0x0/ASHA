@@ -21,7 +21,7 @@
     "windowsNeeds": "Windows 10 oder 11, 64 Bit",
     "macNeeds": "Ab macOS 13, Apple-Chip oder Intel",
     "windowsFirst": "Warnt Windows vor einem unbekannten Herausgeber, wähle „Weitere Informationen“ und dann „Trotzdem ausführen“.",
-    "macFirst": "Ziehe ASHA in „Programme“ und öffne es. Kann macOS die App nicht prüfen, wähle „Fertig“ und dann unter Systemeinstellungen → Datenschutz & Sicherheit „Dennoch öffnen“.",
+    "macFirst": "Ziehe ASHA in „Programme“ und öffne es von dort.",
     "server": "Beim ersten Start fragt die App nach dieser Adresse:"
   },
   "offlineBadge": "Offline — zwischengespeicherte Daten",

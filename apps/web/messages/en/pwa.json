@@ -21,7 +21,7 @@
     "windowsNeeds": "Windows 10 or 11, 64-bit",
     "macNeeds": "macOS 13 or later, Apple silicon or Intel",
     "windowsFirst": "If Windows warns about an unknown publisher, choose “More info”, then “Run anyway”.",
-    "macFirst": "Drag ASHA into Applications and open it. If macOS cannot check the app, choose “Done”, then “Open Anyway” under System Settings → Privacy & Security.",
+    "macFirst": "Drag ASHA into Applications and open it from there.",
     "server": "On the first start the app asks for this address:"
   },
   "offlineBadge": "Offline — showing cached data",
