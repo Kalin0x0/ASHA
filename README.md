@@ -275,6 +275,7 @@ across 26 workspace tasks. The per-item build log lives in [`TODO.md`](TODO.md).
 
 Every merged change is recorded in [`apps/web/src/lib/changelog.ts`](apps/web/src/lib/changelog.ts) and shown in the app on the **Updates** page (and the "What's new" popup). Most recent releases:
 
+- **1.9.2** — ASHA for macOS opens like any other app: it is signed and checked by Apple, and it updates itself.
 - **1.9.1** — Resume works for servers: a desktop whose name in the portal differs from the name of its host goes back to the window it was opened in, and the dock and the taskbar show it as running.
 - **1.9.0** — Change monitors while you work: a button next to the bar of a running desktop adds or frees a monitor, and Resume opens a desktop the way it was started, in Windows Remote Desktop or in the ASHA window.
 - **1.8.0** — Pick the monitors a desktop fills: Windows Remote Desktop in the app for Windows covers every monitor instead of the main one only, and the launch dialog shows a map of the monitors to choose from.

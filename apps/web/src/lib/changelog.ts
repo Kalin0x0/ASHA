@@ -38,6 +38,33 @@ export function localize(text: LocalizedText, locale: string): string {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: '1.9.2',
+    date: '2027-01-01',
+    title: {
+      en: 'The Mac app opens right away',
+      de: 'Die Mac-App öffnet sich sofort',
+      fa: 'برنامهٔ مک بی‌دردسر باز می‌شود',
+    },
+    changes: [
+      {
+        type: 'changed',
+        text: {
+          en: 'ASHA for macOS is now signed and checked by Apple. It opens like any other app, without the detour through Privacy & Security.',
+          de: 'ASHA für macOS ist jetzt signiert und von Apple geprüft. Die App öffnet sich wie jede andere, ohne den Umweg über „Datenschutz & Sicherheit“.',
+          fa: 'برنامهٔ آشا برای مک حالا امضا دارد و اپل آن را بررسی کرده است. مثل هر برنامهٔ دیگری باز می‌شود و دیگر لازم نیست در تنظیمات مک اجازه بدهید.',
+        },
+      },
+      {
+        type: 'added',
+        text: {
+          en: 'The Mac app updates itself from now on, when it is in the Applications folder. Download this version once more by hand.',
+          de: 'Die Mac-App aktualisiert sich ab jetzt selbst, wenn sie im Ordner „Programme“ liegt. Diese Version lädst du noch einmal von Hand.',
+          fa: 'از این پس اگر برنامهٔ مک در پوشهٔ Applications باشد، خودش به‌روز می‌شود. همین نسخه را یک بار دیگر دستی دانلود کنید.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.9.1',
     date: '2026-12-31',
     title: {
