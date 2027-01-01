@@ -7,13 +7,14 @@ const MAC = process.platform === 'darwin';
 const MAC_APP_URL = 'https://github.com/Kalin0x0/ASHA/releases/latest/download/ASHA.dmg';
 
 /**
- * New versions come from the project's GitHub releases. On Windows they install on
- * quit. macOS lets an app replace itself only when it is signed with an Apple
- * developer certificate, which ASHA is not: there the user is told, and downloads it.
+ * New versions come from the project's GitHub releases and install on quit. A Mac
+ * app can only be replaced in the Applications folder: started from anywhere else,
+ * the disk image above all, it tells the user, who downloads the new version.
  */
 export class Updates {
-  /** Downloaded on Windows, available on a Mac. */
+  /** Downloaded, or only available where the app cannot replace itself. */
   ready = false;
+  readonly automatic = !MAC || app.isInApplicationsFolder();
 
   constructor(private readonly onReady: () => void) {}
 
@@ -24,9 +25,9 @@ export class Updates {
       this.ready = true;
       this.onReady();
     };
-    autoUpdater.autoDownload = !MAC;
-    if (MAC) autoUpdater.on('update-available', ready);
-    else autoUpdater.on('update-downloaded', ready);
+    autoUpdater.autoDownload = this.automatic;
+    if (this.automatic) autoUpdater.on('update-downloaded', ready);
+    else autoUpdater.on('update-available', ready);
     autoUpdater.on('error', (e) => console.warn('update:', e.message));
     const look = () => void autoUpdater.checkForUpdates().catch(() => undefined);
     setTimeout(look, 30_000);
@@ -39,7 +40,7 @@ export class Updates {
     try {
       const found = await autoUpdater.checkForUpdates();
       if (!found?.isUpdateAvailable) return 'upToDate';
-      return MAC ? 'updateReady' : 'updateLoading';
+      return this.automatic ? 'updateLoading' : 'updateReady';
     } catch {
       return 'updateFailed';
     }
@@ -47,7 +48,7 @@ export class Updates {
 
   install(): void {
     if (!this.ready) return;
-    if (MAC) void shell.openExternal(MAC_APP_URL);
-    else autoUpdater.quitAndInstall();
+    if (this.automatic) autoUpdater.quitAndInstall();
+    else void shell.openExternal(MAC_APP_URL);
   }
 }

@@ -112,9 +112,9 @@ async function start(): Promise<void> {
 
   const store = new SettingsStore(path.join(app.getPath('userData'), 'settings.json'));
   const language = pickLanguage(app.getPreferredSystemLanguages());
-  const strings = stringsFor(language, MAC);
-  const ses = session.fromPartition('persist:asha');
   const updates = new Updates(() => notifyUpdate());
+  const strings = stringsFor(language, MAC, updates.automatic);
+  const ses = session.fromPartition('persist:asha');
   // A Mac takes the icon of windows and messages from the app itself.
   const icon = MAC ? undefined : nativeImage.createFromPath(path.join(__dirname, 'icon.ico'));
   const atLogin = MAC ? app.getLoginItemSettings().wasOpenedAtLogin : process.argv.includes('--hidden');
@@ -733,7 +733,7 @@ async function start(): Promise<void> {
   }
 
   function restartForUpdate(): void {
-    quitting = !MAC;
+    quitting = updates.automatic;
     updates.install();
   }
 }
