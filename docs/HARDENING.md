@@ -174,10 +174,14 @@ on GitHub's account security and TLS alone.
 - Files and connections are audited as `session.rdp_file` and
   `session.native_connect`, the latter with `via: gateway`.
 
-Still open from this round: without an Apple developer certificate the app is
-neither notarized nor hardened, users have to allow it by hand, and it cannot
-update itself. Its cookies are not encrypted on disk, since macOS would ask for
-the login password after every update; the sign-in is in localStorage, as below.
+Since 1.9.2 the Mac app is signed with a Developer ID, notarized and runs with the
+hardened runtime. It holds two exceptions, JIT for JavaScript and the microphone;
+code of another signature does not load into it. An update installs only if it
+carries a signature of the same team. Certificate and notary key are secrets of the
+environment `release`, out of reach for pull requests.
+
+Still open from this round: its cookies are not encrypted on disk; the sign-in is in
+localStorage, as below.
 
 ## Still open — not claimed fixed
 

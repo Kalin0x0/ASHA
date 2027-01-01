@@ -21,7 +21,7 @@
     "windowsNeeds": "ویندوز ۱۰ یا ۱۱، نسخهٔ ۶۴ بیتی",
     "macNeeds": "نسخهٔ ۱۳ macOS یا جدیدتر، با تراشهٔ اپل یا اینتل",
     "windowsFirst": "اگر ویندوز دربارهٔ ناشر ناشناس هشدار داد، «More info» و سپس «Run anyway» را انتخاب کنید.",
-    "macFirst": "برنامهٔ ASHA را به پوشهٔ Applications بکشید و باز کنید. اگر مک نتوانست برنامه را بررسی کند، «Done» را بزنید و سپس در System Settings، بخش Privacy & Security، گزینهٔ «Open Anyway» را انتخاب کنید.",
+    "macFirst": "برنامهٔ ASHA را به پوشهٔ Applications بکشید و از همان‌جا باز کنید.",
     "server": "برنامه در اولین اجرا این نشانی را می‌پرسد:"
   },
   "offlineBadge": "آفلاین — نمایش داده‌های ذخیره‌شده",

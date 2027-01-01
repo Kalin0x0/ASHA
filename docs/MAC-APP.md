@@ -11,12 +11,11 @@ macOS 13 or later.
 1. Download `ASHA.dmg` from the [latest release](https://github.com/Kalin0x0/ASHA/releases/latest)
    or in the portal: the install button on a Mac, *Download apps* in the menus on any device.
 2. Open it and drag ASHA into *Applications*.
-3. Open ASHA. macOS says that it could not check the app: choose **Done**.
-4. Go to *System Settings → Privacy & Security*, scroll down and choose **Open Anyway**.
+3. Open ASHA from there. macOS asks once whether to open an app from the internet.
 
-Steps 3 and 4 are needed after every download, because the app is not signed with
-an Apple developer certificate yet. Each release lists the SHA-256 of the file. On
-the first start the app asks for the address of the server.
+The app is signed with an Apple developer certificate and checked by Apple since
+1.9.2. Each release lists the SHA-256 of the file. On the first start the app asks
+for the address of the server.
 
 If the server is on the same network, macOS asks whether ASHA may find devices
 there. Without that permission the app gets no answer from it.
@@ -41,9 +40,10 @@ belongs in the *System* keychain, as it does for a browser.
 
 ### Updates
 
-The app looks for a new release every six hours and says when there is one. The
-download replaces the old app; macOS does not let an app without a developer
-certificate do that by itself.
+The app looks for a new release every six hours, downloads it and installs it when
+you quit ASHA. That works from the *Applications* folder. Started from anywhere
+else, it only says that there is a new version. Versions before 1.9.2 do the same:
+download 1.9.2 once by hand.
 
 ## Keyboard
 
@@ -76,9 +76,22 @@ Needs a Mac and Node 24.
 cd desktop
 npm ci
 npm start           # run from source
-npm run dist:mac    # out/ASHA.dmg
-npm run check:mac   # starts the packed app and goes through it
+npm run dist:mac:adhoc   # out/ASHA.dmg, for this Mac only
+npm run check:mac        # starts the packed app and goes through it
 ```
 
-A release needs `ASHA.dmg` and `latest-mac.yml` from `out/`, next to the files of
-the [Windows app](WINDOWS-APP.md#build-it).
+`npm run dist:mac` builds what others can open. It needs a *Developer ID
+Application* certificate and a key for Apple's notary service. CI does that for
+every commit on `main`, with these secrets of the environment `release`:
+
+| Secret | Content |
+| --- | --- |
+| `MAC_CERTIFICATE` | The certificate with its private key as a `.p12` file, in Base64 |
+| `MAC_CERTIFICATE_PASSWORD` | The password of that file |
+| `APPLE_API_KEY` | The text of the `.p8` file of an App Store Connect API key with the role *Developer* |
+| `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | Key ID and issuer ID shown next to it |
+
+A release needs `ASHA.dmg`, `ASHA-mac.zip`, `ASHA-mac.zip.blockmap` and
+`latest-mac.yml` from the artifact `asha-mac`, next to the files of the
+[Windows app](WINDOWS-APP.md#build-it). Every release has to be signed with the
+same team's certificate, otherwise installed apps refuse the update.

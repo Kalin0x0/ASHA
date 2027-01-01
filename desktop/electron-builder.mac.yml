@@ -4,13 +4,18 @@ mac:
   icon: assets/icon-mac.png
   category: public.app-category.business
   # One download for Apple silicon and Intel: a browser cannot tell them apart.
+  # People install from the disk image, an installed app updates from the zip.
   target:
-    target: dmg
-    arch: universal
-  # Signed without a certificate, which Apple silicon insists on at least. With an
-  # Apple developer certificate both lines go, and the app can update itself.
-  identity: '-'
-  hardenedRuntime: false
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
+  artifactName: ASHA-mac.${ext}
+  # Signed with the Developer ID in CSC_LINK and checked by Apple with the key in
+  # APPLE_API_KEY. Without a certificate there is no build, see dist:mac:adhoc.
+  forceCodeSigning: true
+  entitlements: assets/entitlements.mac.plist
+  entitlementsInherit: assets/entitlements.mac.plist
   extendInfo:
     NSMicrophoneUsageDescription: Your voice is then available on the desktop, for example for calls.
     NSLocalNetworkUsageDescription: ASHA needs this when your server is on the same network.
@@ -28,6 +33,6 @@ protocols:
   schemes: [asha]
 
 # The key for this is in the keychain, and macOS would ask for the login password
-# after every update of an app without a certificate. The sign-in is not a cookie.
+# when an app with another signature wants it. The sign-in is not a cookie.
 electronFuses:
   enableCookieEncryption: false
