@@ -1,0 +1,9 @@
+# For trying a change without the certificate. Good on the Mac that built it, and
+# macOS stops it on any other.
+extends: electron-builder.mac.yml
+
+mac:
+  identity: '-'
+  notarize: false
+  entitlements: assets/entitlements.mac-adhoc.plist
+  entitlementsInherit: assets/entitlements.mac-adhoc.plist

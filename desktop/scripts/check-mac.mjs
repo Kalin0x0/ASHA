@@ -3,14 +3,16 @@
  * through what only a Mac can show: links, shortcuts, the menu, quitting.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bundle = path.join(root, 'out/mac-universal/ASHA.app');
+const image = path.join(root, 'out/ASHA.dmg');
 const shots = path.join(root, 'out/check');
 const DEBUG_PORT = 9333;
 
@@ -116,6 +118,27 @@ app.on('exit', () => {
 
 try {
   await step('signature', () => run('codesign', '--verify', '--deep', '--strict', bundle));
+
+  await step('may ask for the microphone', () => {
+    const rights = run('codesign', '--display', '--entitlements', '-', '--xml', bundle);
+    if (!rights.includes('com.apple.security.device.audio-input')) throw new Error(rights);
+  });
+
+  // What a browser's download goes through on any other Mac.
+  if (process.env.SIGNED === 'true') {
+    await step('macOS opens the downloaded app without a warning about its origin', () => {
+      const mount = mkdtempSync(path.join(tmpdir(), 'asha-'));
+      run('hdiutil', 'attach', image, '-nobrowse', '-readonly', '-mountpoint', mount);
+      try {
+        const installed = path.join(mount, 'ASHA.app');
+        run('xcrun', 'stapler', 'validate', installed);
+        const verdict = run('sh', '-c', 'spctl --assess --type execute --verbose=2 "$1" 2>&1', 'sh', installed);
+        if (!verdict.includes('source=Notarized Developer ID')) throw new Error(verdict);
+      } finally {
+        run('hdiutil', 'detach', mount);
+      }
+    });
+  }
 
   await step('starts with the address from the preferences', async () => {
     await until('the portal', () => page(`${origin}/`));

@@ -93,6 +93,10 @@ jobs:
   mac-app:
     name: mac app
     runs-on: macos-latest
+    # The Apple certificate belongs to this environment, which only main may use.
+    environment: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
+    env:
+      SIGNED: ${{ github.ref == 'refs/heads/main' && github.repository == 'Kalin0x0/ASHA' }}
     defaults:
       run:
         working-directory: desktop
@@ -113,11 +117,33 @@ jobs:
         run: npm run typecheck
 
       - name: Build the disk image
-        run: npm run dist:mac
+        if: env.SIGNED != 'true'
+        run: npm run dist:mac:adhoc
         env:
           # Left unsigned in a pull request otherwise. There is no certificate to
           # protect here, the signature is ad hoc.
           CSC_FOR_PULL_REQUEST: true
+
+      - name: Build the disk image, signed and checked by Apple
+        if: env.SIGNED == 'true'
+        run: |
+          trap 'rm -f "$APPLE_API_KEY" "$RUNNER_TEMP/certificate.p12"' EXIT
+          printf '%s\n' "$NOTARY_KEY" > "$APPLE_API_KEY"
+          # The log is public, and the certificate carries the name of its owner.
+          printf '%s' "$CSC_LINK" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          owner=$(/usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/certificate.p12" -passin env:CSC_KEY_PASSWORD -clcerts -nokeys |
+            /usr/bin/openssl x509 -noout -subject -nameopt multiline,utf8,-esc_msb | sed -n 's/^ *commonName *= *//p')
+          test -n "$owner"
+          echo "::add-mask::$owner"
+          echo "::add-mask::${owner#*: }"
+          npm run dist:mac
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY: ${{ runner.temp }}/notary.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
 
       - name: Try the app
         run: npm run check:mac
@@ -135,5 +161,7 @@ jobs:
           name: asha-mac
           path: |
             desktop/out/ASHA.dmg
+            desktop/out/ASHA-mac.zip
+            desktop/out/ASHA-mac.zip.blockmap
             desktop/out/latest-mac.yml
           if-no-files-found: error
